@@ -789,6 +789,23 @@
       .problem:has(details[open]) h2{font-size:min(4.6vw,11cqh)}
     }
 
+    .vision-copy .vision-question{
+      background:#14120e;color:var(--paper);border-radius:15px;
+      padding:1.12em 1.16em;font-size:1.085em;font-weight:600;
+      line-height:1.28;letter-spacing:-.023em;text-wrap:pretty
+    }
+    .vision-question strong{color:var(--acid);font-weight:inherit}
+    .vision-copy .vision-question+p{border:0;padding:0;margin-top:1.15em}
+    @container (max-height:550px) and (max-width:900px){
+      .vision-copy .vision-question{font-size:1.04em;padding:.88em .95em;margin-top:.8em}
+      .vision-copy .vision-question+p{margin-top:.85em}
+    }
+    @media(orientation:landscape) and (max-height:550px) and (max-width:900px){
+      .vision .panel{grid-template-columns:40% 1fr;gap:22px}
+      .vision-copy .vision-question{padding:.78em .92em;margin-top:.6em}
+      .vision-copy .vision-question+p{margin-top:.65em}
+    }
+
     @media(prefers-reduced-motion:reduce){.feed,.plans{scroll-behavior:auto}*,*::before,*::after{transition:none!important}}
   </style>
 </head>
@@ -854,7 +871,7 @@
             </div>
             <div class="vision-copy">
               <p>Having a vision is easy. Bringing it to life is the hard part.</p>
-              <p>How do you turn what’s in your head into something your team can understand, believe in and execute?</p>
+              <p class="vision-question">How do you turn what’s in your head into something your team can <strong>understand, believe in and execute?</strong></p>
               <p><strong>Your ability to scale your vision starts with your ability to articulate it.</strong></p>
             </div>
           </div>
