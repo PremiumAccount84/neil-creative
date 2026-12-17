@@ -790,19 +790,26 @@
     }
 
     .vision-copy .vision-question{
-      background:#14120e;color:var(--paper);border-radius:15px;
-      padding:1.12em 1.16em;font-size:1.085em;font-weight:600;
-      line-height:1.28;letter-spacing:-.023em;text-wrap:pretty
+      color:var(--paper);background:#14120e;border-radius:18px;
+      font:400 clamp(32px,min(3.18vw,5.7cqh),58px)/1.035 var(--serif);
+      letter-spacing:-.018em;text-wrap:balance;
+      margin-top:.65em;padding:.8em .82em .85em
     }
     .vision-question strong{color:var(--acid);font-weight:inherit}
     .vision-copy .vision-question+p{border:0;padding:0;margin-top:1.15em}
-    @container (max-height:550px) and (max-width:900px){
-      .vision-copy .vision-question{font-size:1.04em;padding:.88em .95em;margin-top:.8em}
+    @media(max-width:900px){
+      .vision-copy .vision-question{
+        font-size:clamp(24px,min(8.55vw,5.05cqh),50px);
+        border-radius:15px;padding:.74em .71em .8em
+      }
+    }
+    @container (max-height:620px) and (max-width:900px){
+      .vision-copy .vision-question{padding:.62em .66em .68em;margin-top:.5em}
       .vision-copy .vision-question+p{margin-top:.85em}
     }
     @media(orientation:landscape) and (max-height:550px) and (max-width:900px){
       .vision .panel{grid-template-columns:40% 1fr;gap:22px}
-      .vision-copy .vision-question{padding:.78em .92em;margin-top:.6em}
+      .vision-copy .vision-question{font-size:clamp(18px,min(3.6vw,7.3cqh),29px);padding:.52em .64em .59em;margin-top:.43em}
       .vision-copy .vision-question+p{margin-top:.65em}
     }
 
