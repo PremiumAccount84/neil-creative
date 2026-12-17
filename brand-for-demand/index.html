@@ -39,15 +39,39 @@
     .arrow{background:var(--acid);padding:3px;border-radius:50%;stroke:var(--ink);width:20px;height:20px;stroke-width:2.3}
     .actions{gap:12px;justify-content:center;margin-top:clamp(27px,4vh,50px)}
     .app{--bar:clamp(64px,8.8vh,94px);--top:calc(var(--bar) + env(safe-area-inset-top,0px));height:100vh;height:100dvh;display:grid;grid-template-rows:minmax(0,1fr) auto;padding-bottom:env(safe-area-inset-bottom,0px)}
-    /* Keep the content size queries independent of the sticky header and phone inset. */
-    .viewport{position:relative;min-width:0;padding-top:var(--top);container-type:size}
+    /* The header has its own stationary row, outside the scroll and snap region. */
+    .viewport{position:relative;min-width:0;padding-top:var(--top);container-type:size;isolation:isolate}
     .topbar,.dock{justify-content:space-between;position:relative;--side:clamp(22px,4vw,85px);padding-inline:calc(var(--side) + env(safe-area-inset-left,0px)) calc(var(--side) + env(safe-area-inset-right,0px))}
-    .topbar{position:sticky;top:0;z-index:2;flex:none;height:var(--top);padding-top:env(safe-area-inset-top,0px);background-color:inherit;color:inherit}
+    .topbar{position:absolute;inset:0 0 auto;z-index:2;height:var(--top);padding-top:env(safe-area-inset-top,0px);background-color:var(--sand);color:var(--ink);--amount:.14285714}
+    .topbar.ivory{background-color:var(--paper)}
+    .topbar.dark{background-color:#100f0b;color:var(--paper);--progress-color:var(--acid)}
+    /* In a script-free preview the seven original cards drive only color and progress. */
+    @supports (animation-timeline: --cards) and (timeline-scope: --cards){
+      .viewport:not(.interactive){timeline-scope:--cards}
+      .viewport:not(.interactive) .feed{scroll-timeline:--cards block}
+      .viewport:not(.interactive) .topbar{animation:card-palette auto steps(1,end) both;animation-timeline:--cards}
+    }
+    @keyframes card-palette{
+      0%{background-color:var(--sand);color:var(--ink);--amount:.14285714;--progress-color:var(--ink)}
+      8.33333%{background-color:#100f0b;color:var(--paper);--amount:.28571429;--progress-color:var(--acid)}
+      25%{background-color:var(--paper);color:var(--ink);--amount:.42857143;--progress-color:var(--ink)}
+      41.66667%{background-color:var(--sand);color:var(--ink);--amount:.57142857;--progress-color:var(--ink)}
+      58.33333%{background-color:var(--paper);color:var(--ink);--amount:.71428571;--progress-color:var(--ink)}
+      75%{background-color:var(--sand);color:var(--ink);--amount:.85714286;--progress-color:var(--ink)}
+      91.66667%,100%{background-color:#100f0b;color:var(--paper);--amount:1;--progress-color:var(--acid)}
+    }
+    /* Older file viewers can show the actual card surface behind a fixed wordmark. */
+    @supports not ((animation-timeline: --cards) and (timeline-scope: --cards)){
+      .viewport:not(.interactive) .feed{top:0}
+      .viewport:not(.interactive) .slide{padding-top:var(--top)}
+      .viewport:not(.interactive) .topbar{background:transparent;color:white;mix-blend-mode:difference}
+      .viewport:not(.interactive) .progress{display:none}
+    }
     .identity{font:bold clamp(23px,2.2vw,37px)/1 Georgia,'Times New Roman',serif;letter-spacing:-.063em}
     .identity i{font-weight:normal;font-size:.87em;letter-spacing:-.05em}
     .nav-trigger{width:44px;height:44px;display:grid;place-items:center;margin-right:-10px}
     .nav-trigger svg{width:24px;height:24px}
-    .feed{overflow-x:hidden;overflow-y:auto;scrollbar-width:none;scroll-snap-type:y mandatory;overscroll-behavior-y:contain;position:absolute;inset:0;isolation:isolate;scroll-behavior:smooth}
+    .feed{overflow-x:hidden;overflow-y:auto;scrollbar-width:none;scroll-snap-type:y mandatory;overscroll-behavior-y:contain;position:absolute;inset:var(--top) 0 0;isolation:isolate;scroll-behavior:smooth}
     .feed::-webkit-scrollbar,.plans::-webkit-scrollbar{display:none}
     .slide{background-color:var(--sand);color:var(--ink);min-height:100%;width:100%;display:flex;flex-direction:column;position:relative;isolation:isolate;scroll-snap-align:start;scroll-snap-stop:always}
     .slide.ivory{background-color:var(--paper)}
@@ -287,10 +311,11 @@
     .progress{position:absolute;left:50%;transform:translateX(-50%);width:min(26vw,400px);height:32px}
     .progress::before,.progress::after{content:"";position:absolute;left:0;right:0;height:3px;pointer-events:none;background:currentColor;border-radius:2px}
     .progress::before{opacity:.14}
-    .progress::after{transform-origin:left;transform:scaleX(var(--amount));background:var(--progress-color,currentColor);transition:transform .25s ease}
+    .progress::after{transform-origin:left;transform:scaleX(var(--amount));background:var(--progress-color,currentColor)}
+    .interactive .progress::after{transition:transform .2s ease}
     .progress a{flex:1;height:100%;position:relative}
     .progress a:hover::before{content:"";position:absolute;inset:30% 0;background:currentColor;opacity:.09}
-    .service-meter.reset i::after{transition:none}
+    .progress.reset::after,.service-meter.reset i::after{transition:none}
     .feed,.plans{overflow-anchor:none}
     .loop-copy{pointer-events:none;user-select:none}
     .plan.loop-copy,.service-meter{display:none}
@@ -387,21 +412,21 @@
 <body>
   <div class="app">
     <div class="viewport">
+      <header class="topbar">
+        <a href="#top" class="identity" aria-label="Brand for Demand home">Brand <i>for</i> Demand</a>
+        <nav class="progress" aria-label="All cards">
+          <a href="#top" aria-label="1. Home"></a>
+          <a href="#problem" aria-label="2. The cost of guessing"></a>
+          <a href="#approach" aria-label="3. My approach"></a>
+          <a href="#decisions" aria-label="4. Decisions"></a>
+          <a href="#demand" aria-label="5. What demand looks like"></a>
+          <a href="#services" aria-label="6. Services &amp; pricing"></a>
+          <a href="#contact" aria-label="7. Apply now"></a>
+        </nav>
+        <button type="button" class="nav-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="menu"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
+      </header>
     <main class="feed" aria-label="Brand strategy and services" tabindex="0">
       <section class="slide sand" id="top" aria-labelledby="headline" data-group="top" tabindex="-1">
-        <header class="topbar">
-          <a href="#top" class="identity" aria-label="Brand for Demand home">Brand <i>for</i> Demand</a>
-          <nav class="progress" style="--amount:0.14285714" aria-label="Card 1 of 7">
-            <a href="#top" aria-current="step" aria-label="1. Home"></a>
-            <a href="#problem" aria-label="2. The cost of guessing"></a>
-            <a href="#approach" aria-label="3. My approach"></a>
-            <a href="#decisions" aria-label="4. Decisions"></a>
-            <a href="#demand" aria-label="5. What demand looks like"></a>
-            <a href="#services" aria-label="6. Services &amp; pricing"></a>
-            <a href="#contact" aria-label="7. Apply now"></a>
-          </nav>
-          <button type="button" class="nav-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="menu"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
-        </header>
         <div class="card-body hero">
           <p class="label">Christian Neil Jones &nbsp;·&nbsp; Brand Strategist</p>
           <h1 id="headline"><span>Define your brand.</span> <span>Create demand.</span></h1>
@@ -417,19 +442,6 @@
         </div>
       </section>
       <section class="slide dark" id="problem" aria-labelledby="cost" data-group="top" tabindex="-1">
-        <header class="topbar">
-          <a href="#top" class="identity" aria-label="Brand for Demand home">Brand <i>for</i> Demand</a>
-          <nav class="progress" style="--amount:0.28571429" aria-label="Card 2 of 7">
-            <a href="#top" aria-label="1. Home"></a>
-            <a href="#problem" aria-current="step" aria-label="2. The cost of guessing"></a>
-            <a href="#approach" aria-label="3. My approach"></a>
-            <a href="#decisions" aria-label="4. Decisions"></a>
-            <a href="#demand" aria-label="5. What demand looks like"></a>
-            <a href="#services" aria-label="6. Services &amp; pricing"></a>
-            <a href="#contact" aria-label="7. Apply now"></a>
-          </nav>
-          <button type="button" class="nav-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="menu"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
-        </header>
         <div class="card-body paper problem">
           <div class="panel">
             <div>
@@ -448,19 +460,6 @@
         </div>
       </section>
       <section class="slide ivory" id="approach" aria-labelledby="method" data-group="approach" tabindex="-1">
-        <header class="topbar">
-          <a href="#top" class="identity" aria-label="Brand for Demand home">Brand <i>for</i> Demand</a>
-          <nav class="progress" style="--amount:0.42857143" aria-label="Card 3 of 7">
-            <a href="#top" aria-label="1. Home"></a>
-            <a href="#problem" aria-label="2. The cost of guessing"></a>
-            <a href="#approach" aria-current="step" aria-label="3. My approach"></a>
-            <a href="#decisions" aria-label="4. Decisions"></a>
-            <a href="#demand" aria-label="5. What demand looks like"></a>
-            <a href="#services" aria-label="6. Services &amp; pricing"></a>
-            <a href="#contact" aria-label="7. Apply now"></a>
-          </nav>
-          <button type="button" class="nav-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="menu"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
-        </header>
         <div class="card-body approach">
           <div class="panel">
             <div>
@@ -477,19 +476,6 @@
         </div>
       </section>
       <section class="slide sand" id="decisions" aria-labelledby="system" data-group="approach" tabindex="-1">
-        <header class="topbar">
-          <a href="#top" class="identity" aria-label="Brand for Demand home">Brand <i>for</i> Demand</a>
-          <nav class="progress" style="--amount:0.57142857" aria-label="Card 4 of 7">
-            <a href="#top" aria-label="1. Home"></a>
-            <a href="#problem" aria-label="2. The cost of guessing"></a>
-            <a href="#approach" aria-label="3. My approach"></a>
-            <a href="#decisions" aria-current="step" aria-label="4. Decisions"></a>
-            <a href="#demand" aria-label="5. What demand looks like"></a>
-            <a href="#services" aria-label="6. Services &amp; pricing"></a>
-            <a href="#contact" aria-label="7. Apply now"></a>
-          </nav>
-          <button type="button" class="nav-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="menu"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
-        </header>
         <div class="card-body paper">
           <div class="panel">
             <div>
@@ -507,19 +493,6 @@
         </div>
       </section>
       <section class="slide ivory" id="demand" aria-labelledby="outcome" data-group="approach" tabindex="-1">
-        <header class="topbar">
-          <a href="#top" class="identity" aria-label="Brand for Demand home">Brand <i>for</i> Demand</a>
-          <nav class="progress" style="--amount:0.71428571" aria-label="Card 5 of 7">
-            <a href="#top" aria-label="1. Home"></a>
-            <a href="#problem" aria-label="2. The cost of guessing"></a>
-            <a href="#approach" aria-label="3. My approach"></a>
-            <a href="#decisions" aria-label="4. Decisions"></a>
-            <a href="#demand" aria-current="step" aria-label="5. What demand looks like"></a>
-            <a href="#services" aria-label="6. Services &amp; pricing"></a>
-            <a href="#contact" aria-label="7. Apply now"></a>
-          </nav>
-          <button type="button" class="nav-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="menu"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
-        </header>
         <div class="card-body outcome">
           <p class="label">What demand looks like</p>
           <h2 id="outcome"><span>Your next client asks three people who to call.</span> All three say <mark>your name.</mark></h2>
@@ -527,19 +500,6 @@
         </div>
       </section>
       <section class="slide sand" id="services" data-group="services" aria-labelledby="pricing-title" tabindex="-1">
-        <header class="topbar">
-          <a href="#top" class="identity" aria-label="Brand for Demand home">Brand <i>for</i> Demand</a>
-          <nav class="progress" style="--amount:0.85714286" aria-label="Card 6 of 7">
-            <a href="#top" aria-label="1. Home"></a>
-            <a href="#problem" aria-label="2. The cost of guessing"></a>
-            <a href="#approach" aria-label="3. My approach"></a>
-            <a href="#decisions" aria-label="4. Decisions"></a>
-            <a href="#demand" aria-label="5. What demand looks like"></a>
-            <a href="#services" aria-current="step" aria-label="6. Services &amp; pricing"></a>
-            <a href="#contact" aria-label="7. Apply now"></a>
-          </nav>
-          <button type="button" class="nav-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="menu"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
-        </header>
         <div class="card-body pricing">
           <div class="pricing-head">
             <h2 id="pricing-title">Shop services</h2>
@@ -592,19 +552,6 @@
         </div>
       </section>
       <section class="slide dark" id="contact" aria-labelledby="direction" data-group="contact" tabindex="-1">
-        <header class="topbar">
-          <a href="#top" class="identity" aria-label="Brand for Demand home">Brand <i>for</i> Demand</a>
-          <nav class="progress" style="--amount:1.00000000" aria-label="Card 7 of 7">
-            <a href="#top" aria-label="1. Home"></a>
-            <a href="#problem" aria-label="2. The cost of guessing"></a>
-            <a href="#approach" aria-label="3. My approach"></a>
-            <a href="#decisions" aria-label="4. Decisions"></a>
-            <a href="#demand" aria-label="5. What demand looks like"></a>
-            <a href="#services" aria-label="6. Services &amp; pricing"></a>
-            <a href="#contact" aria-current="step" aria-label="7. Apply now"></a>
-          </nav>
-          <button type="button" class="nav-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="menu"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
-        </header>
         <div class="card-body closing">
           <p class="label">Work with Christian Neil Jones</p>
           <h2 id="direction"><span>Everyone looks to you for direction.</span>Who do you turn to?</h2>
@@ -672,9 +619,7 @@
   </dialog>
   <script>
     const menu = document.querySelector('#menu');
-    for (const trigger of document.querySelectorAll('.nav-trigger')) {
-      trigger.addEventListener('click', () => menu.showModal());
-    }
+    document.querySelector('.nav-trigger').addEventListener('click', () => menu.showModal());
     const booking = document.querySelector('#booking');
     const form = document.querySelector('#interest');
     const fields = form.elements;
@@ -747,7 +692,10 @@
 
     const feed = document.querySelector('.feed');
     const cards = Array.from(feed.querySelectorAll('.slide'));
-    const headers = cards.map(card => card.querySelector('.topbar'));
+    const header = document.querySelector('.topbar');
+    const bar = header.querySelector('.progress');
+    const steps = bar.querySelectorAll('a');
+    feed.parentElement.classList.add('interactive');
     const tabs = document.querySelectorAll('.tabs a');
     const [previous, next] = document.querySelectorAll('.controls button');
     const count = document.querySelector('.count b');
@@ -831,11 +779,17 @@
       }
       const index = modulo(cardAt(top + feed.clientHeight / 2) - 1, cards.length);
       if (index === active) return;
+      bar.classList.toggle('reset', Math.abs(active - index) === last);
       active = index;
-      // Card colors and progress work in file viewers with scripts disabled.
-      // Only the current header participates in keyboard navigation.
-      headers.forEach((header, i) => { header.inert = i !== index; });
-      themeColor.content = getComputedStyle(cards[index]).backgroundColor;
+      const current = cards[index];
+      header.classList.toggle('ivory', current.classList.contains('ivory'));
+      header.classList.toggle('dark', current.classList.contains('dark'));
+      header.style.setProperty('--amount', (index + 1) / cards.length);
+      themeColor.content = getComputedStyle(current).backgroundColor;
+      steps.forEach((step,i) => {
+        if (i === index) step.setAttribute('aria-current','step');
+        else step.removeAttribute('aria-current');
+      });
       count.textContent = String(index + 1).padStart(2, '0');
       tabs.forEach(tab => {
         if (tab.hash.slice(1) === cards[index].dataset.group) tab.setAttribute('aria-current', 'location');
