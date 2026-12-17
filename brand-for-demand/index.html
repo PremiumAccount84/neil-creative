@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Brand for Demand | Christian Neil Jones, Brand Strategist</title>
-  <meta name="description" content="Define your brand. Create demand. Brand audits, executive advisory and implementation for founders, CEOs and business leaders with Christian Neil Jones.">
+  <meta name="description" content="Define your brand. Create demand. Brand strategy for founders, CEOs and business leaders. A $500 one-time audit, $2,500 monthly executive advisory or a custom project with Christian Neil Jones.">
   <meta property="og:title" content="Define your brand. Create demand.">
   <meta property="og:description" content="Brand strategy and executive advisory for founders, CEOs and business leaders.">
   <meta property="og:type" content="website">
@@ -42,24 +42,25 @@
     /* The header has its own stationary row, outside the scroll and snap region. */
     .viewport{position:relative;min-width:0;padding-top:var(--top);container-type:size;isolation:isolate}
     .topbar,.dock{justify-content:space-between;position:relative;--side:clamp(22px,4vw,85px);padding-inline:calc(var(--side) + env(safe-area-inset-left,0px)) calc(var(--side) + env(safe-area-inset-right,0px))}
-    .topbar{position:absolute;inset:0 0 auto;z-index:2;height:var(--top);padding-top:env(safe-area-inset-top,0px);background-color:var(--sand);color:var(--ink);--amount:.14285714}
+    .topbar{position:absolute;inset:0 0 auto;z-index:2;height:var(--top);padding-top:env(safe-area-inset-top,0px);background-color:var(--sand);color:var(--ink);--amount:.125}
     .topbar::before{content:"";position:absolute;inset:auto 0 100%;height:max(90px,env(safe-area-inset-top,0px));pointer-events:none;background-color:inherit}
     .topbar.ivory{background-color:var(--paper)}
     .topbar.dark{background-color:#100f0b;color:var(--paper);--progress-color:var(--acid)}
-    /* In a script-free preview the seven original cards drive only color and progress. */
+    /* In a script-free preview the eight original cards drive only color and progress. */
     @supports (animation-timeline: --cards) and (timeline-scope: --cards){
       :root{timeline-scope:--cards}
       .viewport:not(.interactive) .feed{scroll-timeline:--cards block}
       :root:has(.viewport:not(.interactive)),.viewport:not(.interactive) .topbar{animation:card-palette auto steps(1,end) both;animation-timeline:--cards}
     }
     @keyframes card-palette{
-      0%{background-color:var(--sand);color:var(--ink);--amount:.14285714;--progress-color:var(--ink)}
-      8.33333%{background-color:#100f0b;color:var(--paper);--amount:.28571429;--progress-color:var(--acid)}
-      25%{background-color:var(--paper);color:var(--ink);--amount:.42857143;--progress-color:var(--ink)}
-      41.66667%{background-color:var(--sand);color:var(--ink);--amount:.57142857;--progress-color:var(--ink)}
-      58.33333%{background-color:var(--paper);color:var(--ink);--amount:.71428571;--progress-color:var(--ink)}
-      75%{background-color:var(--sand);color:var(--ink);--amount:.85714286;--progress-color:var(--ink)}
-      91.66667%,100%{background-color:#100f0b;color:var(--paper);--amount:1;--progress-color:var(--acid)}
+      0%{background-color:var(--sand);color:var(--ink);--progress-color:var(--ink);--amount:0.125}
+      7.142857%{background-color:#100f0b;color:var(--paper);--progress-color:var(--acid);--amount:0.25}
+      21.428571%{background-color:var(--paper);color:var(--ink);--progress-color:var(--ink);--amount:0.375}
+      35.714286%{background-color:var(--sand);color:var(--ink);--progress-color:var(--ink);--amount:0.5}
+      50.000000%{background-color:var(--paper);color:var(--ink);--progress-color:var(--ink);--amount:0.625}
+      64.285714%{background-color:var(--sand);color:var(--ink);--progress-color:var(--ink);--amount:0.75}
+      78.571429%{background-color:var(--paper);color:var(--ink);--progress-color:var(--ink);--amount:0.875}
+      92.857143%,100%{background-color:#100f0b;color:var(--paper);--progress-color:var(--acid);--amount:1.0}
     }
     /* Older file viewers can show the actual card surface behind a fixed wordmark. */
     @supports not ((animation-timeline: --cards) and (timeline-scope: --cards)){
@@ -507,6 +508,207 @@
       .pricing .plan .scope{display:none}
       .plan .checks{grid-row:1 / span 4}
     }
+    /* Service selection and the steps that follow each choice. */
+    .hero .lead{max-width:49ch;line-height:1.4}
+    .entry-price{margin-top:clamp(13px,2.4cqh,26px);color:var(--muted);font-size:clamp(14px,1.08vw,18px);letter-spacing:-.015em}
+    .entry-price span{margin-inline:.22em}
+    .entry-price strong{color:var(--ink);font-weight:600}
+    .problem .questions p a{display:block;color:var(--acid);font-weight:600;font-size:.94em;padding-top:.75em}
+    .problem .questions p a:hover{text-decoration:underline;text-underline-offset:.2em}
+    .problem .questions summary{padding-block:clamp(18px,3cqh,36px)}
+    .pricing .plan h3{min-height:2.08em}
+    .pricing .plan .need{min-height:2.7em;line-height:1.35;text-wrap:pretty}
+    .pricing .plan .price{margin-top:clamp(10px,2.4cqh,22px)}
+    .pricing .plan{padding-bottom:clamp(9px,1.7cqh,19px)}
+    .pricing .pricing-head{margin-bottom:clamp(15px,3.3cqh,38px)}
+    .offer-copy{display:flex;flex-direction:column;flex:1;margin:clamp(14px,2.5cqh,27px) 0 0;border-top:1px solid var(--hair);font-size:clamp(15px,1.13vw,20px);line-height:1.35;letter-spacing:-.015em}
+    .offer-copy div{margin-top:clamp(14px,2.6cqh,29px)}
+    .offer-copy div:first-child{flex:1}
+    .offer-copy dd{margin:.25em 0 0;color:var(--muted);text-wrap:pretty}
+    .offer-copy dt{font-weight:650;line-height:1.2}
+    .pricing .plan .action{margin-top:clamp(16px,3.5cqh,32px)}
+    .view-process{order:7;display:flex;gap:5px;align-items:center;justify-content:center;font-size:clamp(14px,1.04vw,17px);font-weight:500;letter-spacing:-.01em;min-height:44px;margin-top:3px}
+    .view-process svg{height:16px;width:16px}
+    .view-process:hover{text-decoration:underline;text-underline-offset:.22em}
+    .process-card h2{line-height:.97;letter-spacing:-.035em}
+    .path-choice{display:flex;padding:4px;border-radius:100px;background:#231c1010;width:100%;max-width:435px;gap:3px;margin-top:clamp(18px,3.8cqh,42px)}
+    .path-choice label{flex:1;position:relative;display:grid}
+    .path-choice label:last-child{flex:1.28}
+    .path-choice input{position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer;margin:0}
+    .path-choice span{display:flex;align-items:center;justify-content:center;border-radius:100px;font-weight:600;line-height:1.1;font-size:clamp(14px,1.14vw,18px);letter-spacing:-.02em;min-height:44px;text-align:center;color:var(--muted)}
+    .path-choice input:focus-visible+span{outline:2px solid #655021;outline-offset:3px}
+    .path-choice input:checked+span{background:var(--ink);color:var(--paper)}
+    .path-choice input:hover:not(:checked)+span{background:#231c100a}
+    .interactive .process-card:has(input:checked) .process{display:none}
+    .interactive .process-card:has(input[value="audit"]:checked) #process-audit,
+    .interactive .process-card:has(input[value="advisory"]:checked) #process-advisory,
+    .interactive .process-card:has(input[value="implementation"]:checked) #process-implementation{display:block}
+    @supports not selector(:has(input:checked)){
+      .path-choice{display:none}.process+.process{margin-top:28px}
+    }
+    .process .steps li{padding-block:clamp(13px,2.8cqh,32px)}
+    .process .steps p{font-size:clamp(16px,1.26vw,22px);color:var(--muted);line-height:1.35;letter-spacing:-.016em;text-wrap:pretty;margin-top:.32em}
+    .process-action{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:clamp(18px,3.8cqh,40px)}
+    .process-action p{font-size:clamp(14px,1.1vw,18px);letter-spacing:-.01em;color:var(--muted);line-height:1.2}
+    .process-action p strong{font-size:1.55em;font-weight:550;color:var(--ink);letter-spacing:-.045em}
+    .process-action .action{white-space:nowrap;gap:8px}
+    .process-action .bag{color:var(--acid);width:19px;height:19px}
+    @media(min-width:901px){
+      .offer-copy div:last-child{min-height:4.15em}
+      .pricing{padding-block:clamp(12px,2.7cqh,35px)}
+      .pricing-head h2{font-size:clamp(42px,min(5vw,9.2cqh),83px)}
+      .offer-copy div:first-child{min-height:5.5em}
+    }
+    @media(min-width:901px) and (max-height:810px){
+      .pricing .plan{padding:clamp(17px,1.75vw,26px);padding-bottom:5px}
+      .pricing .plan h3{font-size:clamp(20px,1.7vw,25px)}
+      .pricing .plan .need{font-size:15px;margin-top:6px}
+      .pricing .plan .price{margin-top:10px}
+      .pricing .plan .price strong{font-size:clamp(37px,3.6vw,51px)}
+      .offer-copy{margin-top:12px;font-size:15px;line-height:1.3}
+      .offer-copy div{margin-top:12px}
+      .offer-copy div:first-child{min-height:0}
+      .pricing .plan .action{margin-top:14px;min-height:44px;padding-block:9px}
+      .pricing .plan .view-process{margin-top:0}
+      .pricing .pricing-head{margin-bottom:14px}
+    }
+    @media(max-width:900px){
+      .hero .lead{font-size:clamp(16px,4.3vw,21px);max-width:min(39ch,94%)}
+      .entry-price{font-size:clamp(14px,3.6vw,17px)}
+      .problem .questions summary{padding-block:clamp(12px,2.45cqh,24px)}
+      .pricing .pricing-head h2{font-size:min(8.5vw,52px)}
+      .pricing .plan h3{min-height:0}
+      .pricing .plan .need{min-height:0;margin-top:9px;font-size:clamp(15px,min(4vw,2.7cqh),20px)}
+      .pricing .plan{padding-bottom:6px}
+      .pricing .plan .price{margin-top:clamp(12px,2.35cqh,24px)}
+      .pricing .plan .action{margin-top:auto}
+      .offer-copy{flex:0 0 auto;margin:clamp(12px,2.6cqh,29px) 0 clamp(14px,3cqh,30px);font-size:clamp(15px,min(4vw,2.58cqh),20px)}
+      .offer-copy div{margin-top:clamp(12px,2.3cqh,24px)}
+      .pricing .plan .view-process{margin-top:1px}
+      .service-meter{margin-top:clamp(12px,2.4cqh,21px)}
+      .process-card{padding-block:clamp(13px,3cqh,31px)}
+      .process-card .panel{gap:clamp(19px,3.8cqh,38px)}
+      .path-choice{max-width:none;margin-top:clamp(14px,2.8cqh,28px)}
+      .path-choice span{font-size:clamp(14px,3.65vw,18px)}
+      .process .steps p{font-size:clamp(15px,4.03vw,20px)}
+      .process .steps li{padding-block:clamp(12px,2.25cqh,28px)}
+      .process-action{margin-top:clamp(18px,3.2cqh,35px)}
+      .process-action p strong{display:block}
+      .process-action .action{padding-inline:16px;min-width:50%}
+    }
+    @container (max-width:900px) and (max-height:625px){
+      .pricing{padding-block:9px}
+      .pricing .plan{padding:17px 18px 3px}
+      .pricing .pricing-head{margin-bottom:11px}
+      .pricing .plan h3{font-size:clamp(20px,5.6vw,28px)}
+      .pricing .plan .need{margin-top:6px;font-size:15px}
+      .pricing .plan .price{margin-top:10px}
+      .pricing .price strong{font-size:39px}
+      .pricing .plan .action{min-height:44px;padding-block:10px}
+      .offer-copy{margin:12px 0 15px;font-size:15px;line-height:1.3}
+      .offer-copy div{margin-top:10px}
+      .pricing .service-meter{margin-top:10px}
+      .process-card .panel{gap:14px}
+      .process .steps p{font-size:15px;line-height:1.3}
+      .process .steps li{padding-block:11px}
+    }
+    @container (max-width:900px) and (max-height:525px){
+      .results .panel{gap:10px}
+      .results dl div{padding-block:6px}
+      .hero .lead{font-size:15px}
+      .problem .questions summary{font-size:15px;padding-block:8px}
+      .pricing .plan{padding:13px 15px 1px}
+      .pricing .pricing-head{margin-bottom:8px}
+      .pricing .plan h3{font-size:19px}
+      .pricing .plan .need{margin-top:4px;font-size:14px;line-height:1.22}
+      .pricing .plan .price{margin-top:6px}
+      .pricing .price strong{font-size:33px}
+      .pricing .service-meter{margin-top:7px}
+      .offer-copy{font-size:14px;margin:8px 0 10px;line-height:1.24}
+      .offer-copy div{margin-top:8px}
+      .offer-copy dd{margin-top:.16em}
+      .pricing .plan .view-process{font-size:13px;margin-top:0;min-height:40px}
+      .pricing .plan .action{font-size:14px}
+      .process-card .panel{gap:10px}
+      .process-card h2{font-size:33px}
+      .path-choice{margin-top:10px;padding:3px}
+      .path-choice span{font-size:13px;min-height:39px}
+      .process .steps p{font-size:14px;margin-top:.2em;line-height:1.25}
+      .process .steps li{padding-block:8px}
+      .process-action{margin-top:11px}
+      .process-action .action{font-size:14px;min-height:44px;padding-inline:11px}
+      .process-action p{font-size:13px}
+    }
+    @media(orientation:landscape) and (max-height:550px) and (max-width:900px){
+      .hero .lead{max-width:62ch;font-size:14px}
+      .entry-price{margin-top:9px;font-size:13px}
+      .problem .questions summary{font-size:14px;padding-block:6px}
+      .pricing{padding-block:4px}
+      .pricing .plan,.pricing .plan.loop-copy{display:grid;grid-template-columns:1fr 1.05fr;column-gap:20px;padding:12px 16px}
+      .pricing .plan h3{font-size:clamp(17px,2.75vw,23px)}
+      .pricing .plan .need{font-size:14px;line-height:1.22;min-height:0}
+      .pricing .plan .price strong{font-size:31px}
+      .pricing .plan .action{grid-column:1;grid-row:4;margin-top:7px}
+      .pricing .view-process{grid-column:2;grid-row:4;justify-self:start;padding-inline:16px;font-size:14px}
+      .offer-copy{grid-column:2;grid-row:1/4;border-top:0;border-left:1px solid var(--hair);margin:0;padding-left:16px;font-size:13px}
+      .offer-copy div:first-child{margin-top:0}
+      .process-card{padding-block:5px}
+      .process-card .panel{grid-template-columns:39% 1fr;gap:22px;align-items:center}
+      .process-card h2{font-size:clamp(28px,4vw,38px)}
+      .process .steps li{padding-block:6px}
+      .process .steps h3{font-size:15px}
+      .process .steps p{font-size:13px;line-height:1.2}
+      .process-action{margin-top:8px}
+      .path-choice{display:grid;grid-template-columns:1fr;width:95%;border-radius:17px;gap:2px}
+      .path-choice span{min-height:39px;font-size:14px;border-radius:15px}
+    }
+    .compare,.interactive .static-choices,.viewport:not(.interactive) .path-choice[role]{display:none}
+    .viewport:not(.interactive) .process-card .process{display:none}
+    .viewport:not(.interactive) .process-card:not(:has(.static-choices :target)) #process-audit,
+    .viewport:not(.interactive) .process-card:has(#how-audit:target) #process-audit,
+    .viewport:not(.interactive) .process-card:has(#how-advisory:target) #process-advisory,
+    .viewport:not(.interactive) .process-card:has(#how-implementation:target) #process-implementation{display:block}
+    .static-choices a{flex:1}
+    .static-choices a:last-child{flex:1.28}
+    .static-choices a:target span,.static-choices:not(:has(:target)) a:first-child span{color:var(--paper);background:var(--ink)}
+    @media (min-width:901px) and (max-height:680px){
+      .pricing{padding-block:7px}
+      .pricing .pricing-head{margin-bottom:10px}
+      .pricing .offer-copy div:last-child{min-height:3.45em}
+    }
+    @media (max-width:900px) {
+      .viewport:not(.interactive) .mobile-nav{display:none}
+      .pricing .service-meter{display:none}
+      .compare{display:flex;margin:clamp(10px,2.1cqh,24px) var(--edge) 0;gap:6px}
+      .compare a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;font-size:clamp(13px,3.55vw,17px);line-height:1.15;letter-spacing:-.02em;font-weight:600;color:var(--muted);border-top:2px solid var(--hair);padding-top:7px;min-height:46px}
+      .compare span{font-weight:400;font-size:.96em}
+      .compare a[aria-current],.compare a:hover,.viewport:not(.interactive) .pricing:has(#audit:target) .compare a[href="#audit"],.viewport:not(.interactive) .pricing:has(#advisory:target) .compare a[href="#advisory"],.viewport:not(.interactive) .pricing:has(#implementation:target) .compare a[href="#implementation"]{border-color:var(--ink);color:var(--ink)}
+    }
+    @container (max-width:900px) and (max-height:600px) {
+      .compare{margin-top:7px}
+      .compare a{padding-top:4px;gap:2px;min-height:41px}
+    }
+    @container (max-width:900px) and (max-height:490px) {
+      .interactive .pricing .service-meter{display:flex}
+      .interactive .compare{display:none}
+      .viewport:not(.interactive) .compare a{font-size:12px;min-height:36px}
+      .viewport:not(.interactive) .pricing .view-process{min-height:34px}
+      .viewport:not(.interactive) .pricing{padding-block:4px}
+    }
+    @media (orientation:landscape) and (max-height:550px) and (max-width:900px) {
+      .viewport:not(.interactive) .compare a{flex-direction:row;gap:5px;font-size:13px;min-height:30px}
+      .pricing .pricing-head h2{font-size:clamp(30px,9cqh,38px)}
+    }
+    @container (min-width:470px) and (max-width:900px) and (min-height:500px) and (max-height:730px) {
+      .pricing{padding-block:10px}
+      .pricing .pricing-head{margin-bottom:14px}
+      .pricing .plan{padding:20px 23px 3px}
+      .pricing .plan h3{font-size:clamp(23px,5.35vw,29px)}
+      .pricing .price strong{font-size:47px}
+      .pricing .plan .need,.offer-copy{font-size:16px}
+      .pricing .compare{margin-top:9px}
+    }
+
     @media(prefers-reduced-motion:reduce){.feed,.plans{scroll-behavior:auto}*,*::before,*::after{transition:none!important}}
   </style>
 </head>
@@ -520,9 +722,10 @@
           <a href="#problem" aria-label="2. The problem"></a>
           <a href="#approach" aria-label="3. The blind spot"></a>
           <a href="#decisions" aria-label="4. The approach"></a>
-          <a href="#demand" aria-label="5. What brand clarity creates"></a>
+          <a href="#demand" aria-label="5. Why this is important"></a>
           <a href="#services" aria-label="6. Services &amp; pricing"></a>
-          <a href="#contact" aria-label="7. Apply now"></a>
+          <a href="#how" aria-label="7. How it works"></a>
+          <a href="#contact" aria-label="8. Apply now"></a>
         </nav>
         <button type="button" class="nav-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="menu"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
       </header>
@@ -531,11 +734,12 @@
         <div class="card-body hero">
           <p class="label">Christian Neil Jones &nbsp;·&nbsp; Brand Strategist</p>
           <h1 id="headline"><span>Define your brand.</span> <span>Create demand.</span></h1>
-          <p class="lead">For <strong>founders, CEOs and business leaders</strong>.</p>
+          <p class="lead">I help <strong>founders, CEOs and business leaders</strong> decide who to reach, what to say and where to spend.</p>
           <div class="actions">
-            <a class="action" href="#services">Explore Services <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
+            <a class="action" href="#services">View Pricing <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
             <a class="action secondary" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20consultation" data-book="consultation">Let’s Talk</a>
           </div>
+          <p class="entry-price">One-time brand audit <span aria-hidden="true">·</span> <strong>$500</strong></p>
           <a href="#problem" class="swipe">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 6 7 7 7-7m-14 6 7 7 7-7"/></svg>
             <span class="desktop">Scroll to explore</span><span class="mobile">Swipe up</span>
@@ -551,10 +755,9 @@
               <p class="lead">And honestly, most people are guessing.</p>
             </div>
             <div class="questions">
-              <details name="guessing"><summary>Am I making the right decisions?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>Take the last big decision you made. What did you expect it to change, and how will you know if it did?</p></details>
-              <details name="guessing"><summary>Do I have the right people?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>Ask your team what success looks like. Different answers can be a sign that the goal is unclear.</p></details>
-              <details name="guessing"><summary>Am I targeting the right customers?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>Who gets the most value from what you do? Now read your last ad. Would those people know it was for them?</p></details>
-              <details name="guessing"><summary>Am I investing in the right things?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>Look at where your best customers came from. How much of your budget goes there?</p></details>
+              <details name="guessing"><summary>Why are we attracting the wrong clients?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>Read your homepage. Could your best client tell it was written for them? <a href="#audit">See the $500 Brand Audit →</a></p></details>
+              <details name="guessing"><summary>Why does every decision come back to me?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>If you’re the only one who knows which opportunities to take, your team has two choices. Ask you or guess. <a href="#advisory">See Executive Advisory · $2,500/month →</a></p></details>
+              <details name="guessing"><summary>Why do good leads go cold?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>When a new lead comes in, who follows up? If nobody owns that step, more ads won’t fix it. <a href="#implementation">Explore a custom project →</a></p></details>
             </div>
             <p class="cost">If you haven’t created clarity around your brand, you’re going to <strong>waste your time and your money.</strong></p>
           </div>
@@ -589,7 +792,7 @@
                 <li><span class="idx">02.</span><h3>Who benefits most from what you do?</h3></li>
                 <li><span class="idx">03.</span><h3>How do you deliver better than anyone else in the marketplace?</h3></li>
               </ol>
-              <p class="lead">These answers should guide everything from who you hire to how you market.</p>
+              <p class="lead">We use your answers to decide which clients to take on, what to charge and where to spend.</p>
             </div>
           </div>
         </div>
@@ -602,64 +805,111 @@
               <h2 id="outcome">Brand clarity creates</h2>
             </div>
             <dl>
-              <div><dt>Better leaders.</dt><dd>You know what to prioritize and what to say no to.</dd></div>
-              <div><dt>Better marketing.</dt><dd>You know who to target and what to say.</dd></div>
-              <div><dt>More confidence.</dt><dd>You know why you’re making the decisions you’re making.</dd></div>
-              <div><dt>More demand.</dt><dd>People understand why they should choose you.</dd></div>
+              <div><dt>Better leaders.</dt><dd>Your team can act without waiting on you.</dd></div>
+              <div><dt>Better marketing.</dt><dd>The right buyers see why you’re a fit.</dd></div>
+              <div><dt>More confidence.</dt><dd>You can explain why a decision is worth it.</dd></div>
+              <div><dt>More demand.</dt><dd>More of the right people ask for a quote.</dd></div>
             </dl>
-            <a href="#services" class="action">Explore Services <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
+            <a href="#services" class="action">See Services &amp; Pricing <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
           </div>
         </div>
       </section>
       <section class="slide sand" id="services" data-group="services" aria-labelledby="pricing-title" tabindex="-1">
         <div class="card-body pricing">
           <div class="pricing-head">
-            <h2 id="pricing-title">How can I help?</h2>
+            <h2 id="pricing-title">Services &amp; pricing</h2>
             <div class="mobile-nav">
               <button type="button" aria-label="Previous service" aria-controls="plans"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m8-8-8 8 8 8"/></svg></button>
               <button type="button" aria-label="Next service" aria-controls="plans"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></button>
             </div>
           </div>
-          <div class="plans" id="plans" role="region" aria-label="How can I help?" tabindex="0">
+          <div class="plans" id="plans" role="region" aria-label="Services &amp; pricing" tabindex="0">
             <article class="plan" id="audit" aria-labelledby="audit-title">
               <h3 id="audit-title">Brand Audit</h3>
-              <p class="need">What am I missing?</p>
+              <p class="need">Why aren’t the right customers reaching out?</p>
               <p class="price"><strong>$500</strong> <small>one time</small></p>
-              <div class="scope" aria-hidden="true"></div>
-              <ul class="checks">
-                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Identify what’s unclear.</li>
-                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Uncover missed opportunities.</li>
-                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Know what to fix first.</li>
-              </ul>
+              <dl class="offer-copy">
+                <div><dt>What you get</dt><dd>A review of your website or social page showing what could confuse buyers and what to fix first.</dd></div>
+                <div><dt>Your part</dt><dd>Share a link and pick a time.</dd></div>
+              </dl>
               <a class="action" data-book="audit" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20brand%20audit"><svg class="bag" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4"/></svg> Book Now</a>
+              <a class="view-process" href="#how-audit" data-process="audit" aria-label="How Brand Audit works">How it works <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6"/></svg></a>
             </article>
             <article class="plan featured" id="advisory" aria-labelledby="advisory-title">
               <h3 id="advisory-title">Executive Advisory</h3>
-              <p class="need">Am I making the right decisions?</p>
+              <p class="need">Everyone comes to me for answers. Who do I go to?</p>
               <p class="price"><strong>$2,500</strong> <small>per month</small></p>
-              <div class="scope" aria-hidden="true"></div>
-              <ul class="checks">
-                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Challenge your assumptions.</li>
-                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Evaluate important decisions.</li>
-                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Establish clear priorities.</li>
-              </ul>
+              <dl class="offer-copy">
+                <div><dt>What you get</dt><dd>Ongoing help with pricing, hiring and marketing decisions. We weigh the options and set priorities for your team.</dd></div>
+                <div><dt>Your part</dt><dd>Bring one decision to the first call.</dd></div>
+              </dl>
               <a class="action" data-book="advisory" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20executive%20advisory"><svg class="bag" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4"/></svg> Book Consultation</a>
+              <a class="view-process" href="#how-advisory" data-process="advisory" aria-label="How Executive Advisory works">How it works <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6"/></svg></a>
             </article>
             <article class="plan" id="implementation" aria-labelledby="implementation-title">
               <h3 id="implementation-title">Implementation &amp; Systems Development</h3>
-              <p class="need">Can you build it for me?</p>
+              <p class="need">Can you build it for us?</p>
               <p class="price"><strong>Custom</strong> <small>pricing</small></p>
-              <div class="scope" aria-hidden="true"></div>
-              <ul class="checks">
-                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Websites and landing pages.</li>
-                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Marketing and sales automation.</li>
-                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Business systems and workflows.</li>
-              </ul>
+              <dl class="offer-copy">
+                <div><dt>What you get</dt><dd>I build your website or landing page, automate follow-up or set up a sales process for your team.</dd></div>
+                <div><dt>Your part</dt><dd>Share the goal and review the quote.</dd></div>
+              </dl>
               <a class="action" data-book="implementation" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20implementation%20project">Apply Now <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
+              <a class="view-process" href="#how-implementation" data-process="implementation" aria-label="How Implementation &amp; Systems Development works">How it works <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6"/></svg></a>
             </article>
           </div>
+          <nav class="compare" aria-label="Compare services and prices">
+            <a href="#audit">Audit<span>$500 once</span></a>
+            <a href="#advisory">Advisory<span>$2,500/mo</span></a>
+            <a href="#implementation">Custom build<span>Get a quote</span></a>
+          </nav>
           <div class="service-meter" role="status" aria-label="Brand Audit, 1 of 3">
             <i aria-hidden="true"></i><span><b>01</b> / 03</span>
+          </div>
+        </div>
+      </section>
+      <section class="slide ivory" id="how" data-group="services" aria-labelledby="how-title" tabindex="-1">
+        <div class="card-body process-card">
+          <div class="panel">
+            <div>
+              <h2 id="how-title">How it works</h2>
+              <nav class="path-choice static-choices" aria-label="Choose a service">
+                <a href="#how-audit" id="how-audit"><span>Audit</span></a>
+                <a href="#how-advisory" id="how-advisory"><span>Advisory</span></a>
+                <a href="#how-implementation" id="how-implementation"><span>Custom build</span></a>
+              </nav>
+              <div class="path-choice" role="radiogroup" aria-label="Choose a service">
+                <label><input type="radio" name="path" value="audit" aria-controls="process-audit" checked><span>Audit</span></label>
+                <label><input type="radio" name="path" value="advisory" aria-controls="process-advisory"><span>Advisory</span></label>
+                <label><input type="radio" name="path" value="implementation" aria-controls="process-implementation"><span>Custom build</span></label>
+              </div>
+            </div>
+            <div class="process-pages" aria-live="polite">
+              <div class="process" id="process-audit">
+                <ol class="steps">
+                  <li><span class="idx" aria-hidden="true">01.</span><div><h3>Share your link.</h3><p>Use the short form to send me your website or social profile.</p></div></li>
+                  <li><span class="idx" aria-hidden="true">02.</span><div><h3>Pick a time.</h3><p>I’ll email you a calendar link. Choose a time that works for you.</p></div></li>
+                  <li><span class="idx" aria-hidden="true">03.</span><div><h3>Know what to fix first.</h3><p>We’ll look at what buyers see, where you lose them and what your team can change first.</p></div></li>
+                </ol>
+                <div class="process-action"><p><strong>$500</strong> one time</p><a class="action" data-book="audit" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20brand%20audit"><svg class="bag" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4"/></svg> Book Now</a></div>
+              </div>
+              <div class="process" id="process-advisory">
+                <ol class="steps">
+                  <li><span class="idx" aria-hidden="true">01.</span><div><h3>Tell me what’s at stake.</h3><p>Use the form to send me the decision you’re weighing. A sentence is enough.</p></div></li>
+                  <li><span class="idx" aria-hidden="true">02.</span><div><h3>Talk it through.</h3><p>We’ll meet to see if we’re a fit and agree on how often to talk before you commit.</p></div></li>
+                  <li><span class="idx" aria-hidden="true">03.</span><div><h3>Decide what comes next.</h3><p>If we work together, we’ll agree on the next step, who’s responsible and how to track results.</p></div></li>
+                </ol>
+                <div class="process-action"><p><strong>$2,500</strong> per month</p><a class="action" data-book="advisory" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20executive%20advisory"><svg class="bag" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4"/></svg> Book Consultation</a></div>
+              </div>
+              <div class="process" id="process-implementation">
+                <ol class="steps">
+                  <li><span class="idx" aria-hidden="true">01.</span><div><h3>Show me the gap.</h3><p>Tell me what your team does by hand or where customers drop off.</p></div></li>
+                  <li><span class="idx" aria-hidden="true">02.</span><div><h3>Approve the plan.</h3><p>We’ll agree on what I’ll build, the timeline and the price before work starts.</p></div></li>
+                  <li><span class="idx" aria-hidden="true">03.</span><div><h3>Put it to work.</h3><p>I’ll build and test the changes, then walk your team through how to use them.</p></div></li>
+                </ol>
+                <div class="process-action"><p><strong>Custom</strong> pricing</p><a class="action" data-book="implementation" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20implementation%20project">Apply Now <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a></div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -672,10 +922,10 @@
             </div>
             <div class="apply-panel">
               <div class="questions">
-              <details name="next"><summary>How do I know if branding is my problem?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>Ask your team why customers choose you. If everyone gives a different answer, start there.</p></details>
-              <details name="next"><summary>What if I already have a marketing team?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>We’ll give them a clear answer to two questions. Who are we trying to reach? Why should they choose us?</p></details>
-              <details name="next"><summary>How will I know if it’s working?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>Compare who reaches out and who buys before and after the change. Are you winning more of the customers you want?</p></details>
-              <details name="next"><summary>Where should I start?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>The $500 Brand Audit is a one-time review. We’ll look at your website or social page and decide what to fix first. There’s no monthly commitment.</p></details>
+              <details name="next"><summary>Where should I start?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>If you want a second set of eyes on your message, start with the audit. For ongoing decisions, choose advisory. If you know what to build, ask for a quote.</p></details>
+              <details name="next"><summary>Do I have to pay every month?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>Only for Executive Advisory. The $500 audit stands on its own. Custom projects are priced separately.</p></details>
+              <details name="next"><summary>Who makes the changes?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>Your team can use the audit or advisory recommendations. If you’d like me to do the work, I’ll quote it separately.</p></details>
+              <details name="next"><summary>How will I know it’s working?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>Track how many inquiries come from the clients you want and how many turn into sales. Compare those numbers before and after the changes.</p></details>
             </div>
               <p class="principle"><strong>Clarity breeds confidence.</strong></p>
               <a class="action" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20application" data-book="apply">Apply Now <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
@@ -686,7 +936,7 @@
     </main>
     </div>
     <footer class="dock">
-      <div class="count"><b>01</b> / 07</div>
+      <div class="count"><b>01</b> / 08</div>
       <nav class="tabs" aria-label="Sections">
         <a href="#top" aria-current="location"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>Home</a>
         <a href="#decisions"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m16.7 7.3-3 6.4-6.4 3 3-6.4z"/></svg>Approach</a>
@@ -707,8 +957,9 @@
       <a href="#problem">The problem<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
       <a href="#approach">The blind spot<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
       <a href="#decisions">The approach<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
-      <a href="#demand">What brand clarity creates<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
+      <a href="#demand">Why this is important<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
       <a href="#services">Services &amp; pricing<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
+      <a href="#how">How it works<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
       <a href="#contact">Apply Now<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
     </nav>
   </dialog>
@@ -730,10 +981,10 @@
           <option value="implementation">Implementation · Custom</option>
         </select>
       </label>
-      <label><span id="prompt"></span><textarea name="context" rows="3" required maxlength="500"></textarea></label>
+      <label><span id="prompt"></span><textarea name="context" rows="2" required maxlength="500"></textarea></label>
       <button type="submit" class="action">Continue to Email <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></button>
-      <p class="hint">Review and send your request in your email app.</p>
-      <p class="hint" id="alternative" hidden>Email didn’t open? Send your details to <a href="mailto:christian@neilcreative.com">christian@neilcreative.com</a>.</p>
+      <p class="hint">Send the draft in your email app to finish your request. No payment is taken here.</p>
+      <p class="hint" id="alternative" hidden>Email didn’t open? Send your request to <a href="mailto:christian@neilcreative.com">christian@neilcreative.com</a>.</p>
     </form>
   </dialog>
   <script>
@@ -743,10 +994,10 @@
     const form = document.querySelector('#interest');
     const fields = form.elements;
     const details = {
-      audit: ['Brand Audit · $500 one time', 'Book an audit.', 'Tell me about your brand first. I’ll email you a calendar link to pick a time.', 'What’s your website or social profile?', 'Brand Audit booking request', 'Please send me the calendar link for a $500 brand audit.'],
-      advisory: ['Executive Advisory · $2,500 per month', 'Book a consultation.', 'We’ll start with a conversation to see if working together makes sense.', 'What decision are you weighing right now?', 'Executive Advisory consultation', 'I’d like to schedule a consultation to discuss fit.'],
-      implementation: ['Implementation · Custom pricing', 'Apply for a project.', 'Tell me what you need built so we can talk about scope and pricing.', 'What do you need built?', 'Implementation project application', 'I’d like to discuss the project scope and request a quote.'],
-      apply: ['Brand for Demand', 'Apply now.', 'Tell me about your business and where you’re stuck.', 'What are you trying to accomplish?', 'Application to work together', 'I’d like to apply to work with you.'],
+      audit: ['Brand Audit · $500 one time', 'Book an audit.', 'Send your link below. I’ll email you a calendar link to choose your time.', 'What’s your website or social profile?', 'Brand Audit booking request', 'Please send me the calendar link for a $500 brand audit.'],
+      advisory: ['Executive Advisory · $2,500 per month', 'Book a consultation.', 'We’ll start with a consultation to see if we’re a fit before you commit to monthly support.', 'What decision are you weighing right now?', 'Executive Advisory consultation', 'I’d like to schedule a consultation to discuss fit.'],
+      implementation: ['Implementation · Custom pricing', 'Apply for a project.', 'Describe the project so we can agree on the work, timing and price before you commit.', 'What do you need built?', 'Implementation project application', 'I’d like to discuss the project scope and request a quote.'],
+      apply: ['Brand for Demand', 'Apply now.', 'Tell me what you want to change. If you’re unsure where to start, I’ll help you choose.', 'What are you trying to accomplish?', 'Application to work together', 'I’d like to apply to work with you.'],
       consultation: ['Christian Neil Jones', 'Let’s talk.', 'Tell me a little about your business.', 'What’s the one decision you keep second-guessing?', 'Brand strategy inquiry', 'I’d like to talk about my brand.']
     };
     const notes = {};
@@ -844,6 +1095,14 @@
     plans.prepend(planStrip[0]);
     plans.append(planStrip.at(-1));
 
+    const paths = Array.from(document.querySelectorAll('.path-choice input'));
+    const compareLinks = Array.from(document.querySelectorAll('.compare a'));
+    function selectPath(index) {
+      if (paths[index]) paths[index].checked = true;
+    }
+    paths.forEach((path, index) => path.addEventListener('change', () => {
+      if (path.checked) showPlan(index,true);
+    }));
     let planIndex = -1;
     function planPosition(slot) {
       const item = planStrip[slot];
@@ -862,6 +1121,11 @@
       if (planIndex === index) return;
       meter.classList.toggle('reset', Math.abs(index - planIndex) > 1);
       planIndex = index;
+      selectPath(index);
+      compareLinks.forEach((link, i) => {
+        if (i === index) link.setAttribute('aria-current', 'true');
+        else link.removeAttribute('aria-current');
+      });
       meter.style.setProperty('--amount', (index + 1) / offers.length);
       meter.querySelector('b').textContent = String(index + 1).padStart(2,'0');
       meter.setAttribute('aria-label', offers[index].querySelector('h3').textContent + ', ' + (index + 1) + ' of ' + offers.length);
@@ -925,17 +1189,34 @@
     document.querySelectorAll('a[href^="#"]').forEach(link => {
       link.addEventListener('click', event => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        const index = cards.findIndex(card => card.id === link.hash.slice(1));
+        const offerIndex = offers.findIndex(offer => '#' + offer.id === link.hash);
+        const target = link.dataset.process ? 'how' : offerIndex >= 0 ? 'services' : link.hash.slice(1);
+        const index = cards.findIndex(card => card.id === target);
         if (index < 0) return;
         event.preventDefault();
         if (menu.open) menu.close();
+        if (link.closest('.compare')) {
+          showPlan(offerIndex);
+          return;
+        }
+        if (offerIndex >= 0) {
+          selectPath(offerIndex);
+          showPlan(offerIndex,true);
+        }
+        if (link.dataset.process) {
+          selectPath(offers.findIndex(offer => offer.id === link.dataset.process));
+        }
         jump(index, true);
+        if (offerIndex >= 0) {
+          offers[offerIndex].querySelector('.action').focus({preventScroll:true});
+        }
       });
     });
     previous.addEventListener('click', () => jump(active - 1));
     next.addEventListener('click', () => jump(active + 1));
     document.addEventListener('keydown', event => {
       if (event.ctrlKey || event.altKey || event.metaKey || document.querySelector('dialog[open]')) return;
+      if (event.target.matches('input, select, textarea')) return;
       const card = cards[active];
       if (!card) return;
       if (card.id === 'services' && mobile.matches &&
@@ -957,9 +1238,11 @@
       event.preventDefault();
       jump(target, true);
     });
-    const requestedPlan = offers.findIndex(offer => '#' + offer.id === location.hash);
+    const requestedProcess = offers.findIndex(offer => '#how-' + offer.id === location.hash);
+    const requestedPlan = requestedProcess >= 0 ? requestedProcess : offers.findIndex(offer => '#' + offer.id === location.hash);
     const requestedCard = cards.findIndex(card => '#' + card.id === location.hash);
-    jump(requestedPlan >= 0 ? cards.findIndex(c=>c.id==='services') : Math.max(0,requestedCard), false, true);
+    jump(requestedProcess >= 0 ? cards.findIndex(c=>c.id==='how') : requestedPlan >= 0 ? cards.findIndex(c=>c.id==='services') : Math.max(0,requestedCard), false, true);
+    selectPath(Math.max(0, requestedPlan));
     showPlan(Math.max(0, requestedPlan), true);
     feed.addEventListener('scroll', updateCurrent, {passive:true});
     let oldWidth = feed.clientWidth;
@@ -968,7 +1251,7 @@
       if (oldWidth !== feed.clientWidth) {
         oldWidth = feed.clientWidth;
         jump(active,false,true);
-        showPlan(Math.max(0,planIndex),true);
+        showPlan(Math.max(0,paths.findIndex(path=>path.checked)),true);
       }
       updateCurrent();
     });
