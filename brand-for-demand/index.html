@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0c0b">
+  <title>Brand for Demand | Christian Neil Jones, Brand Strategist</title>
+  <meta name="description" content="Define your brand. Create demand. Brand audits, executive advisory and implementation for founders, CEOs and business leaders with Christian Neil Jones.">
+  <meta property="og:title" content="Define your brand. Create demand.">
+  <meta property="og:description" content="Brand strategy and executive advisory for founders, CEOs and business leaders.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://neilcreative.com/brand-for-demand">
+  <meta property="og:image" content="https://neilcreative.com/brand-for-demand/fold.webp">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%230b0c0b'/%3E%3Cpath fill='%23cf0' d='M5 31l6-14h6l-6 14zm9 0 8-19h6l-8 19zm9 0L33 7h5L28 31z'/%3E%3C/svg%3E">
+  <style>
+    :root{color-scheme:dark;--black:#0b0c0b;--ink:#121410;--paper:#f6f4ed;--lime:#cf0;--outer:clamp(12px,2.5vw,48px);--inner:clamp(38px,5.5vw,120px);--r:34px}
+    *{box-sizing:border-box}
+    html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+    body,h1,h2,h3,p,ul,ol,figure{margin:0}
+    body{font:16px/1.4 "Helvetica Neue",Helvetica,Arial,sans-serif;background:var(--black);color:white;-webkit-font-smoothing:antialiased}
+    a,button{font:inherit;color:inherit;cursor:pointer;text-decoration:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+    button{background:none;border:0;padding:0}
+    :focus-visible{outline:3px solid #4384ff;outline-offset:4px;border-radius:6px}
+    ::selection{background:#bded16;color:#101010}
+    svg{display:block;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.75;width:24px;height:24px;flex:none}
+    h1,h2,h3{font-weight:700;letter-spacing:-.064em;line-height:1.01;text-wrap:balance}
+    h2{font-size:clamp(42px,min(5.2vw,9vh),102px)}
+    em{font-style:normal;color:var(--lime)}
+    .lead{font-size:clamp(18px,min(1.55vw,2.9vh),26px);letter-spacing:-.023em;line-height:1.42;max-width:38ch;text-wrap:pretty;opacity:.85;margin-top:1.2em}
+    .label,.count,.idx,.swipe{font:600 12px/1.3 "SFMono-Regular",Consolas,"Liberation Mono",monospace;letter-spacing:.105em;text-transform:uppercase}
+    .label,.swipe,.action,.topbar,.identity,.tabs,.controls,.progress,.dock,.switcher{display:flex;align-items:center}
+    .label{gap:12px;margin-bottom:clamp(22px,3.8vh,45px)}
+    .label::before{content:"";display:block;width:28px;height:2px;background:var(--rule,var(--lime));flex:none}
+    .action{font-size:16px;letter-spacing:-.025em;font-weight:600;min-height:54px;border-radius:99px;background:var(--lime);color:var(--ink);width:fit-content;justify-content:center;padding:0 28px;transition:transform .2s,filter .2s}
+    .action:hover,.controls button:hover{filter:brightness(1.08);transform:translateY(-2px)}
+    .action:active,.tabs a:active,.switcher a:active{transform:scale(.97)}
+    .action.black{color:white;background:var(--ink)}
+    .link{font-size:16px;letter-spacing:-.025em;line-height:1.5;border-bottom:1px solid;padding:2px 0}
+    .link:hover{color:var(--lime)}
+    .actions{margin-top:clamp(24px,4.6vh,50px);display:flex;align-items:center;gap:30px}
+    .app{height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;max-width:2100px;margin:auto;padding:env(safe-area-inset-top) max(var(--outer),env(safe-area-inset-right)) env(safe-area-inset-bottom) max(var(--outer),env(safe-area-inset-left))}
+    .topbar,.dock{justify-content:space-between}
+    .topbar{height:clamp(68px,9vh,94px);gap:20px;padding:0 6px}
+    .identity{font-size:clamp(23px,1.95vw,34px);font-weight:700;letter-spacing:-.061em;gap:11px;line-height:1.1}
+    .identity svg{width:1.14em;height:1.14em;fill:var(--lime);stroke:none}
+    .topbar .action{background:transparent;color:white;border:1px solid #ffffff70;font-size:15px;min-height:42px;padding:0 23px}
+    .topbar .action:hover{border-color:var(--lime);color:var(--lime)}
+    .progress{gap:6px;max-width:clamp(220px,24vw,440px);position:absolute;left:50%;transform:translateX(-50%);width:100%}
+    .progress a{flex:1;display:grid;min-height:38px;align-items:center}
+    .progress a::before{content:"";border-radius:99px;width:100%;background:#40413f;height:3px;transition:background .25s}
+    .progress .past::before{background:#858683}
+    .progress a[aria-current]::before,.progress a:hover::before{background:var(--lime)}
+    .feed{overflow-x:hidden;overflow-y:auto;scrollbar-width:none;scroll-snap-type:y mandatory;container-type:size;overscroll-behavior-y:contain;border-radius:var(--r);position:relative;isolation:isolate;scroll-behavior:smooth}
+    .feed::-webkit-scrollbar{display:none}
+    .slide{min-height:100%;width:100%;display:flex;flex-direction:column;justify-content:center;position:relative;isolation:isolate;border-radius:var(--r);scroll-snap-align:start;scroll-snap-stop:always;overflow:clip;padding:clamp(46px,7vh,100px) var(--inner);background:#191a18}
+    .slide+.slide{margin-top:14px}
+    .panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.95fr);align-items:center;gap:clamp(40px,7vw,140px)}
+    .slide:focus{outline:none}
+    .paper,.acid{color:var(--ink);--rule:var(--ink);background:var(--paper);--hair:#15181240}
+    .acid{background:var(--lime)}
+    .hero{background:radial-gradient(ellipse 52% 110% at 78% 45%,#363735 0%,#232422 41%,#151614 80%),#151614;box-shadow:inset 0 0 0 1px #ffffff0d}
+    .sculpture{position:absolute;z-index:-1;width:clamp(42%,min(48vw,95vh),51%);height:116%;right:0;top:-8%;object-fit:contain;pointer-events:none;user-select:none}
+    .hero h1{font-size:clamp(50px,min(6.4vw,11.5vh),126px);letter-spacing:-.072em;line-height:.98;text-wrap:initial}
+    .hero h1 span{display:block;white-space:nowrap}
+    .hero .lead{font-size:clamp(16px,min(1.4vw,2.6vh),24px);max-width:min(43vw,46ch);line-height:1.5}
+    .swipe{position:absolute;bottom:3.9%;left:var(--inner);gap:9px;font-size:10px;font-weight:500;letter-spacing:.115em;color:#dbddd6;min-height:38px}
+    .swipe svg{width:17px;height:17px;color:var(--lime)}
+    .swipe .mobile{display:none}
+    .questions button{display:flex;gap:14px;align-items:center;text-align:left;justify-content:space-between;padding:clamp(18px,3vh,32px) 0;width:100%;border-top:1px solid var(--hair);font-size:clamp(20px,1.9vw,34px);font-weight:500;line-height:1.17;letter-spacing:-.04em}
+    .questions button:last-child{border-bottom:1px solid var(--hair)}
+    .questions svg{transition:transform .25s}
+    .questions button:hover svg{transform:rotate(90deg)}
+    .cost{display:inline;font-size:clamp(19px,1.6vw,30px);letter-spacing:-.04em;line-height:1.25;background:linear-gradient(transparent 60%,var(--lime) 60%,var(--lime) 95%,transparent 95%)}
+    .problem .lead{margin-bottom:1.15em}
+    .approach{background:radial-gradient(ellipse at top right,#2c3320,#1a1c17 51%,#131412);--hair:#ffffff38}
+    .steps,.decisions{list-style:none;padding:0}
+    .steps li{padding:clamp(18px,3.2vh,36px) 0;border-top:1px solid var(--hair);display:grid;align-items:baseline;grid-template-columns:30px 1fr;gap:6px 14px}
+    .steps li:last-child{border-bottom:1px solid var(--hair)}
+    .idx{color:var(--lime)}
+    .steps h3{font-size:clamp(24px,2.5vw,50px);letter-spacing:-.05em}
+    .steps p{grid-column:2;max-width:41ch;opacity:.77;font-size:clamp(16px,1.3vw,23px);letter-spacing:-.018em}
+    .decisions li{display:flex;align-items:center;gap:18px;padding:clamp(14px,2.7vh,32px) 0;border-top:1px solid var(--hair);font-size:clamp(21px,2.2vw,41px);font-weight:500;letter-spacing:-.04em;line-height:1.1}
+    .decisions li:last-child{border-bottom:1px solid var(--hair)}
+    .decisions svg{height:1.18em;width:1.18em;background:var(--lime);padding:.22em;border-radius:50%;stroke-width:2.5}
+    .outcome h2{font-size:clamp(44px,min(6vw,10vh),110px);max-width:16em}
+    .outcome h2 span{color:#535d18}
+    .outcome .action{margin-top:clamp(28px,5vh,64px)}
+    .service{--hair:#ffffff45;background:#1d211e}
+    .service.paper,.service.acid{--hair:#15181245;background:var(--paper)}
+    .service.acid{background:#d9fc71}
+    .switcher{width:fit-content;max-width:100%;gap:3px;border:1px solid var(--hair);padding:5px;border-radius:99px;font-size:15px;font-weight:500;letter-spacing:-.018em;margin-bottom:clamp(30px,6vh,74px)}
+    .switcher a{padding:12px 23px;line-height:1;border-radius:99px;transition:background .2s}
+    .switcher a:hover{background:#85868033}
+    .switcher a[aria-current]{background:var(--ink);color:var(--paper)}
+    #advisory .switcher a[aria-current]{background:var(--lime);color:var(--ink)}
+    .service h2{font-size:clamp(43px,min(5.6vw,10.2vh),110px);max-width:12em;text-wrap:pretty}
+    .service-info{border-left:1px solid var(--hair);padding:12px 0 12px clamp(38px,5vw,96px)}
+    .service-info h3{font-size:clamp(26px,2.5vw,44px);line-height:1.06;letter-spacing:-.046em}
+    .service-info .lead{margin-top:14px}
+    .price{display:block;font-size:clamp(32px,3.4vw,65px);line-height:1.1;letter-spacing:-.063em;font-weight:600;margin:clamp(22px,4.5vh,48px) 0 22px}
+    .closing{background:#161715}
+    .closing figure,.closing figure::after,.closing img{position:absolute;inset:0}
+    .closing figure{z-index:-1}
+    .closing img{width:81%;height:100%;left:auto;object-fit:cover;object-position:33% 20%;filter:grayscale(1)}
+    .closing figure::after{content:"";background:linear-gradient(90deg,#10110f 19%,#10110fcf 40%,#10110f80 56%,transparent 75%),linear-gradient(0deg,#0009,transparent 32%)}
+    .closing h2{max-width:13em}
+    .closing .action{margin-top:32px}
+    .dock{height:clamp(74px,10vh,98px);position:relative;padding:0 6px}
+    .tabs{position:absolute;left:50%;transform:translateX(-50%);gap:clamp(15px,2.2vw,50px)}
+    .tabs a{display:flex;align-items:center;gap:8px;min-height:48px;font-weight:500;font-size:15px;letter-spacing:-.02em;color:#bcbdba;padding:0 8px}
+    .tabs a[aria-current]{color:var(--lime)}
+    .tabs a:not([aria-current]):hover{color:white}
+    .tabs svg{width:21px;height:21px}
+    .controls{gap:12px}
+    .controls button{border:1px solid #ffffff50;width:46px;height:46px;display:grid;place-items:center;border-radius:50%;transition:transform .2s,background .2s}
+    .controls button:hover{background:#ffffff20}
+    .controls button:disabled{opacity:.35;cursor:default;transform:none}
+    .controls button:disabled:hover{background:transparent}
+    .count{font-size:13px;font-weight:400;color:#a9aaa6}
+    .count b{color:white;font-weight:500}
+    dialog{color-scheme:light;box-sizing:border-box;max-height:90dvh;overflow:auto;background:var(--paper);color:var(--ink);padding:clamp(28px,4.5vw,52px);border:0;width:min(500px,100% - 28px);border-radius:25px;--rule:var(--ink)}
+    dialog::backdrop{background:#080909b8;backdrop-filter:blur(7px)}
+    dialog h2{font-size:clamp(32px,4vw,46px);margin:30px 0 18px;line-height:1.05}
+    dialog p:not(.label){font-size:18px;letter-spacing:-.02em;color:#52554d}
+    dialog .action{width:100%;margin:30px 0 14px}
+    .dismiss{position:absolute;top:12px;right:12px;display:grid;place-items:center;width:44px;height:44px;border-radius:50%}
+    .dismiss:hover{background:#0001}
+    .dismiss svg{width:22px}
+    .alt{text-align:center}
+    .alt a{color:var(--ink);text-decoration:underline;text-underline-offset:3px;font-size:15px;overflow-wrap:anywhere}
+    .copy{display:none;align-items:center;justify-content:center;gap:6px;font-size:14px;margin:6px auto 0;min-height:40px}
+    .copy svg{width:16px}
+    .copy:hover{text-decoration:underline}
+    @media(min-width:901px) and (max-height:690px){
+      .slide{padding-block:36px}
+      .hero{padding-bottom:65px}
+      .hero h1{font-size:min(6.25vw,10.8vh)}
+      .label{margin-bottom:18px}
+      .swipe{bottom:12px}
+      .topbar,.dock{height:60px}
+      .actions{margin-top:22px}
+      .steps li{padding-block:17px}
+    }
+    @media(max-width:900px){
+      :root{--outer:10px;--inner:clamp(23px,6vw,50px);--r:26px}
+      .topbar{height:clamp(56px,8dvh,74px);padding:0 10px;gap:12px}
+      .topbar .action{min-height:36px;padding:0 16px;font-size:13px}
+      .identity{font-size:clamp(20px,4.8vw,25px);gap:7px}
+      .topbar .progress{display:none}
+      .slide{padding-block:clamp(30px,5.5dvh,62px)}
+      h2,.service h2{font-size:clamp(34px,min(9.75vw,5.35dvh),62px)}
+      .lead{font-size:clamp(16px,min(4.35vw,2.5dvh),22px);line-height:1.37;margin-top:16px}
+      .label{font-size:10px;letter-spacing:.095em;gap:9px;margin-bottom:clamp(16px,3dvh,26px)}
+      .label::before{width:21px}
+      .panel{display:flex;flex-direction:column;align-items:stretch;gap:clamp(24px,4.6dvh,48px)}
+      .hero{justify-content:flex-end;background:radial-gradient(ellipse 85% 65% at 70% 18%,#383a36,#1a1b19 70%,#161715);padding-bottom:clamp(62px,8.7dvh,94px);padding-top:clamp(150px,26dvh,355px)}
+      .sculpture{width:100%;height:50%;top:-1%;right:0;object-position:center top;mask-image:linear-gradient(#000 70%,transparent 100%)}
+      .hero h1{font-size:clamp(30px,min(10.2vw,6.5dvh),76px)}
+      .hero .lead{max-width:39em;font-size:clamp(15px,min(4.15vw,2.1dvh),21px);line-height:1.4}
+      .hero .label{margin-bottom:16px}
+      .action{min-height:50px;padding:0 21px;font-size:15px}
+      .actions{gap:23px;margin-top:clamp(20px,3.1dvh,36px)}
+      .link{font-size:14px}
+      .swipe{left:50%;transform:translateX(-50%);bottom:1.5%;white-space:nowrap;font-size:10px;gap:5px;letter-spacing:.08em}
+      .swipe .desktop{display:none}
+      .swipe .mobile{display:block}
+      .swipe svg{transform:rotate(180deg)}
+      .questions button{font-size:clamp(17px,4.4vw,24px);padding-block:clamp(13px,2.25dvh,23px);gap:18px;min-height:50px}
+      .questions svg{width:19px;height:19px}
+      .cost{font-size:clamp(17px,4.3vw,24px)}
+      .steps li{grid-template-columns:24px 1fr;column-gap:7px;padding:clamp(13px,2.1dvh,25px) 0}
+      .idx{font-size:11px}
+      .steps h3{font-size:clamp(21px,5.2vw,32px)}
+      .steps p{font-size:clamp(15px,3.7vw,19px);line-height:1.31}
+      .decisions li{font-size:clamp(20px,5vw,28px);padding:clamp(15px,2.4dvh,30px) 0;gap:14px}
+      .outcome h2{font-size:clamp(36px,min(10.75vw,6.4dvh),74px);text-wrap:pretty}
+      .switcher{font-size:clamp(12px,3.2vw,16px);padding:4px;gap:1px;width:min(100%,470px);justify-content:space-between;margin-bottom:clamp(32px,6.5dvh,70px)}
+      .switcher a{text-align:center;padding:14px 3.3%;flex:auto}
+      .service .panel{gap:clamp(25px,4dvh,48px)}
+      .service-info{border:0;border-top:1px solid var(--hair);padding:clamp(22px,3.8dvh,39px) 0 0}
+      .service-info h3{font-size:clamp(24px,6vw,35px)}
+      .price{font-size:clamp(32px,8vw,52px);margin:clamp(20px,4.25dvh,44px) 0 clamp(19px,3.3dvh,36px)}
+      .service .action,.closing .action{width:100%;max-width:420px}
+      .closing{justify-content:flex-end;padding-top:clamp(170px,32dvh,450px)}
+      .closing img{width:100%;height:70%;object-position:58% 20%}
+      .closing figure::after{background:linear-gradient(0deg,#161715 30%,#161715e0 42%,#16171500 70%)}
+      .closing h2{font-size:clamp(29px,min(8.3vw,4.8dvh),56px)}
+      .closing .action{margin-top:22px}
+      .dock{height:clamp(68px,9dvh,90px);padding:0 4px}
+      .tabs{display:flex;position:static;transform:none;flex:1;justify-content:space-between;gap:0;max-width:680px;margin:auto}
+      .tabs a{flex-direction:column;min-width:23%;min-height:54px;padding:5px 0;font-size:11px;font-weight:500;gap:5px;justify-content:center;letter-spacing:0}
+      .tabs svg{width:22px;height:22px}
+      .controls,.count{display:none}
+      dialog{margin:auto auto max(10px,env(safe-area-inset-bottom));max-width:520px;padding-top:34px}
+    }
+    @media(max-width:420px){
+      .actions{gap:17px}.actions .action{padding:0 16px;font-size:14px}.link{font-size:13px}
+    }
+    @media(max-width:370px){
+      :root{--inner:19px;--outer:8px}
+      .topbar{padding-inline:7px}
+      .identity{font-size:18px}
+      .topbar .action{min-height:34px;font-size:12px;padding-inline:13px}
+      .actions{gap:14px}
+      .actions .action{padding:0 13px;font-size:13px}
+      .link{font-size:12px}
+      .label{font-size:9px}
+      .switcher{font-size:11px}
+      .switcher a{padding-inline:2.5%}
+    }
+    @media(max-height:750px) and (max-width:900px){
+      .slide:not(.hero,.closing){padding-block:27px}
+      .hero{padding-top:19dvh;padding-bottom:54px}
+      .sculpture{height:39%;top:-.7%}
+      .hero .lead{font-size:15px}
+      .panel{gap:22px}
+      .label{margin-bottom:15px}
+      .price{margin:17px 0}
+      .switcher{margin-bottom:24px}
+      .steps li{padding:12px 0}
+      .questions button{padding-block:12px}
+      .closing .label{margin-bottom:13px}
+      .closing .lead{margin-top:12px}
+    }
+    @media(max-height:635px) and (max-width:900px){
+      .topbar{height:50px}.dock{height:60px}
+      .hero{padding-top:15dvh;padding-bottom:46px}
+      .hero h1{font-size:min(10vw,39px)}
+      .hero .label{display:none}
+      .hero .lead{margin-top:12px;font-size:14px}
+      .sculpture{height:42%}
+      .slide:not(.hero,.closing){padding-block:20px}
+      h2,.service h2{font-size:30px}
+      .label{margin-bottom:12px}
+      .lead,.steps p,.service-info .lead{font-size:14px;line-height:1.3;margin-top:9px}
+      .steps p{margin-top:0}
+      .steps h3{font-size:19px}
+      .steps li{padding:10px 0;row-gap:4px}
+      .switcher{margin-bottom:18px}
+      .switcher a{padding-block:11px}
+      .service-info{padding-top:16px}.service-info h3{font-size:21px}
+      .service .panel,.panel{gap:16px}
+      .service .price{font-size:28px}
+      .questions button{font-size:16px;min-height:44px}
+      .closing{padding-top:24dvh}
+      .closing .action{margin-top:15px}
+      .action{min-height:45px}
+    }
+    @media(orientation:landscape) and (max-height:550px){
+      .app{grid-template-rows:46px minmax(0,1fr) 46px}
+      .topbar,.dock{height:46px}
+      .tabs a{flex-direction:row;gap:6px;font-size:12px;min-height:42px}
+      .tabs svg{width:17px;height:17px}
+      .hero{padding:24px var(--inner);justify-content:center}
+      .hero .lead{max-width:52%;font-size:14px}
+      .hero h1{font-size:min(6vw,40px)}
+      .hero .actions{margin-top:16px}
+      .sculpture{width:45%;height:98%;top:0;right:0;mask-image:none}
+      .swipe,.hero .label{display:none}
+      .panel{display:grid;grid-template-columns:1fr 1fr;gap:30px}
+      .service-info{padding:0 0 0 20px;border:0;border-left:1px solid var(--hair)}
+      .closing{padding:30px var(--inner);justify-content:center}
+      .closing img{height:100%;width:70%;object-position:32% 25%}
+      .closing figure::after{background:linear-gradient(90deg,#161715 30%,#161715e0 44%,transparent 80%)}
+      .closing h2,.closing .action{max-width:55%}
+      .closing .lead{max-width:48%}
+      .outcome h2{font-size:clamp(26px,5vh,40px)}
+    }
+    @container (max-width:900px) and (max-height:590px){
+      .approach .lead{display:none}
+      .approach .steps li{padding-block:10px}
+      .approach .panel{gap:15px}
+      .service .switcher{margin-bottom:18px}
+      .service .panel{gap:16px}
+      .service-info{padding-top:16px}
+    }
+    @container (max-width:900px) and (max-height:500px){
+      .approach h2{font-size:clamp(26px,6.2cqh,30px)}
+      .approach .steps li{padding-block:8px}
+      .service .label{margin-bottom:10px}
+      .service .price{margin-block:10px}
+      .service h2{font-size:clamp(27px,6.5cqh,32px)}
+      .service-info .lead{margin-top:9px}
+      .service-info h3{font-size:21px}
+      .service .action{min-height:45px}
+    }
+    @media(orientation:landscape) and (max-height:550px){
+      .service.slide,.slide#decisions{padding-block:12px}
+      .service .switcher{margin:0 0 8px 0;padding:2px}
+      .service .price{margin:9px 0;font-size:24px}
+      .decisions li{padding:10px 0;font-size:18px}
+      .slide .action{min-height:40px}
+    }
+    @media(prefers-reduced-motion:reduce){.feed{scroll-behavior:auto}*,*::before,*::after{transition:none!important}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <a class="identity" href="#top" aria-label="Brand for Demand home">
+        <svg viewBox="0 0 32 28" aria-hidden="true"><path d="M0 26 6 12h5L5 26zm8 0L17 6h5l-9 20zm8 0L27 1h5L21 26z"/></svg>
+        Brand for Demand
+      </a>
+      <nav class="progress" aria-label="All cards">
+        <a href="#top" aria-label="1. Introduction" aria-current="step"></a>
+        <a href="#problem" aria-label="2. The cost of guessing"></a>
+        <a href="#approach" aria-label="3. Three questions"></a>
+        <a href="#decisions" aria-label="4. Decisions"></a>
+        <a href="#demand" aria-label="5. Demand"></a>
+        <a href="#services" aria-label="6. Brand audit"></a>
+        <a href="#advisory" aria-label="7. Executive advisory"></a>
+        <a href="#implementation" aria-label="8. Implementation"></a>
+        <a href="#contact" aria-label="9. Contact"></a>
+      </nav>
+      <a class="action" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20consultation" data-book="consultation">Let’s Talk</a>
+    </header>
+    <main class="feed" aria-label="Brand strategy and services" tabindex="0">
+      <section class="slide hero" id="top" aria-labelledby="headline" data-group="top" tabindex="-1">
+        <img class="sculpture" src="/brand-for-demand/fold.webp" alt="" width="1280" height="1280" fetchpriority="high">
+        <div>
+          <p class="label">Brand strategy &amp; executive advisory</p>
+          <h1 id="headline"><span>Define your brand.</span> <span>Create <em>demand.</em></span></h1>
+          <p class="lead">I help founders, CEOs and business leaders gain clarity around their brand so they can be better leaders and create more demand for their products, services or expertise.</p>
+          <div class="actions">
+            <a class="action" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20consultation" data-book="consultation">Request a Consultation</a>
+            <a class="link" href="#services">View Services</a>
+          </div>
+        </div>
+        <a href="#problem" class="swipe">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 6 7 7 7-7m-14 6 7 7 7-7"/></svg>
+          <span class="desktop">Scroll to explore</span><span class="mobile">Swipe up</span>
+        </a>
+      </section>
+      <section class="slide paper problem" id="problem" aria-labelledby="cost" data-group="top" tabindex="-1">
+        <div class="panel">
+          <div>
+            <p class="label">The cost of guessing</p>
+            <h2 id="cost">Business is an expensive experiment.</h2>
+            <p class="lead">And honestly, most people are guessing.</p>
+            <strong class="cost">How much is guessing costing you?</strong>
+          </div>
+          <div class="questions">
+            <button type="button" data-answer="Think about your best clients. What was happening in their business the week they decided to call you?">Who should I be targeting?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M12 3v18"/></svg></button>
+            <button type="button" data-answer="When a happy client sends someone your way, what do they tell them you’re good at? Start there.">What should I be offering?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M12 3v18"/></svg></button>
+            <button type="button" data-answer="What does it cost your client to leave the problem unsolved? What does it cost you to solve it well? You need both numbers.">How much should I be charging?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M12 3v18"/></svg></button>
+            <button type="button" data-answer="Look at where your best clients came from. How much of next month’s budget is going there?">Where should I be investing my time and money?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M12 3v18"/></svg></button>
+          </div>
+        </div>
+      </section>
+      <section class="slide approach" id="approach" aria-labelledby="method" data-group="approach" tabindex="-1">
+        <div class="panel">
+          <div>
+            <p class="label">My approach</p>
+            <h2 id="method">If you haven’t defined your brand, <em>you can’t create demand.</em></h2>
+            <p class="lead">Let’s get clear on three things.</p>
+          </div>
+          <ol class="steps">
+            <li><span class="idx">01</span><h3>What you do.</h3><p>What problem are people paying you to solve?</p></li>
+            <li><span class="idx">02</span><h3>Who benefits most.</h3><p>Who feels the cost of that problem every day?</p></li>
+            <li><span class="idx">03</span><h3>Why they should choose you.</h3><p>How do you deliver better than anyone else in your market?</p></li>
+          </ol>
+        </div>
+      </section>
+      <section class="slide paper" id="decisions" aria-labelledby="system" data-group="approach" tabindex="-1">
+        <div class="panel">
+          <div>
+            <p class="label">Clarity breeds confidence</p>
+            <h2 id="system">Turn your brand into a decision-making system.</h2>
+            <p class="lead">Those three answers give you and your team a way to decide.</p>
+          </div>
+          <ul class="decisions">
+            <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></svg>What to sell.</li>
+            <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></svg>Who to hire.</li>
+            <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></svg>Where to invest.</li>
+            <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></svg>Which opportunities to turn down.</li>
+          </ul>
+        </div>
+      </section>
+      <section class="slide acid outcome" id="demand" aria-labelledby="outcome" data-group="approach" tabindex="-1">
+        <p class="label">What demand looks like</p>
+        <h2 id="outcome"><span>Become the business people want to</span> buy from, work for, partner with, invest in and recommend.</h2>
+        <a href="#services" class="action black">View Services</a>
+      </section>
+      <section class="slide service paper" id="services" data-group="services" aria-labelledby="services-title" tabindex="-1">
+        <nav class="switcher" aria-label="Choose a service"><a href="#services" aria-current="true">Audit</a><a href="#advisory">Advisory</a><a href="#implementation">Implementation</a></nav>
+        <div class="panel">
+          <div>
+            <p class="label">How can I help? &nbsp; 01 / 03</p>
+            <h2 id="services-title">I need a second opinion.</h2>
+          </div>
+          <div class="service-info">
+            <h3>One-Time Brand Audit</h3>
+            <p class="lead">Identify what’s working, what’s missing and what to fix first.</p>
+            <strong class="price">$500</strong>
+            <a class="action black" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20brand%20audit" data-book="audit">Request a Brand Audit</a>
+          </div>
+        </div>
+      </section>
+      <section class="slide service" id="advisory" data-group="services" aria-labelledby="advisory-title" tabindex="-1">
+        <nav class="switcher" aria-label="Choose a service"><a href="#services">Audit</a><a href="#advisory" aria-current="true">Advisory</a><a href="#implementation">Implementation</a></nav>
+        <div class="panel">
+          <div>
+            <p class="label">How can I help? &nbsp; 02 / 03</p>
+            <h2 id="advisory-title">I need someone to run decisions by.</h2>
+          </div>
+          <div class="service-info">
+            <h3>Ongoing Executive Advisory</h3>
+            <p class="lead">Work with me on decisions about pricing, marketing, hiring and how you run your business.</p>
+            <strong class="price">$2,500</strong>
+            <a class="action" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20executive%20advisory" data-book="advisory">Request a Consultation</a>
+          </div>
+        </div>
+      </section>
+      <section class="slide service acid" id="implementation" data-group="services" aria-labelledby="implementation-title" tabindex="-1">
+        <nav class="switcher" aria-label="Choose a service"><a href="#services">Audit</a><a href="#advisory">Advisory</a><a href="#implementation" aria-current="true">Implementation</a></nav>
+        <div class="panel">
+          <div>
+            <p class="label">How can I help? &nbsp; 03 / 03</p>
+            <h2 id="implementation-title">I need someone to make it happen.</h2>
+          </div>
+          <div class="service-info">
+            <h3>Implementation &amp; Systems Development</h3>
+            <p class="lead">Build the website, marketing tools, automations and workflows your team needs to deliver consistently.</p>
+            <strong class="price">Custom pricing</strong>
+            <a class="action black" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20implementation%20project" data-book="implementation">Discuss Your Project</a>
+          </div>
+        </div>
+      </section>
+      <section class="slide closing" id="contact" aria-labelledby="direction" data-group="contact" tabindex="-1">
+        <figure><img src="/brand-for-demand/christian.webp" alt="Christian Neil Jones" width="2560" height="1439" loading="lazy"></figure>
+        <p class="label">Christian Neil Jones · Brand strategist</p>
+        <h2 id="direction">Everyone looks to you for direction.<br><em>Who do you turn to?</em></h2>
+        <p class="lead">Add a brand strategist to your team.</p>
+        <a class="action" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20consultation" data-book="consultation">Request a Consultation</a>
+      </section>
+    </main>
+    <footer class="dock">
+      <div class="count"><b>01</b> / 09</div>
+      <nav class="tabs" aria-label="Sections">
+        <a href="#top" aria-current="location"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>Home</a>
+        <a href="#approach"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m16.7 7.3-3 6.4-6.4 3 3-6.4z"/></svg>Approach</a>
+        <a href="#services"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Services</a>
+        <a href="#contact"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a9 9 0 1 1 4 3l-6 2z"/><path d="M8 10h8m-8 4h5"/></svg>Contact</a>
+      </nav>
+      <div class="controls">
+        <button type="button" aria-label="Previous card" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 14 7-7 7 7"/></svg></button>
+        <button type="button" aria-label="Next card"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 10 7 7 7-7"/></svg></button>
+      </div>
+    </footer>
+  </div>
+  <dialog id="answer" aria-labelledby="question" aria-describedby="insight">
+    <form method="dialog"><button type="submit" aria-label="Close" class="dismiss" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 4 16 16M4 20 20 4"/></svg></button></form>
+    <p class="label">A place to start</p>
+    <h2 id="question"></h2>
+    <p id="insight"></p>
+  </dialog>
+  <dialog id="booking" aria-labelledby="booking-title" aria-describedby="booking-copy">
+    <form method="dialog"><button type="submit" class="dismiss" aria-label="Close" autofocus>
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m4 4 16 16M4 20 20 4"/></svg>
+    </button></form>
+    <div class="label">Christian Neil Jones</div>
+    <h2 id="booking-title">Let’s talk.</h2>
+    <p id="booking-copy"></p>
+    <a class="action black" id="email" href="mailto:christian@neilcreative.com">Continue to email</a>
+    <p class="alt"><a id="address" href="mailto:christian@neilcreative.com">christian@neilcreative.com</a></p>
+    <button type="button" class="copy">
+      <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="7" y="7" width="11" height="11" rx="2"/><path d="M4 13H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v1"/></svg>
+      <span role="status">Copy email address</span>
+    </button>
+  </dialog>
+  <script>
+    const booking = document.querySelector('#booking');
+    const prompts = {
+      consultation: ['Let’s talk.', 'What’s the one business decision you keep second-guessing? Email me a little context and a few times that work for you.'],
+      audit: ['Brand Audit', 'Tell me what’s making you second-guess your brand. Send your website or social profile so we can discuss the $500 audit.'],
+      advisory: ['Executive Advisory', 'What decisions would you like a second opinion on? Send me a quick note about your business and when you’re free to talk.'],
+      implementation: ['Let’s talk about your project.', 'What do you need built? Tell me what’s already in place and where you’re getting stuck.']
+    };
+    const copyButton = document.querySelector('.copy');
+    const copyLabel = copyButton.querySelector('span');
+    const address = document.querySelector('#address');
+    if (navigator.clipboard?.writeText) {
+      copyButton.style.display = 'flex';
+      copyButton.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(address.textContent);
+          copyLabel.textContent = 'Email address copied';
+        } catch {
+          copyLabel.textContent = 'Select the address above to copy it';
+        }
+      });
+    }
+    if (typeof booking.showModal === 'function') {
+      document.querySelectorAll('[data-book]').forEach(link => {
+        link.addEventListener('click', event => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          const service = link.dataset.book;
+          const [title, copy] = prompts[service];
+          document.querySelector('#booking-title').textContent = title;
+          document.querySelector('#booking-copy').textContent = copy;
+          document.querySelector('#email').href = link.href;
+          address.href = link.href;
+          copyLabel.textContent = 'Copy email address';
+          booking.showModal();
+        });
+      });
+    }
+    const answer = document.getElementById('answer');
+    for (const button of document.querySelectorAll('[data-answer]')) {
+      button.setAttribute('aria-haspopup', 'dialog');
+      button.addEventListener('click', () => {
+        document.getElementById('question').textContent = button.textContent;
+        document.getElementById('insight').textContent = button.dataset.answer;
+        answer.showModal();
+      });
+    }
+    for (const modal of document.querySelectorAll('dialog')) {
+      modal.addEventListener('click', event => {
+        if (event.target !== modal) return;
+        const r = modal.getBoundingClientRect();
+        if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) modal.close();
+      });
+    }
+
+    // The scroll container owns touch and trackpad input, including zoomed or oversized cards.
+    const feed = document.querySelector('.feed');
+    const cards = Array.from(feed.querySelectorAll('.slide'));
+    const steps = document.querySelectorAll('.progress a');
+    const tabs = document.querySelectorAll('.tabs a');
+    const [previous, next] = document.querySelectorAll('.controls button');
+    const count = document.querySelector('.count b');
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let active = -1;
+    function updateCurrent() {
+      const mid = feed.scrollTop + feed.clientHeight / 2;
+      let index = cards.length - 1;
+      while (index > 0 && cards[index].offsetTop > mid) index--;
+      if (index === active) return;
+      active = index;
+      count.textContent = String(index + 1).padStart(2, '0');
+      previous.disabled = index === 0;
+      next.disabled = index === cards.length - 1;
+      steps.forEach((step, i) => {
+        step.classList.toggle('past', i < index);
+        if (i === index) step.setAttribute('aria-current', 'step');
+        else step.removeAttribute('aria-current');
+      });
+      tabs.forEach(tab => {
+        if (tab.hash.slice(1) === cards[index].dataset.group) tab.setAttribute('aria-current', 'location');
+        else tab.removeAttribute('aria-current');
+      });
+    }
+    const jump = (index, focus = false) => {
+      const card = cards[index];
+      if (!card) return;
+      const behavior = reduce.matches || Math.abs(index - active) > 1 ? 'instant' : 'smooth';
+      feed.scrollTo({top:card.offsetTop,behavior});
+      if (focus) card.focus({preventScroll:true});
+    };
+    document.querySelectorAll('a[href^="#"]').forEach(link => {
+      link.addEventListener('click', event => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const index = cards.findIndex(card => card.id === link.hash.slice(1));
+        if (index < 0) return;
+        event.preventDefault();
+        jump(index, true);
+      });
+    });
+    previous.addEventListener('click', () => jump(active - 1));
+    next.addEventListener('click', () => jump(active + 1));
+    document.addEventListener('keydown', event => {
+      if (event.ctrlKey || event.altKey || event.metaKey || document.querySelector('dialog[open]')) return;
+      const card = cards[active];
+      if (!card) return;
+      let target;
+      if (event.key === 'Home') target = 0;
+      else if (event.key === 'End') target = cards.length - 1;
+      else if (event.key === 'ArrowDown' || event.key === 'PageDown') {
+        if (card.offsetTop + card.offsetHeight > feed.scrollTop + feed.clientHeight + 2) return;
+        target = active + 1;
+      } else if (event.key === 'ArrowUp' || event.key === 'PageUp') {
+        if (feed.scrollTop > card.offsetTop + 2) return;
+        target = active - 1;
+      } else return;
+      event.preventDefault();
+      jump(target, true);
+    });
+    feed.addEventListener('scroll', updateCurrent, {passive:true});
+    window.addEventListener('resize', updateCurrent);
+    updateCurrent();
+  </script>
+</body>
+</html>
