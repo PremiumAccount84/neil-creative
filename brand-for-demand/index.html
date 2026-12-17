@@ -80,7 +80,7 @@
     .card-body{flex:1 0 auto;min-width:0;display:flex;flex-direction:column;justify-content:center;position:relative;isolation:isolate;padding:clamp(40px,6vh,86px) var(--gutter);margin-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px)}
     .slide:focus{outline:none}
     .panel{width:100%;max-width:1600px;margin-inline:auto;display:grid;grid-template-columns:1fr 1fr;gap:clamp(40px,8vw,150px);align-items:center}
-    .hero,.outcome{text-align:center;align-items:center}
+    .hero{text-align:center;align-items:center}
     .hero{padding:40px 4vw 76px}
     .hero .label{font-size:clamp(11px,.96vw,16px);letter-spacing:.16em;line-height:1.45}
     .hero h1{font-size:clamp(68px,min(9.3vw,15.5cqh),174px);line-height:.91;letter-spacing:-.032em}
@@ -105,10 +105,6 @@
     .steps li{padding:clamp(17px,3.3vh,36px) 0;border-top:1px solid var(--hair);display:grid;align-items:baseline;grid-template-columns:34px 1fr;gap:8px 12px}
     .steps li:last-child{border-bottom:1px solid var(--hair)}
     .idx{font-size:12px;color:var(--muted)}
-    .outcome h2{font-size:clamp(48px,min(8.25vw,13.8cqh),146px);line-height:.98;letter-spacing:-.028em}
-    .outcome h2 span{display:block}
-    .outcome .label{font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;font-size:clamp(10px,1vw,16px);margin-bottom:clamp(20px,3.6cqh,38px);letter-spacing:.16em}
-    .outcome .action{margin-top:clamp(26px,4.5cqh,48px)}
     .pricing{padding:clamp(24px,4cqh,56px) 4vw}
     .pricing-head{width:100%;max-width:1500px;margin:0 auto clamp(24px,5cqh,54px);display:flex;justify-content:space-between;align-items:center}
     .pricing-head h2{font-size:clamp(44px,min(5.6vw,10cqh),86px)}
@@ -194,7 +190,6 @@
       .steps li{grid-template-columns:23px 1fr;column-gap:7px;padding:clamp(14px,2.75cqh,26px) 0}
       .idx{font-size:10px}
       .steps h3{font-size:clamp(20px,5.2vw,32px)}
-      .outcome h2{font-size:min(13.8vw,13.2cqh,94px)}
       .pricing{--edge:max(4.5vw,(100vw - 590px)/2);padding:22px 0}
       .pricing-head{padding-inline:var(--edge);margin-bottom:clamp(21px,4.3cqh,38px)}
       .pricing-head h2{font-size:clamp(36px,9.1vw,58px)}
@@ -272,9 +267,6 @@
       .hero .actions{margin-top:16px}
       .swipe,.hero .label{display:none}
       .panel{display:grid;grid-template-columns:1fr 1fr;gap:28px}
-      .outcome h2{font-size:clamp(25px,5vh,40px)}
-      .outcome .label{margin-bottom:14px}
-      .outcome .action{margin-top:17px}
       .pricing{--edge:4vw}
       .plan{display:grid;grid-template-columns:1fr 1fr;column-gap:22px;align-items:center;flex-basis:94%}
       .scope,.checks{grid-column:2}
@@ -411,59 +403,105 @@
       .closing .action{margin-top:14px}
       .closing .label{margin-bottom:12px}
     }
-    .outcome .lead{max-width:32ch;text-wrap:balance;line-height:1.4}
-    .example h2{font-size:clamp(42px,min(4.7vw,9cqh),92px);line-height:.98}
-    .example strong,.choices h3{color:var(--ink)}
-    .example .lead+.lead{margin-top:.55em}
-    .example .label{margin-bottom:clamp(16px,2.8cqh,32px)}
-    .choices>div{border-top:1px solid var(--hair);padding:clamp(20px,4cqh,44px) 0}
-    .choices>div:last-child{border-bottom:1px solid var(--hair)}
-    .choices p{font-size:clamp(17px,1.4vw,24px);line-height:1.4;color:var(--muted);margin-top:.55em;max-width:40ch;letter-spacing:-.014em;text-wrap:pretty}
-    .choices .pitch{color:var(--ink);font-weight:600}
-    .questions summary{padding-block:clamp(17px,3.2cqh,38px)}
-    .closing .questions summary{font-size:clamp(18px,1.52vw,26px)}
+    .vision-copy{font-size:clamp(19px,1.7vw,31px);letter-spacing:-.018em;line-height:1.42;color:var(--muted);max-width:39ch;text-wrap:pretty}
+    .vision-copy p+p{margin-top:1em}
+    .vision-copy p:last-child{border-top:1px solid var(--hair);padding-top:1.1em;margin-top:1.25em;color:var(--ink);letter-spacing:-.023em;line-height:1.3}
+    .vision h2,.strategy h2{letter-spacing:-.03em;line-height:.96}
+    .steps h3{line-height:1.16;text-wrap:pretty}
+    .strategy .lead{max-width:42ch}
+    .questions summary{padding-block:clamp(13px,2.7cqh,34px);text-wrap:pretty}
+    .closing .questions summary{font-size:clamp(18px,1.5vw,28px)}
+    .principle{margin-top:clamp(19px,3.8cqh,40px);font-size:clamp(17px,1.55vw,28px);letter-spacing:-.02em;color:var(--acid)}
+    .closing .action{margin-top:clamp(15px,2.7cqh,35px)}
+    .results dl,.results dd{margin:0}
+    .results dt{font:400 clamp(32px,min(3vw,6cqh),62px)/1 var(--serif);letter-spacing:-.025em}
+    .results dd{margin-top:.4em;line-height:1.36;font-size:clamp(16px,1.25vw,22px);letter-spacing:-.012em;color:var(--muted);text-wrap:pretty}
+    .results dl div{padding-block:clamp(12px,2.25cqh,28px);border-top:1px solid var(--hair)}
+    .results dl div:last-child{border-bottom:1px solid var(--hair)}
+    .plan .scope{margin-bottom:0}
+    .plan .need{font-style:italic}
+    .plan h3{text-wrap:balance}
+    @media(min-width:901px), (orientation:landscape) and (max-height:550px) and (max-width:900px){
+      .problem .panel,.results .panel{row-gap:0}
+      .problem .questions,.results dl{grid-column:2;grid-row:1 / 3}
+      .problem .panel>div:first-child,.results h2{align-self:end}
+      .problem .cost,.results .action{align-self:start}
+      .results .action{margin-top:clamp(20px,4cqh,48px)}
+      .pricing .plan h3{min-height:2.08em}
+    }
     @media(max-width:900px){
-      .example,.strategy,.closing{padding-block:clamp(14px,3cqh,32px)}
-      .example h2{font-size:clamp(32px,min(9.3vw,7.1cqh),58px)}
-      .example .panel,.strategy .panel,.closing .panel{gap:clamp(21px,4.2cqh,44px)}
-      .example .lead,.strategy .lead,.choices p{font-size:clamp(16px,min(4.22vw,2.85cqh),21px);line-height:1.36}
-      .example .lead,.strategy .lead{margin-top:1em}
-      .example .steps li{padding-block:clamp(14px,3cqh,28px)}
-      .steps h3,.choices h3{font-size:clamp(18px,4.8vw,28px);line-height:1.14}
-      .choices>div{padding-block:clamp(14px,2.75cqh,27px)}
-      .questions summary,.closing .questions summary{font-size:clamp(16px,4.24vw,23px);padding-block:clamp(10px,2.65cqh,26px)}
-      .questions summary{letter-spacing:-.014em}
-      .closing .action{margin-top:clamp(20px,4.5cqh,34px);width:100%}
-      .closing h2{font-size:clamp(34px,min(10vw,8.1cqh),74px)}
+      .vision,.strategy,.closing,.results{padding-block:clamp(14px,3cqh,32px)}
+      .vision .panel,.strategy .panel,.closing .panel,.results .panel{gap:clamp(20px,4cqh,40px)}
+      .vision-copy{font-size:clamp(17px,min(4.6vw,3.16cqh),25px);max-width:44ch}
+      .vision h2{font-size:clamp(36px,min(12.6vw,9.5cqh),82px)}
+      .strategy .lead{font-size:clamp(16px,min(4.22vw,2.85cqh),21px);line-height:1.36;margin-top:1em}
+      .strategy .steps li{padding-block:clamp(13px,2.65cqh,28px)}
+      .steps h3{font-size:clamp(18px,4.8vw,28px)}
+      .problem .lead{margin-bottom:0}
+      .questions summary,.closing .questions summary{font-size:clamp(16px,4.24vw,23px);padding-block:clamp(9px,2cqh,20px);letter-spacing:-.014em;min-height:46px}
+      .closing .action{width:100%}
+      .closing h2{font-size:clamp(33px,min(10vw,8.1cqh),74px)}
       .closing .label{margin-bottom:1.5em}
+      .closing .principle{font-size:clamp(16px,4.25vw,21px);margin-top:clamp(15px,3cqh,28px);text-align:center}
+      .results h2{font-size:min(11vw,8.3cqh)}
+      .results dl div{padding-block:clamp(10px,2.2cqh,21px)}
+      .results dt{font-size:clamp(25px,min(8.3vw,5.2cqh),43px)}
+      .results dd{font-size:clamp(15px,min(4.2vw,2.69cqh),20px);margin-top:.28em}
+      .results .action{width:100%}
+      .pricing-head h2{font-size:min(8.8vw,54px)}
+      .plan h3{min-height:2.08em}
+      .plan .need{min-height:0}
+      .plan .scope{margin-bottom:0}
     }
-    @container (max-width:900px) and (max-height:600px){
-      .example .panel,.strategy .panel,.closing .panel{gap:17px}
-      .example .label,.strategy .label,.closing .label{margin-bottom:11px}
-      .example .steps li,.choices>div{padding-block:12px}
-      .questions summary,.closing .questions summary{padding-block:11px;min-height:44px}
+    @container (max-width:900px) and (max-height:620px){
+      .vision .panel,.strategy .panel,.closing .panel,.results .panel,.problem .panel{gap:16px}
+      .vision .label,.strategy .label,.closing .label{margin-bottom:11px}
+      .strategy .steps li{padding-block:12px}
+      .questions summary,.closing .questions summary{padding-block:9px;min-height:44px;font-size:16px}
       .questions p{font-size:14px;margin:-.1em 0 .65em}
-      .example .lead,.strategy .lead,.choices p{font-size:15px;margin-top:9px}
-      .closing .action{margin-top:16px;min-height:44px}
+      .closing .action{margin-top:12px;min-height:44px}
+      .results dl div{padding-block:9px}
+      .strategy .lead{font-size:15px;margin-top:10px}
+      .pricing .plan .scope{margin-bottom:0}
     }
-    @container (max-width:900px) and (max-height:505px){
-      .example,.strategy,.closing{padding-block:10px}
-      .example h2{font-size:clamp(26px,8.8vw,34px)}
-      .questions summary,.closing .questions summary{font-size:15px;padding-block:8px;gap:10px}
+    @container (max-width:900px) and (max-height:510px){
+      .vision,.strategy,.closing,.results{padding-block:10px}
+      .vision-copy{font-size:15px;line-height:1.36}
+      .questions summary,.closing .questions summary{font-size:15px;padding-block:7px;gap:10px}
       .questions svg{width:24px;height:24px}
-      .steps h3,.choices h3{font-size:17px}
-      .example .steps li,.choices>div{padding-block:10px}
-      .example .panel,.strategy .panel,.closing .panel{gap:13px}
-      .example .lead,.strategy .lead,.choices p{font-size:14px;line-height:1.32}
+      .steps h3{font-size:17px}
+      .strategy .steps li{padding-block:10px}
+      .vision .panel,.strategy .panel,.closing .panel,.results .panel,.problem .panel{gap:12px}
+      .strategy .lead,.results dd{font-size:14px;line-height:1.28}
+      .results dl div{padding-block:7px}
+      .closing .principle{margin-top:10px}
+      .plan .need{margin-top:3px}
+      .plan .checks{font-size:13px}
     }
     @media(orientation:landscape) and (max-height:550px) and (max-width:900px){
-      .example h2,.strategy h2,.closing h2{font-size:clamp(23px,7.2vh,36px)}
-      .example .label,.strategy .label,.closing .label{font-size:9px;margin-bottom:8px}
-      .closing .action{margin-top:11px}
-      .outcome .lead{font-size:14px;margin-top:10px;max-width:48ch}
-      .choices>div{padding-block:7px}
-      .choices p{margin-top:4px}
+      .vision h2,.strategy h2,.closing h2,.results h2{font-size:clamp(23px,7.2vh,36px)}
+      .vision .label,.strategy .label,.closing .label{font-size:9px;margin-bottom:8px}
+      .vision-copy,.strategy .lead,.questions p,.cost{font-size:14px}
+      .vision-copy p+p,.vision-copy p:last-child{margin-top:.7em}
+      .vision-copy p:last-child{padding-top:.7em}
+      .closing{padding-block:5px}
+      .closing .panel{grid-template-columns:42% 1fr;align-items:center}
+      .closing .questions summary{line-height:1.16;padding-block:4px}
+      .closing .principle{font-size:16px;margin-top:6px;line-height:1.2}
+      .closing .action{margin-top:8px}
+      .results .action{width:fit-content}
+      .results dl div{padding-block:5px}
+      .results dt{font-size:21px}
+      .results dd{font-size:13px;margin-top:3px}
       .questions summary,.closing .questions summary{font-size:14px;padding-block:6px}
+      .problem .lead{margin-bottom:.65em}
+      .problem .panel,.results .panel{row-gap:0}
+      .steps h3{font-size:16px}
+      .pricing-head h2{font-size:clamp(30px,10cqh,42px)}
+      .pricing .plan h3{font-size:clamp(18px,2.8vw,25px)}
+      .pricing .plan{padding-block:clamp(9px,4cqh,18px)}
+      .pricing .plan .scope{display:none}
+      .plan .checks{grid-row:1 / span 4}
     }
     @media(prefers-reduced-motion:reduce){.feed,.plans{scroll-behavior:auto}*,*::before,*::after{transition:none!important}}
   </style>
@@ -475,9 +513,9 @@
         <a href="#top" class="identity" aria-label="Brand for Demand home">Brand <i>for</i> Demand</a>
         <nav class="progress" aria-label="All cards">
           <a href="#top" aria-label="1. Home"></a>
-          <a href="#problem" aria-label="2. The cost of guessing"></a>
-          <a href="#approach" aria-label="3. Why the wrong people call"></a>
-          <a href="#decisions" aria-label="4. How your brand guides decisions"></a>
+          <a href="#problem" aria-label="2. The problem"></a>
+          <a href="#approach" aria-label="3. The blind spot"></a>
+          <a href="#decisions" aria-label="4. The approach"></a>
           <a href="#demand" aria-label="5. What brand clarity creates"></a>
           <a href="#services" aria-label="6. Services &amp; pricing"></a>
           <a href="#contact" aria-label="7. Apply now"></a>
@@ -504,110 +542,111 @@
         <div class="card-body paper problem">
           <div class="panel">
             <div>
-              <p class="label">The cost of guessing</p>
+              <p class="label">The problem</p>
               <h2 id="cost">Business is an expensive experiment.</h2>
               <p class="lead">And honestly, most people are guessing.</p>
-              <p class="cost">If you haven’t created clarity around your brand, you’re going to <strong>waste your time and your money.</strong></p>
             </div>
             <div class="questions">
-              <details name="guessing"><summary>Why does every decision come back to me?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>Even a great team has to guess if they don’t know which customers come first.</p></details>
-              <details name="guessing"><summary>Why do I keep getting the wrong leads?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>Read your last ad. Could someone you’d turn down think it was written for them?</p></details>
-              <details name="guessing"><summary>Should I spend more on ads?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>Look at your last few sales. Where did your best customers find you? Start there.</p></details>
+              <details name="guessing"><summary>Am I making the right decisions?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>Take the last big decision you made. What did you expect it to change, and how will you know if it did?</p></details>
+              <details name="guessing"><summary>Do I have the right people?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>Ask your team what success looks like. Different answers can be a sign that the goal is unclear.</p></details>
+              <details name="guessing"><summary>Am I targeting the right customers?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>Who gets the most value from what you do? Now read your last ad. Would those people know it was for them?</p></details>
+              <details name="guessing"><summary>Am I investing in the right things?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>Look at where your best customers came from. How much of your budget goes there?</p></details>
             </div>
+            <p class="cost">If you haven’t created clarity around your brand, you’re going to <strong>waste your time and your money.</strong></p>
           </div>
         </div>
       </section>
-      <section class="slide ivory" id="approach" aria-labelledby="method" data-group="approach" tabindex="-1">
-        <div class="card-body example">
+      <section class="slide ivory" id="approach" aria-labelledby="method" data-group="decisions" tabindex="-1">
+        <div class="card-body vision">
           <div class="panel">
             <div>
-              <p class="label">A quick example</p>
-              <h2 id="method">You want to cater office lunches. Why all the calls about weddings?</h2>
-              <p class="lead">Your ad says <strong>“We cater any event.”</strong></p>
-              <p class="lead">A bigger ad budget won’t change the message.</p>
+              <p class="label">The Blind Spot</p>
+              <h2 id="method">How do we know we’re headed in the right direction?</h2>
             </div>
-            <div>
-              <p class="label">I start with three questions</p>
-              <ol class="steps">
-                <li><span class="idx">01</span><h3>What do you do?</h3></li>
-                <li><span class="idx">02</span><h3>Who benefits most?</h3></li>
-                <li><span class="idx">03</span><h3>Why should they choose you?</h3></li>
-              </ol>
+            <div class="vision-copy">
+              <p>Having a vision is easy. Bringing it to life is the hard part.</p>
+              <p>How do you turn what’s in your head into something your team can understand, believe in and execute?</p>
+              <p><strong>Your ability to scale your vision starts with your ability to articulate it.</strong></p>
             </div>
           </div>
         </div>
       </section>
-      <section class="slide sand" id="decisions" aria-labelledby="system" data-group="approach" tabindex="-1">
+      <section class="slide sand" id="decisions" aria-labelledby="system" data-group="decisions" tabindex="-1">
         <div class="card-body strategy">
           <div class="panel">
             <div>
-              <p class="label">My approach</p>
-              <h2 id="system">Good branding makes decisions easier.</h2>
-              <p class="lead">When your team knows who you serve, you don’t have to make every call.</p>
+              <p class="label">The Approach</p>
+              <h2 id="system">Branding is a decision-making system.</h2>
+              <p class="lead">It starts with three simple questions.</p>
             </div>
-            <div class="choices">
-              <div>
-                <h3>How you lead</h3>
-                <p>Your team skips the wedding expo and hosts a tasting for office managers.</p>
-              </div>
-              <div>
-                <h3>How you market</h3>
-                <p class="pitch">“Feeding 30 at the office? One order. One bill. Lunch by noon.”</p>
-              </div>
+            <div>
+              <ol class="steps">
+                <li><span class="idx">01.</span><h3>What do you do?</h3></li>
+                <li><span class="idx">02.</span><h3>Who benefits most from what you do?</h3></li>
+                <li><span class="idx">03.</span><h3>How do you deliver better than anyone else in the marketplace?</h3></li>
+              </ol>
+              <p class="lead">These answers should guide everything from who you hire to how you market.</p>
             </div>
           </div>
         </div>
       </section>
-      <section class="slide ivory" id="demand" aria-labelledby="outcome" data-group="approach" tabindex="-1">
-        <div class="card-body outcome">
-          <h2 id="outcome"><span class="label">Brand clarity creates</span> <span>Better leaders.</span> <span>Better marketing.</span> <span>More confidence.</span></h2>
-          <p class="lead">Your team knows what to do. Your customers know why to choose you.</p>
-          <a href="#services" class="action">Explore Services <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
+      <section class="slide ivory" id="demand" aria-labelledby="outcome" data-group="decisions" tabindex="-1">
+        <div class="card-body results">
+          <div class="panel">
+            <h2 id="outcome">Brand clarity creates</h2>
+            <dl>
+              <div><dt>Better leaders.</dt><dd>You know what to prioritize and what to say no to.</dd></div>
+              <div><dt>Better marketing.</dt><dd>You know who to target and what to say.</dd></div>
+              <div><dt>More confidence.</dt><dd>You know why you’re making the decisions you’re making.</dd></div>
+              <div><dt>More demand.</dt><dd>People understand why they should choose you.</dd></div>
+            </dl>
+            <a href="#services" class="action">Explore Services <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
+          </div>
         </div>
       </section>
       <section class="slide sand" id="services" data-group="services" aria-labelledby="pricing-title" tabindex="-1">
         <div class="card-body pricing">
           <div class="pricing-head">
-            <h2 id="pricing-title">Shop services</h2>
+            <h2 id="pricing-title">How can I help?</h2>
             <div class="mobile-nav">
               <button type="button" aria-label="Previous service" aria-controls="plans"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m8-8-8 8 8 8"/></svg></button>
               <button type="button" aria-label="Next service" aria-controls="plans"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></button>
             </div>
           </div>
-          <div class="plans" id="plans" role="region" aria-label="Shop services" tabindex="0">
+          <div class="plans" id="plans" role="region" aria-label="How can I help?" tabindex="0">
             <article class="plan" id="audit" aria-labelledby="audit-title">
               <h3 id="audit-title">Brand Audit</h3>
-              <p class="need">What should I fix first?</p>
+              <p class="need">What am I missing?</p>
               <p class="price"><strong>$500</strong> <small>one time</small></p>
-              <p class="scope">What you’ll learn</p>
+              <div class="scope" aria-hidden="true"></div>
               <ul class="checks">
-                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Which customers to focus on</li>
-                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Why they should choose you</li>
-                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Where to start and why</li>
+                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Identify what’s unclear.</li>
+                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Uncover missed opportunities.</li>
+                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Know what to fix first.</li>
               </ul>
               <a class="action" data-book="audit" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20brand%20audit"><svg class="bag" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4"/></svg> Book Now</a>
             </article>
             <article class="plan featured" id="advisory" aria-labelledby="advisory-title">
               <h3 id="advisory-title">Executive Advisory</h3>
-              <p class="need">I want help making tough calls.</p>
+              <p class="need">Am I making the right decisions?</p>
               <p class="price"><strong>$2,500</strong> <small>per month</small></p>
-              <p class="scope">Decisions we’ll work through</p>
+              <div class="scope" aria-hidden="true"></div>
               <ul class="checks">
-                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>What to offer and how to price it</li>
-                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Where to invest your marketing budget</li>
-                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Who to hire and what to delegate</li>
+                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Challenge your assumptions.</li>
+                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Evaluate important decisions.</li>
+                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Establish clear priorities.</li>
               </ul>
               <a class="action" data-book="advisory" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20executive%20advisory"><svg class="bag" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4"/></svg> Book Consultation</a>
             </article>
             <article class="plan" id="implementation" aria-labelledby="implementation-title">
-              <h3 id="implementation-title">Implementation</h3>
-              <p class="need">I need someone to build it.</p>
-              <p class="price"><strong>Custom</strong> <small>per project</small></p>
-              <p class="scope">What we can build</p>
+              <h3 id="implementation-title">Implementation &amp; Systems Development</h3>
+              <p class="need">Can you build it for me?</p>
+              <p class="price"><strong>Custom</strong> <small>pricing</small></p>
+              <div class="scope" aria-hidden="true"></div>
               <ul class="checks">
-                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Websites and contact forms</li>
-                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Automatic follow-up emails</li>
-                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Tools to help your team track leads</li>
+                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Websites and landing pages.</li>
+                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Marketing and sales automation.</li>
+                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Business systems and workflows.</li>
               </ul>
               <a class="action" data-book="implementation" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20implementation%20project">Apply Now <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
             </article>
@@ -626,10 +665,12 @@
             </div>
             <div class="apply-panel">
               <div class="questions">
-              <details name="next"><summary>What will the audit show me?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>I’ll review your website or social page with you. We’ll find what a buyer might miss and pick the first thing to change.</p></details>
-              <details name="next"><summary>Can I just book the audit?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>Yes. You can make the changes yourself. There’s no monthly commitment.</p></details>
-              <details name="next"><summary>How can I tell if it’s working?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>Compare who called and who bought before and after the change. For the caterer, did more offices place a second order?</p></details>
+              <details name="next"><summary>How do I know if branding is my problem?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>Ask your team why customers choose you. If everyone gives a different answer, start there.</p></details>
+              <details name="next"><summary>What if I already have a marketing team?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>We’ll give them a clear answer to two questions. Who are we trying to reach? Why should they choose us?</p></details>
+              <details name="next"><summary>How will I know if it’s working?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>Compare who reaches out and who buys before and after the change. Are you winning more of the customers you want?</p></details>
+              <details name="next"><summary>Where should I start?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>The $500 Brand Audit is a one-time review. We’ll look at your website or social page and decide what to fix first. There’s no monthly commitment.</p></details>
             </div>
+              <p class="principle"><strong>Clarity breeds confidence.</strong></p>
               <a class="action" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20application" data-book="apply">Apply Now <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
             </div>
           </div>
@@ -641,7 +682,7 @@
       <div class="count"><b>01</b> / 07</div>
       <nav class="tabs" aria-label="Sections">
         <a href="#top" aria-current="location"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>Home</a>
-        <a href="#approach"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m16.7 7.3-3 6.4-6.4 3 3-6.4z"/></svg>Approach</a>
+        <a href="#decisions"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m16.7 7.3-3 6.4-6.4 3 3-6.4z"/></svg>Approach</a>
         <a href="#services"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Services</a>
         <a href="#contact"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a9 9 0 1 1 4 3l-6 2z"/><path d="M8 10h8m-8 4h5"/></svg>Apply</a>
       </nav>
@@ -656,9 +697,9 @@
     <p class="label">Brand for Demand</p>
     <nav aria-label="Go to a card">
       <a href="#top">Home<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
-      <a href="#problem">The cost of guessing<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
-      <a href="#approach">Why the wrong people call<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
-      <a href="#decisions">How your brand guides decisions<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
+      <a href="#problem">The problem<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
+      <a href="#approach">The blind spot<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
+      <a href="#decisions">The approach<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
       <a href="#demand">What brand clarity creates<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
       <a href="#services">Services &amp; pricing<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
       <a href="#contact">Apply Now<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
