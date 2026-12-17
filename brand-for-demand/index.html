@@ -3,7 +3,6 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#e4d4c4">
   <title>Brand for Demand | Christian Neil Jones, Brand Strategist</title>
   <meta name="description" content="Define your brand. Create demand. Brand audits, executive advisory and implementation for founders, CEOs and business leaders with Christian Neil Jones.">
   <meta property="og:title" content="Define your brand. Create demand.">
@@ -38,18 +37,20 @@
     .action.secondary:hover{background:#fff3}
     .arrow{background:var(--acid);padding:3px;border-radius:50%;stroke:var(--ink);width:20px;height:20px;stroke-width:2.3}
     .actions{gap:12px;justify-content:center;margin-top:clamp(27px,4vh,50px)}
-    .app{--bar:clamp(64px,8.8vh,94px);--top:calc(var(--bar) + env(safe-area-inset-top,0px));height:100vh;height:100dvh;display:grid;grid-template-rows:minmax(0,1fr) auto;padding-bottom:env(safe-area-inset-bottom,0px)}
+    html,body{overscroll-behavior-y:none}
+    .app{background:var(--sand);--bar:clamp(64px,8.8vh,94px);--top:calc(var(--bar) + env(safe-area-inset-top,0px));height:100vh;height:100dvh;display:grid;grid-template-rows:minmax(0,1fr) auto;padding-bottom:env(safe-area-inset-bottom,0px)}
     /* The header has its own stationary row, outside the scroll and snap region. */
     .viewport{position:relative;min-width:0;padding-top:var(--top);container-type:size;isolation:isolate}
     .topbar,.dock{justify-content:space-between;position:relative;--side:clamp(22px,4vw,85px);padding-inline:calc(var(--side) + env(safe-area-inset-left,0px)) calc(var(--side) + env(safe-area-inset-right,0px))}
     .topbar{position:absolute;inset:0 0 auto;z-index:2;height:var(--top);padding-top:env(safe-area-inset-top,0px);background-color:var(--sand);color:var(--ink);--amount:.14285714}
+    .topbar::before{content:"";position:absolute;inset:auto 0 100%;height:max(90px,env(safe-area-inset-top,0px));pointer-events:none;background-color:inherit}
     .topbar.ivory{background-color:var(--paper)}
     .topbar.dark{background-color:#100f0b;color:var(--paper);--progress-color:var(--acid)}
     /* In a script-free preview the seven original cards drive only color and progress. */
     @supports (animation-timeline: --cards) and (timeline-scope: --cards){
-      .viewport:not(.interactive){timeline-scope:--cards}
+      :root{timeline-scope:--cards}
       .viewport:not(.interactive) .feed{scroll-timeline:--cards block}
-      .viewport:not(.interactive) .topbar{animation:card-palette auto steps(1,end) both;animation-timeline:--cards}
+      :root:has(.viewport:not(.interactive)),.viewport:not(.interactive) .topbar{animation:card-palette auto steps(1,end) both;animation-timeline:--cards}
     }
     @keyframes card-palette{
       0%{background-color:var(--sand);color:var(--ink);--amount:.14285714;--progress-color:var(--ink)}
@@ -84,6 +85,7 @@
     .hero .label{font-size:clamp(11px,.96vw,16px);letter-spacing:.16em;line-height:1.45}
     .hero h1{font-size:clamp(68px,min(9.3vw,15.5cqh),174px);line-height:.91;letter-spacing:-.032em}
     .hero h1 span{display:block}
+    .hero .lead strong{font-weight:700;color:var(--ink)}
     .hero .lead{max-width:59ch;margin:clamp(23px,3.4vh,42px) auto 0;font-size:clamp(18px,1.46vw,25px);text-wrap:balance}
     .swipe{position:absolute;bottom:3%;left:50%;transform:translateX(-50%);gap:7px;white-space:nowrap;font-size:10px;letter-spacing:.12em;min-height:38px;color:var(--muted)}
     .swipe svg{height:16px;width:16px}
@@ -101,10 +103,10 @@
     .steps p{grid-column:2;max-width:39ch;color:var(--muted);font-size:clamp(16px,1.3vw,22px);letter-spacing:-.018em}
     .decisions li{gap:18px;padding:clamp(15px,3vh,32px) 0;border-top:1px solid var(--hair);font-size:clamp(21px,2vw,35px);font-weight:500;letter-spacing:-.033em;line-height:1.2}
     .decisions svg{height:1.15em;width:1.15em;background:var(--paper);padding:.24em;border-radius:50%;stroke-width:2.5}
-    .outcome h2{font-size:clamp(48px,min(6.7vw,11cqh),120px);max-width:15em}
-    .outcome h2 span{display:block;max-width:10.8em;margin:0 auto .34em;color:var(--muted);text-wrap:balance}
-    mark{background:linear-gradient(transparent 57%,var(--acid) 57%,var(--acid) 91%,transparent 91%);color:inherit;white-space:nowrap}
-    .outcome .action{margin-top:clamp(35px,6vh,75px)}
+    .outcome h2{font-size:clamp(48px,min(8.25vw,13.8cqh),146px);line-height:.98;letter-spacing:-.028em}
+    .outcome h2 span{display:block}
+    .outcome .label{font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;font-size:clamp(10px,1vw,16px);margin-bottom:clamp(20px,3.6cqh,38px);letter-spacing:.16em}
+    .outcome .action{margin-top:clamp(26px,4.5cqh,48px)}
     .pricing{padding:clamp(24px,4cqh,56px) 4vw}
     .pricing-head{width:100%;max-width:1500px;margin:0 auto clamp(24px,5cqh,54px);display:flex;justify-content:space-between;align-items:center}
     .pricing-head h2{font-size:clamp(44px,min(5.6vw,10cqh),86px)}
@@ -171,7 +173,7 @@
       .hero{padding:24px 4vw 64px}
       .hero h1{font-size:min(13.65vw,14cqh,98px);line-height:.91}
       .hero .label{font-size:clamp(10px,2.6vw,13px);letter-spacing:.13em;margin-bottom:24px}
-      .hero .lead{font-size:clamp(16px,4.48vw,23px);width:94%;max-width:43ch;line-height:1.52;text-wrap:pretty}
+      .hero .lead{font-size:clamp(14px,4.1vw,23px);width:100%;max-width:43ch;line-height:1.45;text-wrap:balance}
       .actions{gap:10px;margin-top:30px;width:min(94%,390px)}
       .actions .action{padding-inline:9px;flex:1.62}
       .actions .secondary{flex:1}
@@ -189,8 +191,7 @@
       .steps h3{font-size:clamp(20px,5.2vw,32px)}
       .steps p{font-size:clamp(15px,3.9vw,19px);line-height:1.34}
       .decisions li{font-size:clamp(19px,4.9vw,28px);padding:clamp(15px,3.4cqh,30px) 0;gap:14px}
-      .outcome h2{font-size:clamp(40px,min(11.65vw,8.7cqh),76px)}
-      .outcome h2 span{font-size:.91em;max-width:8.65em;margin-bottom:.36em}
+      .outcome h2{font-size:min(13.8vw,13.2cqh,94px)}
       .pricing{--edge:max(4.5vw,(100vw - 590px)/2);padding:22px 0}
       .pricing-head{padding-inline:var(--edge);margin-bottom:clamp(21px,4.3cqh,38px)}
       .pricing-head h2{font-size:clamp(36px,9.1vw,58px)}
@@ -256,7 +257,7 @@
       .scope{margin:14px 0 10px;padding-top:12px;font-size:10px}
       .checks{gap:9px}
     }
-    @media(max-width:365px){.action{font-size:13px;padding-inline:13px}.hero .label{letter-spacing:.085em}.hero .lead{font-size:15px}.identity{font-size:21px}}
+    @media(max-width:365px){.action{font-size:13px;padding-inline:13px}.hero .label{letter-spacing:.085em}.hero .lead{font-size:clamp(14px,4.1vw,15px)}.identity{font-size:21px}}
     @media(orientation:landscape) and (max-height:550px) and (max-width:900px){
       .app{--bar:46px}
       .dock{height:var(--bar)}
@@ -270,7 +271,7 @@
       .panel{display:grid;grid-template-columns:1fr 1fr;gap:28px}
       .decisions li{padding-block:9px}
       .outcome h2{font-size:clamp(25px,5vh,40px)}
-      .outcome h2 span{max-width:none;margin-bottom:.4em}
+      .outcome .label{margin-bottom:14px}
       .outcome .action{margin-top:17px}
       .pricing{--edge:4vw}
       .plan{display:grid;grid-template-columns:1fr 1fr;column-gap:22px;align-items:center;flex-basis:94%}
@@ -419,7 +420,7 @@
           <a href="#problem" aria-label="2. The cost of guessing"></a>
           <a href="#approach" aria-label="3. My approach"></a>
           <a href="#decisions" aria-label="4. Decisions"></a>
-          <a href="#demand" aria-label="5. What demand looks like"></a>
+          <a href="#demand" aria-label="5. What brand clarity creates"></a>
           <a href="#services" aria-label="6. Services &amp; pricing"></a>
           <a href="#contact" aria-label="7. Apply now"></a>
         </nav>
@@ -430,7 +431,7 @@
         <div class="card-body hero">
           <p class="label">Christian Neil Jones &nbsp;·&nbsp; Brand Strategist</p>
           <h1 id="headline"><span>Define your brand.</span> <span>Create demand.</span></h1>
-          <p class="lead">I help founders, CEOs and business leaders gain clarity around their brand so they can be better leaders and create more demand for their products, services or expertise.</p>
+          <p class="lead">For <strong>founders, CEOs and business leaders</strong>.</p>
           <div class="actions">
             <a class="action" href="#services">Explore Services <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
             <a class="action secondary" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20consultation" data-book="consultation">Let’s Talk</a>
@@ -494,8 +495,7 @@
       </section>
       <section class="slide ivory" id="demand" aria-labelledby="outcome" data-group="approach" tabindex="-1">
         <div class="card-body outcome">
-          <p class="label">What demand looks like</p>
-          <h2 id="outcome"><span>Your next client asks three people who to call.</span> All three say <mark>your name.</mark></h2>
+          <h2 id="outcome"><span class="label">Brand clarity creates</span> <span>Better leaders.</span> <span>Better marketing.</span> <span>More confidence.</span></h2>
           <a href="#services" class="action">Explore Services <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
         </div>
       </section>
@@ -582,7 +582,7 @@
       <a href="#problem">The cost of guessing<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
       <a href="#approach">My approach<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
       <a href="#decisions">Decisions<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
-      <a href="#demand">What demand looks like<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
+      <a href="#demand">What brand clarity creates<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
       <a href="#services">Services &amp; pricing<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
       <a href="#contact">Apply Now<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
     </nav>
@@ -704,7 +704,9 @@
     const offers = Array.from(plans.querySelectorAll('.plan'));
     const [backPlan, forwardPlan] = document.querySelectorAll('.mobile-nav button');
     const meter = document.querySelector('.service-meter');
-    const themeColor = document.querySelector('meta[name="theme-color"]');
+    const themeColor = document.createElement('meta');
+    themeColor.name = 'theme-color';
+    document.head.append(themeColor);
     const mobile = window.matchMedia('(max-width:900px)');
     const modulo = (n, size) => (n % size + size) % size;
     const move = (node, position, instant = false) =>
@@ -786,6 +788,7 @@
       header.classList.toggle('dark', current.classList.contains('dark'));
       header.style.setProperty('--amount', (index + 1) / cards.length);
       themeColor.content = getComputedStyle(current).backgroundColor;
+      document.documentElement.style.backgroundColor = themeColor.content;
       steps.forEach((step,i) => {
         if (i === index) step.setAttribute('aria-current','step');
         else step.removeAttribute('aria-current');
