@@ -24,8 +24,8 @@
     :focus-visible{outline:3px solid #4978bf;outline-offset:3px}
     ::selection{background:var(--acid);color:var(--ink)}
     svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7;flex:none}
-    h1,h2{font:400 clamp(52px,min(5.9vw,10vh),112px)/1.02 var(--serif);letter-spacing:-.022em;text-wrap:balance}
-    h3{line-height:1.15;font-size:clamp(21px,1.85vw,34px);letter-spacing:-.034em}
+    h1,h2{font:400 clamp(52px,min(5.9vw,10vh),112px)/.96 var(--serif);letter-spacing:-.022em;text-wrap:balance}
+    h3{line-height:1.04;font-size:clamp(21px,1.85vw,34px);letter-spacing:-.034em}
     em{font-style:normal}
     .label,.count,.idx,.swipe,.scope{font-size:11px;line-height:1.4;text-transform:uppercase;letter-spacing:.14em;font-weight:600}
     .label{margin-bottom:clamp(20px,3.4vh,38px)}
@@ -40,25 +40,21 @@
     .actions{gap:12px;justify-content:center;margin-top:clamp(27px,4vh,50px)}
     .app{height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
     .topbar,.dock{justify-content:space-between;padding:0 clamp(22px,4vw,85px);position:relative}
-    .topbar{height:clamp(64px,8.8vh,94px)}
+    .topbar{height:clamp(64px,8.8vh,94px);background:var(--sand);isolation:isolate}
+    .topbar::before{content:"";position:absolute;z-index:-1;pointer-events:none;background-color:inherit;inset:calc(-1 * env(safe-area-inset-top)) calc(-1 * env(safe-area-inset-right)) 0 calc(-1 * env(safe-area-inset-left))}
     .identity{font:bold clamp(23px,2.2vw,37px)/1 Georgia,'Times New Roman',serif;letter-spacing:-.063em}
     .identity i{font-weight:normal;font-size:.87em;letter-spacing:-.05em}
-    .progress{gap:7px;position:absolute;left:50%;transform:translateX(-50%);width:23vw;max-width:370px}
-    .progress a{flex:1;display:grid;min-height:38px;align-items:center}
-    .progress a::before{content:"";width:100%;background:#20190e30;height:2px;transition:background .22s}
-    .progress a.past::before{background:#20190e75}
-    .progress a[aria-current]::before,.progress a:hover::before{background:var(--ink)}
     .nav-trigger{width:44px;height:44px;display:grid;place-items:center;margin-right:-10px}
     .nav-trigger svg{width:24px;height:24px}
     .feed{overflow-x:hidden;overflow-y:auto;scrollbar-width:none;scroll-snap-type:y mandatory;overscroll-behavior-y:contain;position:relative;isolation:isolate;scroll-behavior:smooth;container-type:size}
     .feed::-webkit-scrollbar,.plans::-webkit-scrollbar{display:none}
-    .slide{min-height:100%;width:100%;display:flex;flex-direction:column;justify-content:center;position:relative;isolation:isolate;scroll-snap-align:start;scroll-snap-stop:always;padding:clamp(40px,6vh,86px) var(--gutter)}
+    .slide{background-color:var(--sand);min-height:100%;width:100%;display:flex;flex-direction:column;justify-content:center;position:relative;isolation:isolate;scroll-snap-align:start;scroll-snap-stop:always;padding:clamp(40px,6vh,86px) var(--gutter)}
     .slide:focus{outline:none}
     .panel{width:100%;max-width:1600px;margin-inline:auto;display:grid;grid-template-columns:1fr 1fr;gap:clamp(40px,8vw,150px);align-items:center}
     .hero,.outcome{text-align:center;align-items:center}
     .hero{padding:40px 4vw 76px}
     .hero .label{font-size:clamp(11px,.96vw,16px);letter-spacing:.16em;line-height:1.45}
-    .hero h1{font-size:clamp(68px,min(9.3vw,15.5cqh),174px);line-height:.92;letter-spacing:-.032em}
+    .hero h1{font-size:clamp(68px,min(9.3vw,15.5cqh),174px);line-height:.91;letter-spacing:-.032em}
     .hero h1 span{display:block}
     .hero .lead{max-width:59ch;margin:clamp(23px,3.4vh,42px) auto 0;font-size:clamp(18px,1.46vw,25px);text-wrap:balance}
     .swipe{position:absolute;bottom:3%;left:50%;transform:translateX(-50%);gap:7px;white-space:nowrap;font-size:10px;letter-spacing:.12em;min-height:38px;color:var(--muted)}
@@ -80,8 +76,8 @@
     .decisions li{gap:18px;padding:clamp(15px,3vh,32px) 0;border-top:1px solid var(--hair);font-size:clamp(21px,2vw,35px);font-weight:500;letter-spacing:-.033em;line-height:1.2}
     .decisions svg{height:1.15em;width:1.15em;background:var(--paper);padding:.24em;border-radius:50%;stroke-width:2.5}
     .outcome{background:var(--paper)}
-    .outcome h2{font-size:clamp(48px,min(6.7vw,11cqh),120px);max-width:15em;line-height:1.07}
-    .outcome h2 span{display:block;max-width:10.8em;margin:0 auto .43em;color:var(--muted);text-wrap:balance}
+    .outcome h2{font-size:clamp(48px,min(6.7vw,11cqh),120px);max-width:15em}
+    .outcome h2 span{display:block;max-width:10.8em;margin:0 auto .34em;color:var(--muted);text-wrap:balance}
     mark{background:linear-gradient(transparent 57%,var(--acid) 57%,var(--acid) 91%,transparent 91%);color:inherit;white-space:nowrap}
     .outcome .action{margin-top:clamp(35px,6vh,75px)}
     .pricing{padding:clamp(24px,4cqh,56px) 4vw;background:var(--sand)}
@@ -91,27 +87,17 @@
     .plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;max-width:1500px;margin:0 auto;gap:clamp(14px,1.5vw,28px)}
     .plan{min-width:0;display:flex;flex-direction:column;--fill:var(--paper);background:var(--fill);border-radius:18px;padding:clamp(22px,2.3vw,44px)}
     .plan.featured{background:#14120e;color:var(--paper);--muted:#dfd6ca;--hair:#fff6d83d}
-    .plan h3{font-size:clamp(21px,1.91vw,33px);font-weight:600;line-height:1.14}
+    .plan h3{font-size:clamp(21px,1.91vw,33px);font-weight:600;line-height:1.04}
     .plan .need{font-size:clamp(15px,1.15vw,21px);color:var(--muted);margin-top:10px;line-height:1.35;letter-spacing:-.01em;min-height:2.7em}
     .price{margin:clamp(17px,3.5cqh,40px) 0 clamp(20px,3.5cqh,38px);align-items:baseline;gap:10px;line-height:1.02}
     .price strong{font-size:clamp(42px,4.2vw,77px);letter-spacing:-.065em;font-weight:500}
     .price small{color:var(--muted);font-size:clamp(14px,1vw,18px)}
     .plan .action{font-size:clamp(14px,1.12vw,18px);width:100%;padding-inline:8px;min-height:49px;border:1px solid #52453049;color:var(--ink);background:transparent}
-    .plan .action:hover{background:#0001}
-    .plan.featured .action{background:var(--paper);border-color:transparent}
-    .plan.featured .action:hover{background:var(--acid)}
     .scope{border-top:1px solid var(--hair);padding-top:clamp(18px,3.25cqh,38px);margin:clamp(22px,4.5cqh,48px) 0 17px;font-size:clamp(10px,.85vw,14px);letter-spacing:.09em}
     .checks{display:grid;gap:13px;font-size:clamp(15px,1.15vw,20px);color:var(--muted);letter-spacing:-.015em;line-height:1.34}
     .checks li{gap:10px;align-items:start}
     .checks svg{width:1.1em;height:1.1em;margin-top:.1em;stroke-width:2}
     .featured .checks svg{color:var(--acid)}
-    .closing{isolation:isolate;overflow:clip}
-    .closing figure,.closing figure::after,.closing img{position:absolute;inset:0}
-    .closing figure{z-index:-1}
-    .closing img{width:81%;height:100%;left:auto;object-fit:cover;object-position:33% 20%;filter:grayscale(1) sepia(.20)}
-    .closing figure::after{content:"";background:linear-gradient(90deg,#100f0b 19%,#100f0bde 40%,#100f0b94 56%,transparent 75%),linear-gradient(0deg,#100f0b66,transparent 32%)}
-    .closing h2{max-width:9em}
-    .closing .action{background:var(--paper);color:var(--ink);margin-top:32px}
     .dock{height:clamp(66px,9vh,88px);border-top:1px solid var(--hair)}
     .tabs{position:absolute;left:50%;transform:translateX(-50%);gap:clamp(18px,2.2vw,48px)}
     .tabs a{display:flex;align-items:center;gap:8px;min-height:48px;font-weight:500;font-size:15px;letter-spacing:-.02em;color:var(--muted);padding:0 7px}
@@ -131,10 +117,6 @@
     dialog .action{width:100%;margin:30px 0 14px}
     .dismiss{position:absolute;top:12px;right:12px;display:grid;place-items:center;width:44px;height:44px;border-radius:50%}
     .dismiss:hover{background:#0001}
-    .alt{text-align:center}
-    .alt a{color:var(--ink);text-decoration:underline;text-underline-offset:3px;font-size:15px;overflow-wrap:anywhere}
-    .copy{display:none;align-items:center;justify-content:center;gap:6px;font-size:14px;margin:6px auto 0;min-height:40px}
-    .copy svg{width:16px}
     #menu nav a{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--hair);padding-block:13px;font:400 32px/1.05 var(--serif)}
     #menu nav a:hover{color:#736152}
     @media(min-width:901px) and (max-height:780px){
@@ -149,19 +131,19 @@
     @media(max-width:900px){
       :root{--gutter:clamp(21px,6.6vw,58px)}
       .topbar{height:clamp(56px,7.6dvh,74px);padding:0 5.4vw}
+      .controls,.count{display:none}
       .identity{font-size:clamp(22px,5.9vw,29px)}
-      .progress,.controls,.count{display:none}
       .dock{height:clamp(64px,8.3dvh,82px);padding:0 2vw}
       .tabs{position:static;transform:none;flex:1;justify-content:space-between;gap:0;max-width:680px;margin:auto}
       .tabs a{min-width:23%;min-height:54px;flex-direction:column;padding:4px 0;font-size:11px;gap:5px;justify-content:center;letter-spacing:0}
       .tabs svg{width:22px;height:22px}
       .slide{padding-block:clamp(30px,6cqh,64px)}
-      h2{font-size:clamp(39px,min(11.6vw,8.5cqh),76px);line-height:1.045}
+      h2{font-size:clamp(39px,min(11.6vw,8.5cqh),76px)}
       .label{font-size:10px;margin-bottom:clamp(16px,3cqh,28px);letter-spacing:.12em}
       .lead{font-size:clamp(16px,4.5vw,22px);line-height:1.46;margin-top:16px}
       .panel{display:flex;flex-direction:column;align-items:stretch;gap:clamp(24px,5cqh,56px)}
       .hero{padding:24px 4vw 64px}
-      .hero h1{font-size:min(13.65vw,14cqh,98px);line-height:.92}
+      .hero h1{font-size:min(13.65vw,14cqh,98px);line-height:.91}
       .hero .label{font-size:clamp(10px,2.6vw,13px);letter-spacing:.13em;margin-bottom:24px}
       .hero .lead{font-size:clamp(16px,4.48vw,23px);width:94%;max-width:43ch;line-height:1.52;text-wrap:pretty}
       .actions{gap:10px;margin-top:30px;width:min(94%,390px)}
@@ -181,14 +163,13 @@
       .steps h3{font-size:clamp(20px,5.2vw,32px)}
       .steps p{font-size:clamp(15px,3.9vw,19px);line-height:1.34}
       .decisions li{font-size:clamp(19px,4.9vw,28px);padding:clamp(15px,3.4cqh,30px) 0;gap:14px}
-      .outcome h2{font-size:clamp(40px,min(11.65vw,8.7cqh),76px);line-height:1.07}
-      .outcome h2 span{font-size:.91em;max-width:8.65em;margin-bottom:.7em}
+      .outcome h2{font-size:clamp(40px,min(11.65vw,8.7cqh),76px)}
+      .outcome h2 span{font-size:.91em;max-width:8.65em;margin-bottom:.36em}
       .pricing{--edge:max(4.5vw,(100vw - 590px)/2);padding:22px 0}
       .pricing-head{padding-inline:var(--edge);margin-bottom:clamp(21px,4.3cqh,38px)}
       .pricing-head h2{font-size:clamp(36px,9.1vw,58px)}
       .mobile-nav{display:flex;gap:5px}
       .mobile-nav button{width:40px;height:40px}
-      .mobile-nav button:disabled{background:none}
       .plans{display:flex;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;gap:12px;padding-inline:var(--edge);scroll-padding-inline:var(--edge)}
       .plan{flex:0 0 min(93%,550px);scroll-snap-align:start;scroll-snap-stop:always;padding:clamp(22px,6vw,40px);border-radius:16px}
       .plan h3{font-size:clamp(23px,6.3vw,33px)}
@@ -199,11 +180,6 @@
       .plan .action{font-size:15px;min-height:48px}
       .scope{font-size:11px;margin:clamp(22px,4.6cqh,46px) 0 18px;padding-top:clamp(20px,3.8cqh,44px)}
       .checks{font-size:clamp(15px,3.97vw,20px);gap:15px}
-      .closing{justify-content:flex-end;padding-top:clamp(178px,36cqh,446px)}
-      .closing img{width:100%;height:71%;object-position:58% 20%}
-      .closing figure::after{background:linear-gradient(0deg,#100f0b 29%,#100f0bdc 43%,#100f0b00 71%)}
-      .closing h2{font-size:clamp(33px,min(9.1vw,6.8cqh),61px)}
-      .closing .action{margin-top:22px}
       dialog{margin:auto auto max(10px,env(safe-area-inset-bottom));padding-top:36px}
     }
     @container (max-width:900px) and (max-height:630px){
@@ -223,7 +199,6 @@
       .decisions li{padding-block:12px}
       .steps li{padding-block:12px;row-gap:5px}
       .approach .lead{display:none}
-      .closing{padding-top:32cqh}
     }
     @container (max-width:900px) and (max-height:526px){
       .slide{padding-block:15px}
@@ -254,8 +229,6 @@
       .price strong{font-size:37px}
       .scope{margin:14px 0 10px;padding-top:12px;font-size:10px}
       .checks{gap:9px}
-      .closing{padding-top:26cqh}
-      .closing .action{margin-top:16px}
     }
     @media(max-width:365px){.action{font-size:13px;padding-inline:13px}.hero .label{letter-spacing:.085em}.hero .lead{font-size:15px}.identity{font-size:21px}}
     @media(orientation:landscape) and (max-height:550px) and (max-width:900px){
@@ -269,11 +242,6 @@
       .swipe,.hero .label{display:none}
       .panel{display:grid;grid-template-columns:1fr 1fr;gap:28px}
       .decisions li{padding-block:9px}
-      .closing{padding:24px var(--gutter);justify-content:center}
-      .closing img{height:100%;width:70%;object-position:32% 25%}
-      .closing figure::after{background:linear-gradient(90deg,#100f0b 30%,#100f0bde 44%,transparent 80%)}
-      .closing h2,.closing .action{max-width:55%}
-      .closing .lead{max-width:48%}
       .outcome h2{font-size:clamp(25px,5vh,40px)}
       .outcome h2 span{max-width:none;margin-bottom:.4em}
       .outcome .action{margin-top:17px}
@@ -297,6 +265,119 @@
       .price strong{font-size:44px}
       .checks{font-size:15px}
     }
+    #booking h2{font-size:clamp(36px,4.3vw,51px);margin:17px 0 13px}
+    #booking .label{max-width:90%;font-size:10px;margin-bottom:0}
+    #booking-copy{line-height:1.4;font-size:16px}
+    #interest{margin-top:22px;display:grid;gap:15px}
+    #interest label{display:grid;gap:6px;font-size:14px;font-weight:600;line-height:1.3}
+    #interest [hidden]{display:none}
+    #interest input,#interest select,#interest textarea{font:400 16px/1.35 -apple-system,BlinkMacSystemFont,'Helvetica Neue',Helvetica,Arial,sans-serif;width:100%;background:transparent;color:var(--ink);border:1px solid #77604b65;border-radius:8px;padding:10px 12px;min-height:45px}
+    #interest label,#interest select{min-width:0}
+    #interest input:focus,#interest select:focus,#interest textarea:focus{outline:1px solid var(--ink);outline-offset:0}
+    #interest textarea{min-height:72px;resize:vertical}
+    #interest .action{margin:3px 0 0}
+    #interest .hint{font-size:13px;text-align:center;line-height:1.3;margin-top:-5px}
+    #interest .hint a{text-decoration:underline;overflow-wrap:anywhere}
+    @media(max-width:900px){#booking{padding:34px 24px 24px}#booking .label{letter-spacing:.095em}}
+    @media(max-height:720px){#interest{gap:10px;margin-top:14px}#interest textarea{height:72px}#booking{padding:28px 20px 18px}#booking h2{font-size:35px;margin:13px 0 10px}#booking-copy{font-size:15px}}
+    .topbar{z-index:2}
+    .progress{position:absolute;left:50%;transform:translateX(-50%);width:min(26vw,400px);height:32px;--amount:.142857}
+    .progress::before,.progress::after{content:"";position:absolute;left:0;right:0;height:3px;pointer-events:none;background:currentColor;border-radius:2px}
+    .progress::before{opacity:.14}
+    .progress::after{transform-origin:left;transform:scaleX(var(--amount));background:var(--progress-color,currentColor);transition:transform .25s ease}
+    .progress a{flex:1;height:100%;position:relative}
+    .progress a:hover::before{content:"";position:absolute;inset:30% 0;background:currentColor;opacity:.09}
+    .progress.reset::after,.service-meter.reset i::after{transition:none}
+    .feed,.plans{overflow-anchor:none}
+    .loop-copy{pointer-events:none;user-select:none}
+    .plan.loop-copy,.service-meter{display:none}
+    .closing{text-align:center;align-items:center}
+    .closing h2{font-size:clamp(54px,min(6.7vw,11.8cqh),124px);max-width:13em}
+    .closing h2 span{display:block;color:#cabfb0;margin-bottom:.16em}
+    .closing .action{color:var(--ink);background:var(--paper);min-width:205px;margin-top:clamp(28px,4.8cqh,52px)}
+    .closing .action:hover{background:#fff}
+    .closing .lead{max-width:32ch}
+    .closing .label{color:var(--paper)}
+    .plan .action{order:6;background:var(--ink);color:var(--paper);border-color:transparent;margin-top:clamp(24px,4.5cqh,48px);gap:10px}
+    .plan .action:hover{background:#342f26}
+    .plan.featured .action{color:var(--ink);background:var(--paper)}
+    .plan.featured .action:hover{background:var(--acid)}
+    .plan .bag{width:19px;height:19px;stroke-width:1.6;color:var(--acid)}
+    .plan.featured .bag{color:var(--ink)}
+    .plan .price{margin-bottom:0}
+    .plan .scope{margin-top:clamp(18px,3.3cqh,36px)}
+    .plan .checks{flex:1;align-content:start}
+    .plan .need{min-height:0}
+    .plan .price small{font-size:clamp(14px,1.13vw,18px)}
+    .plan h3{font-weight:600}
+    .plan .price strong{font-weight:500;letter-spacing:-.055em}
+    .plan .action:focus-visible{outline-offset:1px}
+    @media(min-width:901px) and (max-width:1230px){.plan .need{min-height:2.7em}}
+    @media(max-width:900px){
+      .progress{display:flex;left:0;right:0;bottom:0;height:12px;width:auto;transform:none;align-items:flex-end}
+      .progress::before,.progress::after{height:2px;border-radius:0}
+      .progress a:focus-visible{outline-offset:-2px}
+      .pricing{--edge:max(7vw,(100% - 530px)/2);padding:16px 0}
+      .pricing-head{margin-bottom:clamp(17px,3.9cqh,38px)}
+      .pricing-head h2{font-size:clamp(33px,9.7vw,62px)}
+      .mobile-nav button{border-radius:50%;width:39px;height:39px}
+      .mobile-nav button svg{width:20px;height:20px}
+      .plans{position:relative;scroll-padding-inline:0;padding-inline:0;gap:12px}
+      .plans::before,.plans::after{content:"";flex:0 0 calc(var(--edge) - 12px)}
+      .plan,.plan.loop-copy{display:flex;flex:0 0 calc(100% - var(--edge) * 2);scroll-snap-align:center;scroll-snap-stop:always;position:relative}
+      .plan .need{min-height:2.7em}
+      .plan h3{font-size:clamp(21px,6.25vw,33px)}
+      .price{margin-top:clamp(12px,2.4cqh,35px)}
+      .plan .scope{margin-top:clamp(18px,3.5cqh,40px);padding-top:clamp(17px,3.35cqh,38px)}
+      .plan .action{margin-top:clamp(21px,4.6cqh,45px);font-size:16px;min-height:50px}
+      .service-meter{display:flex;align-items:center;gap:16px;margin:clamp(14px,3.2cqh,35px) var(--edge) 0;color:var(--muted);font-size:12px;letter-spacing:.08em;font-variant-numeric:tabular-nums;line-height:1.1}
+      .service-meter i{display:block;flex:1;height:3px;border-radius:3px;background:var(--hair);overflow:hidden}
+      .service-meter i::after{content:"";display:block;height:100%;background:var(--ink);transform-origin:left;transform:scaleX(var(--amount,.33333));transition:transform .23s ease}
+      .service-meter b{font-weight:600;color:var(--ink)}
+      .closing h2{font-size:clamp(38px,min(11.5vw,9cqh),78px)}
+      .closing .action{min-width:190px}
+    }
+    @container (max-height:665px){
+      .plan .action{margin-top:20px;min-height:46px}
+      .plan .scope{margin-top:17px;padding-top:16px;margin-bottom:13px}
+      .checks{gap:10px}
+      .pricing-head{margin-bottom:16px}
+      .service-meter{margin-top:14px}
+      .plan .price{margin-top:14px}
+    }
+    @container (max-width:900px) and (max-height:574px){
+      .pricing{padding-block:10px}
+      .plan{padding:17px}
+      .plan .action{margin-top:16px;min-height:44px;padding-block:9px}
+      .plan .scope{margin-top:13px;padding-top:12px;margin-bottom:10px}
+      .plan .price{margin-top:8px}
+      .plan .checks{gap:7px;font-size:14px}
+      .pricing-head{margin-bottom:12px}
+      .service-meter{margin-top:12px}
+      .plan .need{margin-top:6px;font-size:14px}
+      .price strong{font-size:38px}
+    }
+    @container (max-width:900px) and (max-height:480px){
+      .pricing-head h2{font-size:31px}
+      .pricing-head{margin-bottom:9px}
+      .plan{padding:15px}
+      .plan .checks{gap:6px}
+      .plan .price{margin-top:6px}
+      .plan .scope{padding-top:10px;margin-top:10px;margin-bottom:8px}
+      .plan .action{margin-top:13px;font-size:15px}
+      .service-meter{margin-top:9px}
+    }
+    @media(orientation:landscape) and (max-height:550px) and (max-width:900px){
+      .pricing{--edge:6vw;padding-block:5px}
+      .plan,.plan.loop-copy{display:grid;grid-template-columns:1fr 1fr;column-gap:20px;align-items:center}
+      .plan .scope{margin:0;padding:0}
+      .plan .action{margin-top:8px;font-size:14px}
+      .plan .need{min-height:1.35em}
+      .closing h2{font-size:min(6vw,12cqh);max-width:14em}
+      .closing .lead{font-size:15px;margin-top:12px}
+      .closing .action{margin-top:14px}
+      .closing .label{margin-bottom:12px}
+    }
     @media(prefers-reduced-motion:reduce){.feed,.plans{scroll-behavior:auto}*,*::before,*::after{transition:none!important}}
   </style>
 </head>
@@ -311,7 +392,7 @@
         <a href="#decisions" aria-label="4. Decisions"></a>
         <a href="#demand" aria-label="5. What demand looks like"></a>
         <a href="#services" aria-label="6. Services &amp; pricing"></a>
-        <a href="#contact" aria-label="7. Contact"></a>
+        <a href="#contact" aria-label="7. Apply now"></a>
       </nav>
       <button type="button" class="nav-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="menu"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
     </header>
@@ -381,57 +462,58 @@
       </section>
       <section class="slide pricing" id="services" data-group="services" aria-labelledby="pricing-title" tabindex="-1">
         <div class="pricing-head">
-          <h2 id="pricing-title">How can I help?</h2>
+          <h2 id="pricing-title">Shop services</h2>
           <div class="mobile-nav">
-            <button type="button" aria-label="Previous service" aria-controls="plans" disabled><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m8-8-8 8 8 8"/></svg></button>
+            <button type="button" aria-label="Previous service" aria-controls="plans"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m8-8-8 8 8 8"/></svg></button>
             <button type="button" aria-label="Next service" aria-controls="plans"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></button>
           </div>
         </div>
-        <div class="plans" id="plans" role="region" aria-label="Compare services" tabindex="0">
+        <div class="plans" id="plans" role="region" aria-label="Shop services" tabindex="0">
           <article class="plan" id="audit" aria-labelledby="audit-title">
             <h3 id="audit-title">Brand Audit</h3>
             <p class="need">I need a second opinion.</p>
             <p class="price"><strong>$500</strong> <small>one time</small></p>
-            <a class="action" data-book="audit" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20brand%20audit">Request a Brand Audit</a>
             <p class="scope">What we’ll review</p>
             <ul class="checks">
               <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>What you sell and who it’s for</li>
               <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Why customers should choose you</li>
               <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>What to fix first</li>
             </ul>
+            <a class="action" data-book="audit" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20brand%20audit"><svg class="bag" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4"/></svg> Book Now</a>
           </article>
           <article class="plan featured" id="advisory" aria-labelledby="advisory-title">
             <h3 id="advisory-title">Executive Advisory</h3>
             <p class="need">I need someone to run decisions by.</p>
             <p class="price"><strong>$2,500</strong> <small>per month</small></p>
-            <a class="action" data-book="advisory" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20executive%20advisory">Request a Consultation <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
             <p class="scope">Decisions we’ll work through</p>
             <ul class="checks">
               <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>What to offer and how to price it</li>
               <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Where to invest your marketing budget</li>
               <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Who to hire and what to delegate</li>
             </ul>
+            <a class="action" data-book="advisory" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20executive%20advisory"><svg class="bag" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4"/></svg> Book Consultation</a>
           </article>
           <article class="plan" id="implementation" aria-labelledby="implementation-title">
             <h3 id="implementation-title">Implementation</h3>
             <p class="need">I need someone to make it happen.</p>
             <p class="price"><strong>Custom</strong> <small>per project</small></p>
-            <a class="action" data-book="implementation" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20implementation%20project">Discuss Your Project</a>
             <p class="scope">What we can build</p>
             <ul class="checks">
               <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Websites and lead capture forms</li>
               <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Marketing and follow-up automations</li>
               <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Systems and workflows for your team</li>
             </ul>
+            <a class="action" data-book="implementation" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20implementation%20project">Apply Now <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
           </article>
+        </div>
+        <div class="service-meter" role="status" aria-label="Brand Audit, 1 of 3">
+          <i aria-hidden="true"></i><span><b>01</b> / 03</span>
         </div>
       </section>
       <section class="slide closing" id="contact" aria-labelledby="direction" data-group="contact" tabindex="-1">
-        <figure><img src="/brand-for-demand/christian.webp" alt="Christian Neil Jones" width="2560" height="1439" loading="lazy"></figure>
-        <p class="label">Christian Neil Jones · Brand strategist</p>
-        <h2 id="direction">Everyone looks to you for direction.<br><em>Who do you turn to?</em></h2>
-        <p class="lead">Add a brand strategist to your team.</p>
-        <a class="action" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20consultation" data-book="consultation">Request a Consultation <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
+        <p class="label">Work with Christian Neil Jones</p>
+        <h2 id="direction"><span>Everyone looks to you for direction.</span>Who do you turn to?</h2>
+        <a class="action" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20application" data-book="apply">Apply Now <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
       </section>
     </main>
     <footer class="dock">
@@ -440,10 +522,10 @@
         <a href="#top" aria-current="location"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>Home</a>
         <a href="#approach"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m16.7 7.3-3 6.4-6.4 3 3-6.4z"/></svg>Approach</a>
         <a href="#services"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Services</a>
-        <a href="#contact"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a9 9 0 1 1 4 3l-6 2z"/><path d="M8 10h8m-8 4h5"/></svg>Contact</a>
+        <a href="#contact"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a9 9 0 1 1 4 3l-6 2z"/><path d="M8 10h8m-8 4h5"/></svg>Apply</a>
       </nav>
       <div class="controls">
-        <button type="button" aria-label="Previous card" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 14 7-7 7 7"/></svg></button>
+        <button type="button" aria-label="Previous card"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 14 7-7 7 7"/></svg></button>
         <button type="button" aria-label="Next card"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 10 7 7 7-7"/></svg></button>
       </div>
     </footer>
@@ -458,7 +540,7 @@
       <a href="#decisions">Decisions<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
       <a href="#demand">What demand looks like<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
       <a href="#services">Services &amp; pricing<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
-      <a href="#contact">Contact<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
+      <a href="#contact">Apply Now<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
     </nav>
   </dialog>
   <dialog id="answer" aria-labelledby="question" aria-describedby="insight">
@@ -469,58 +551,84 @@
   </dialog>
   <dialog id="booking" aria-labelledby="booking-title" aria-describedby="booking-copy">
     <form method="dialog"><button type="submit" class="dismiss" aria-label="Close" autofocus>
-      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m4 4 16 16M4 20 20 4"/></svg>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 4 16 16M4 20 20 4"/></svg>
     </button></form>
-    <div class="label">Christian Neil Jones</div>
-    <h2 id="booking-title">Let’s talk.</h2>
+    <div class="label" id="booking-type">Brand for Demand</div>
+    <h2 id="booking-title">Apply now.</h2>
     <p id="booking-copy"></p>
-    <a class="action black" id="email" href="mailto:christian@neilcreative.com">Continue to email</a>
-    <p class="alt"><a id="address" href="mailto:christian@neilcreative.com">christian@neilcreative.com</a></p>
-    <button type="button" class="copy">
-      <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="7" y="7" width="11" height="11" rx="2"/><path d="M4 13H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v1"/></svg>
-      <span role="status">Copy email address</span>
-    </button>
+    <form id="interest">
+      <label>Your name<input type="text" name="client" autocomplete="name" required maxlength="80" pattern=".*\S.*"></label>
+      <label>Email<input type="email" name="email" autocomplete="email" required maxlength="140"></label>
+      <label id="service-field">What do you need help with?
+        <select name="service">
+          <option value="apply">I’m not sure yet</option>
+          <option value="audit">Brand Audit · $500</option>
+          <option value="advisory">Executive Advisory · $2,500/month</option>
+          <option value="implementation">Implementation · Custom</option>
+        </select>
+      </label>
+      <label><span id="prompt"></span><textarea name="context" rows="3" required maxlength="500"></textarea></label>
+      <button type="submit" class="action">Continue to Email <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></button>
+      <p class="hint">Review and send your request in your email app.</p>
+      <p class="hint" id="alternative" hidden>Email didn’t open? Send your details to <a href="mailto:christian@neilcreative.com">christian@neilcreative.com</a>.</p>
+    </form>
   </dialog>
   <script>
     const menu = document.querySelector('#menu');
     document.querySelector('.nav-trigger').addEventListener('click', () => menu.showModal());
     const booking = document.querySelector('#booking');
-    const prompts = {
-      consultation: ['Let’s talk.', 'What’s the one business decision you keep second-guessing? Email me a little context and a few times that work for you.'],
-      audit: ['Brand Audit', 'Tell me what’s making you second-guess your brand. Send your website or social profile so we can discuss the $500 audit.'],
-      advisory: ['Executive Advisory', 'What decisions would you like a second opinion on? Send me a quick note about your business and when you’re free to talk.'],
-      implementation: ['Implementation & Systems Development', 'What do you need built? Tell me what’s already in place and where you’re getting stuck.']
+    const form = document.querySelector('#interest');
+    const fields = form.elements;
+    const details = {
+      audit: ['Brand Audit · $500 one time', 'Book an audit.', 'Tell me about your brand first. I’ll email you a calendar link to pick a time.', 'What’s your website or social profile?', 'Brand Audit booking request', 'Please send me the calendar link for a $500 brand audit.'],
+      advisory: ['Executive Advisory · $2,500 per month', 'Book a consultation.', 'We’ll start with a conversation to see if working together makes sense.', 'What decision are you weighing right now?', 'Executive Advisory consultation', 'I’d like to schedule a consultation to discuss fit.'],
+      implementation: ['Implementation · Custom pricing', 'Apply for a project.', 'Tell me what you need built so we can talk about scope and pricing.', 'What do you need built?', 'Implementation project application', 'I’d like to discuss the project scope and request a quote.'],
+      apply: ['Brand for Demand', 'Apply now.', 'Tell me about your business and where you’re stuck.', 'What are you trying to accomplish?', 'Application to work together', 'I’d like to apply to work with you.'],
+      consultation: ['Christian Neil Jones', 'Let’s talk.', 'Tell me a little about your business.', 'What’s the one decision you keep second-guessing?', 'Brand strategy inquiry', 'I’d like to talk about my brand.']
     };
-    const copyButton = document.querySelector('.copy');
-    const copyLabel = copyButton.querySelector('span');
-    const address = document.querySelector('#address');
-    if (navigator.clipboard?.writeText) {
-      copyButton.style.display = 'flex';
-      copyButton.addEventListener('click', async () => {
-        try {
-          await navigator.clipboard.writeText(address.textContent);
-          copyLabel.textContent = 'Email address copied';
-        } catch {
-          copyLabel.textContent = 'Select the address above to copy it';
-        }
-      });
+    const notes = {};
+    let selected;
+    function setService(key) {
+      if (selected) notes[selected] = fields.context.value;
+      selected = key;
+      const [type, title, copy, prompt] = details[key];
+      document.querySelector('#booking-type').textContent = type;
+      document.querySelector('#booking-title').textContent = title;
+      document.querySelector('#booking-copy').textContent = copy;
+      document.querySelector('#prompt').textContent = prompt;
+      document.querySelector('#alternative').hidden = true;
+      fields.context.value = notes[key] || '';
+      fields.context.setCustomValidity('');
     }
     if (typeof booking.showModal === 'function') {
       document.querySelectorAll('[data-book]').forEach(link => {
+        link.setAttribute('aria-haspopup','dialog');
         link.addEventListener('click', event => {
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           event.preventDefault();
-          const service = link.dataset.book;
-          const [title, copy] = prompts[service];
-          document.querySelector('#booking-title').textContent = title;
-          document.querySelector('#booking-copy').textContent = copy;
-          document.querySelector('#email').href = link.href;
-          address.href = link.href;
-          copyLabel.textContent = 'Copy email address';
+          const key = link.dataset.book;
+          document.querySelector('#service-field').hidden = key !== 'apply';
+          fields.service.value = key;
+          setService(key);
           booking.showModal();
+          booking.scrollTop = 0;
         });
       });
     }
+    fields.service.addEventListener('change', () => setService(fields.service.value));
+    fields.context.addEventListener('input', () => fields.context.setCustomValidity(''));
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      if (!fields.context.value.trim()) {
+        fields.context.setCustomValidity('Please add a few details.');
+        fields.context.reportValidity();
+        return;
+      }
+      const [, , , question, subject, opening] = details[selected];
+      const body = ['Hi Christian,', '', opening, '', question, fields.context.value.trim(), '', fields.client.value.trim(), fields.email.value.trim()].join('\r\n');
+      document.querySelector('#alternative').hidden = false;
+      window.location.href = 'mailto:christian@neilcreative.com?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+    });
     const answer = document.getElementById('answer');
     for (const button of document.querySelectorAll('[data-answer]')) {
       button.setAttribute('aria-haspopup', 'dialog');
@@ -538,10 +646,10 @@
       });
     }
 
-    // The scroll container owns touch and trackpad input, including zoomed or oversized cards.
     const feed = document.querySelector('.feed');
     const cards = Array.from(feed.querySelectorAll('.slide'));
-    const steps = document.querySelectorAll('.progress a');
+    const bar = document.querySelector('.progress');
+    const steps = bar.querySelectorAll('a');
     const tabs = document.querySelectorAll('.tabs a');
     const [previous, next] = document.querySelectorAll('.controls button');
     const count = document.querySelector('.count b');
@@ -549,37 +657,98 @@
     const plans = document.getElementById('plans');
     const offers = Array.from(plans.querySelectorAll('.plan'));
     const [backPlan, forwardPlan] = document.querySelectorAll('.mobile-nav button');
-    function serviceIndex() {
-      const stride = offers[1].offsetLeft - offers[0].offsetLeft;
-      if (!stride || plans.scrollWidth <= plans.clientWidth) return 0;
-      return Math.min(offers.length - 1, Math.max(0, Math.round(plans.scrollLeft / stride)));
+    const meter = document.querySelector('.service-meter');
+    const header = document.querySelector('.topbar');
+    const themeColor = document.querySelector('meta[name="theme-color"]');
+    const mobile = window.matchMedia('(max-width:900px)');
+    const modulo = (n, size) => (n % size + size) % size;
+    const move = (node, position, instant = false) =>
+      node.scrollTo({...position, behavior:instant || reduce.matches ? 'instant' : 'smooth'});
+
+    // Only the edge cards are mirrored. The real controls stay unique and focusable.
+    function mirror(source) {
+      const copy = source.cloneNode(true);
+      copy.classList.add('loop-copy');
+      copy.setAttribute('aria-hidden', 'true');
+      copy.setAttribute('inert', '');
+      for (const el of [copy, ...copy.querySelectorAll('*')]) {
+        for (const name of ['id','aria-labelledby','tabindex','href','data-book']) el.removeAttribute(name);
+      }
+      return copy;
+    }
+    const last = cards.length - 1;
+    const before = mirror(cards[last]);
+    const after = mirror(cards[0]);
+    feed.prepend(before);
+    feed.append(after);
+    const visibleCards = [before, ...cards, after];
+    const planStrip = [mirror(offers.at(-1)), ...offers, mirror(offers[0])];
+    plans.prepend(planStrip[0]);
+    plans.append(planStrip.at(-1));
+
+    let planIndex = -1;
+    function planPosition(slot) {
+      const item = planStrip[slot];
+      return item.offsetLeft - (plans.clientWidth - item.offsetWidth) / 2;
     }
     function updatePlans() {
-      const index = serviceIndex();
-      backPlan.disabled = index === 0;
-      forwardPlan.disabled = index === offers.length - 1;
+      if (!mobile.matches) return;
+      const stride = offers[1].offsetLeft - offers[0].offsetLeft;
+      if (!stride) return;
+      const raw = Math.round((plans.scrollLeft - planPosition(1)) / stride);
+      const index = modulo(raw, offers.length);
+      if ((raw < 0 || raw >= offers.length) &&
+          Math.abs(plans.scrollLeft - planPosition(raw + 1)) < 2) {
+        move(plans, {left:planPosition(index + 1)}, true);
+      }
+      if (planIndex === index) return;
+      meter.classList.toggle('reset', Math.abs(index - planIndex) > 1);
+      planIndex = index;
+      meter.style.setProperty('--amount', (index + 1) / offers.length);
+      meter.querySelector('b').textContent = String(index + 1).padStart(2,'0');
+      meter.setAttribute('aria-label', offers[index].querySelector('h3').textContent + ', ' + (index + 1) + ' of ' + offers.length);
     }
-    function showPlan(index) {
-      if (!offers[index]) return;
-      plans.scrollTo({left:offers[index].offsetLeft - offers[0].offsetLeft,behavior:reduce.matches ? 'instant' : 'smooth'});
+    function showPlan(index, instant = false) {
+      if (!mobile.matches) return;
+      const slot = Math.max(0, Math.min(planStrip.length - 1, index + 1));
+      move(plans, {left:planPosition(slot)}, instant);
+      if (instant || reduce.matches) updatePlans();
     }
-    backPlan.addEventListener('click', () => showPlan(serviceIndex() - 1));
-    forwardPlan.addEventListener('click', () => showPlan(serviceIndex() + 1));
+    backPlan.addEventListener('click', () => showPlan(planIndex - 1));
+    forwardPlan.addEventListener('click', () => showPlan(planIndex + 1));
     plans.addEventListener('scroll', updatePlans, {passive:true});
-    window.addEventListener('resize',updatePlans);
-    updatePlans();
+
     let active = -1;
+    let headerCard = null;
+    function cardAt(y) {
+      let index = visibleCards.length - 1;
+      while (index > 0 && visibleCards[index].offsetTop > y) index--;
+      return index;
+    }
     function updateCurrent() {
-      const mid = feed.scrollTop + feed.clientHeight / 2;
-      let index = cards.length - 1;
-      while (index > 0 && cards[index].offsetTop > mid) index--;
+      let top = feed.scrollTop;
+      // Reset at an identical boundary, keeping native touch momentum and scroll snapping.
+      if (top >= after.offsetTop - 1 || top <= before.offsetTop + 1) {
+        const real = top <= before.offsetTop + 1 ? cards[last] : cards[0];
+        move(feed, {top:real.offsetTop}, true);
+        top = feed.scrollTop;
+      }
+      const touching = visibleCards[cardAt(top + .75)];
+      const index = modulo(cardAt(top + feed.clientHeight / 2) - 1, cards.length);
+      if (headerCard !== touching) {
+        headerCard = touching;
+        const {backgroundColor, color} = getComputedStyle(touching);
+        header.style.backgroundColor = backgroundColor;
+        header.style.color = color;
+        header.style.setProperty('--progress-color',touching.matches('.problem,.closing') ? 'var(--acid)' : 'currentColor');
+        themeColor.content = backgroundColor;
+      }
       if (index === active) return;
+      bar.classList.toggle('reset', Math.abs(index - active) === last);
       active = index;
+      bar.style.setProperty('--amount', (index + 1) / cards.length);
       count.textContent = String(index + 1).padStart(2, '0');
-      previous.disabled = index === 0;
-      next.disabled = index === cards.length - 1;
       steps.forEach((step, i) => {
-        step.classList.toggle('past', i < index);
         if (i === index) step.setAttribute('aria-current', 'step');
         else step.removeAttribute('aria-current');
       });
@@ -588,13 +757,13 @@
         else tab.removeAttribute('aria-current');
       });
     }
-    const jump = (index, focus = false) => {
-      const card = cards[index];
+    function jump(index, focus = false, instant = false) {
+      const card = visibleCards[index + 1];
       if (!card) return;
-      const behavior = reduce.matches || Math.abs(index - active) > 1 ? 'instant' : 'smooth';
-      feed.scrollTo({top:card.offsetTop,behavior});
-      if (focus) card.focus({preventScroll:true});
-    };
+      move(feed, {top:card.offsetTop}, instant || Math.abs(index - active) > 1);
+      if (focus) cards[modulo(index,cards.length)].focus({preventScroll:true});
+      updateCurrent();
+    }
     document.querySelectorAll('a[href^="#"]').forEach(link => {
       link.addEventListener('click', event => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -611,15 +780,15 @@
       if (event.ctrlKey || event.altKey || event.metaKey || document.querySelector('dialog[open]')) return;
       const card = cards[active];
       if (!card) return;
-      if (card.id === 'services' && plans.scrollWidth > plans.clientWidth &&
+      if (card.id === 'services' && mobile.matches &&
           (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
         event.preventDefault();
-        showPlan(serviceIndex() + (event.key === 'ArrowLeft' ? -1 : 1));
+        showPlan(planIndex + (event.key === 'ArrowLeft' ? -1 : 1));
         return;
       }
       let target;
       if (event.key === 'Home') target = 0;
-      else if (event.key === 'End') target = cards.length - 1;
+      else if (event.key === 'End') target = last;
       else if (event.key === 'ArrowDown' || event.key === 'PageDown') {
         if (card.offsetTop + card.offsetHeight > feed.scrollTop + feed.clientHeight + 2) return;
         target = active + 1;
@@ -630,14 +799,21 @@
       event.preventDefault();
       jump(target, true);
     });
+    const requestedPlan = offers.findIndex(offer => '#' + offer.id === location.hash);
+    const requestedCard = cards.findIndex(card => '#' + card.id === location.hash);
+    jump(requestedPlan >= 0 ? cards.findIndex(c=>c.id==='services') : Math.max(0,requestedCard), false, true);
+    showPlan(Math.max(0, requestedPlan), true);
     feed.addEventListener('scroll', updateCurrent, {passive:true});
-    window.addEventListener('resize', updateCurrent);
-    updateCurrent();
-    const deepLink = offers.findIndex(offer => '#' + offer.id === location.hash);
-    if (deepLink >= 0) {
-      feed.scrollTo({top:document.getElementById('services').offsetTop,behavior:'instant'});
-      showPlan(deepLink);
-    }
+    let oldWidth = feed.clientWidth;
+    window.addEventListener('resize', () => {
+      if (document.querySelector('dialog[open]')) return;
+      if (oldWidth !== feed.clientWidth) {
+        oldWidth = feed.clientWidth;
+        jump(active,false,true);
+        showPlan(Math.max(0,planIndex),true);
+      }
+      updateCurrent();
+    });
   </script>
 </body>
 </html>
