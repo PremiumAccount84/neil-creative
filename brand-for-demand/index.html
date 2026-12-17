@@ -26,10 +26,10 @@
     h1,h2{font:400 clamp(52px,min(5.9vw,10vh),112px)/.96 var(--serif);letter-spacing:-.022em;text-wrap:balance}
     h3{line-height:1.04;font-size:clamp(21px,1.85vw,34px);letter-spacing:-.034em}
     em{font-style:normal}
-    .label,.count,.idx,.swipe,.scope{font-size:11px;line-height:1.4;text-transform:uppercase;letter-spacing:.14em;font-weight:600}
+    .label,.idx,.swipe,.scope{font-size:11px;line-height:1.4;text-transform:uppercase;letter-spacing:.14em;font-weight:600}
     .label{margin-bottom:clamp(20px,3.4vh,38px)}
     .lead{font-size:clamp(18px,1.45vw,25px);letter-spacing:-.014em;line-height:1.5;max-width:38ch;color:var(--muted);text-wrap:pretty;margin-top:1.1em}
-    .action,.actions,.topbar,.controls,.tabs,.dock,.progress,.mobile-nav,.switch,.price,.checks li,.swipe{display:flex;align-items:center}
+    .action,.actions,.topbar,.progress,.mobile-nav,.switch,.price,.checks li,.swipe{display:flex;align-items:center}
     .action{font-size:16px;font-weight:600;line-height:1.16;letter-spacing:-.018em;display:inline-flex;align-items:center;gap:12px;justify-content:center;background:var(--ink);color:var(--paper);border-radius:8px;padding:14px 23px;width:fit-content;min-height:52px;transition:transform .2s,background .2s}
     .action:hover{background:#373028;transform:translateY(-1px)}
     .action:active{transform:scale(.98)}
@@ -38,10 +38,10 @@
     .arrow{background:var(--acid);padding:3px;border-radius:50%;stroke:var(--ink);width:20px;height:20px;stroke-width:2.3}
     .actions{gap:12px;justify-content:center;margin-top:clamp(27px,4vh,50px)}
     html,body{overscroll-behavior-y:none}
-    .app{background:var(--sand);--bar:clamp(64px,8.8vh,94px);--top:calc(var(--bar) + env(safe-area-inset-top,0px));height:100vh;height:100dvh;display:grid;grid-template-rows:minmax(0,1fr) auto;padding-bottom:env(safe-area-inset-bottom,0px)}
+    .app{--bar:clamp(64px,8.8vh,94px);--top:calc(var(--bar) + env(safe-area-inset-top,0px));height:100vh;height:100dvh;padding-bottom:env(safe-area-inset-bottom,0px)}
     /* The header has its own stationary row, outside the scroll and snap region. */
-    .viewport{position:relative;min-width:0;padding-top:var(--top);container-type:size;isolation:isolate}
-    .topbar,.dock{justify-content:space-between;position:relative;--side:clamp(22px,4vw,85px);padding-inline:calc(var(--side) + env(safe-area-inset-left,0px)) calc(var(--side) + env(safe-area-inset-right,0px))}
+    .viewport{position:relative;height:100%;min-width:0;padding-top:var(--top);container-type:size;isolation:isolate}
+    .topbar{justify-content:space-between;--side:clamp(22px,4vw,85px);padding-inline:calc(var(--side) + env(safe-area-inset-left,0px)) calc(var(--side) + env(safe-area-inset-right,0px))}
     .topbar{position:absolute;inset:0 0 auto;z-index:2;height:var(--top);padding-top:env(safe-area-inset-top,0px);background-color:var(--sand);color:var(--ink);--amount:.125}
     .topbar::before{content:"";position:absolute;inset:auto 0 100%;height:max(90px,env(safe-area-inset-top,0px));pointer-events:none;background-color:inherit}
     .topbar.ivory{background-color:var(--paper)}
@@ -69,10 +69,8 @@
       .viewport:not(.interactive) .topbar{background:transparent;color:white;mix-blend-mode:difference}
       .viewport:not(.interactive) .progress{display:none}
     }
-    .identity{font:bold clamp(23px,2.2vw,37px)/1 Georgia,'Times New Roman',serif;letter-spacing:-.063em}
+    .identity{white-space:nowrap;font:bold clamp(23px,2.2vw,37px)/1 Georgia,'Times New Roman',serif;letter-spacing:-.063em}
     .identity i{font-weight:normal;font-size:.87em;letter-spacing:-.05em}
-    .nav-trigger{width:44px;height:44px;display:grid;place-items:center;margin-right:-10px}
-    .nav-trigger svg{width:24px;height:24px}
     .feed{overflow-x:hidden;overflow-y:auto;scrollbar-width:none;scroll-snap-type:y mandatory;overscroll-behavior-y:contain;position:absolute;inset:var(--top) 0 0;isolation:isolate;scroll-behavior:smooth}
     .feed::-webkit-scrollbar,.plans::-webkit-scrollbar{display:none}
     .slide{background-color:var(--sand);color:var(--ink);min-height:100%;width:100%;display:flex;flex-direction:column;position:relative;isolation:isolate;scroll-snap-align:start;scroll-snap-stop:always}
@@ -124,18 +122,10 @@
     .checks li{gap:10px;align-items:start}
     .checks svg{width:1.1em;height:1.1em;margin-top:.1em;stroke-width:2}
     .featured .checks svg{color:var(--acid)}
-    .dock{height:clamp(66px,9vh,88px);border-top:1px solid var(--hair)}
-    .tabs{position:absolute;left:50%;transform:translateX(-50%);gap:clamp(18px,2.2vw,48px)}
-    .tabs a{display:flex;align-items:center;gap:8px;min-height:48px;font-weight:500;font-size:15px;letter-spacing:-.02em;color:var(--muted);padding:0 7px}
-    .tabs a[aria-current],.tabs a:hover{color:var(--ink)}
-    .tabs a[aria-current]{font-weight:650}
-    .tabs svg{width:21px;height:21px}
-    .tabs a[aria-current] svg{stroke-width:2.2}
-    .controls,.mobile-nav{gap:8px}
-    .controls button,.mobile-nav button{height:42px;width:42px;display:grid;place-items:center;background:var(--paper);border-radius:8px;transition:background .2s}
-    .controls button:hover,.mobile-nav button:hover{background:#fff}
+    .mobile-nav{gap:8px}
+    .mobile-nav button{height:42px;width:42px;display:grid;place-items:center;background:var(--paper);border-radius:8px;transition:background .2s}
+    .mobile-nav button:hover{background:#fff}
     button:disabled,button:disabled:hover{opacity:.3;background:transparent;cursor:default}
-    .count{font-variant-numeric:tabular-nums;font-size:12px;font-weight:400}
     dialog{max-height:90dvh;overflow:auto;background:var(--paper);color:var(--ink);padding:clamp(30px,4.5vw,52px);border:0;width:min(490px,100% - 28px);border-radius:19px}
     dialog::backdrop{background:#100e0caa;backdrop-filter:blur(6px)}
     dialog h2{font-size:clamp(38px,4.6vw,58px);margin:26px 0 18px}
@@ -143,8 +133,6 @@
     dialog .action{width:100%;margin:30px 0 14px}
     .dismiss{position:absolute;top:12px;right:12px;display:grid;place-items:center;width:44px;height:44px;border-radius:50%}
     .dismiss:hover{background:#0001}
-    #menu nav a{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--hair);padding-block:13px;font:400 32px/1.05 var(--serif)}
-    #menu nav a:hover{color:#736152}
     @media(min-width:901px) and (max-height:780px){
       .plan{padding:clamp(20px,1.9vw,32px)}
       .checks{gap:10px}
@@ -158,12 +146,6 @@
       :root{--gutter:clamp(21px,6.6vw,58px)}
       .app{--bar:clamp(56px,7.6dvh,74px)}
       .topbar{--side:5.4vw}
-      .controls,.count{display:none}
-      .identity{font-size:clamp(22px,5.9vw,29px)}
-      .dock{height:clamp(64px,8.3dvh,82px);--side:2vw}
-      .tabs{position:static;transform:none;flex:1;justify-content:space-between;gap:0;max-width:680px;margin:auto}
-      .tabs a{min-width:23%;min-height:54px;flex-direction:column;padding:4px 0;font-size:11px;gap:5px;justify-content:center;letter-spacing:0}
-      .tabs svg{width:22px;height:22px}
       .card-body{padding-block:clamp(30px,6cqh,64px)}
       h2{font-size:clamp(39px,min(11.6vw,8.5cqh),76px)}
       .label{font-size:10px;margin-bottom:clamp(16px,3cqh,28px);letter-spacing:.12em}
@@ -256,12 +238,9 @@
       .scope{margin:14px 0 10px;padding-top:12px;font-size:10px}
       .checks{gap:9px}
     }
-    @media(max-width:365px){.action{font-size:13px;padding-inline:13px}.hero .label{letter-spacing:.085em}.hero .lead{font-size:clamp(14px,4.1vw,15px)}.identity{font-size:21px}}
+    @media(max-width:365px){.action{font-size:13px;padding-inline:13px}.hero .label{letter-spacing:.085em}.hero .lead{font-size:clamp(14px,4.1vw,15px)}}
     @media(orientation:landscape) and (max-height:550px) and (max-width:900px){
       .app{--bar:46px}
-      .dock{height:var(--bar)}
-      .tabs a{flex-direction:row;gap:6px;font-size:12px;min-height:42px}
-      .tabs svg{width:17px;height:17px}
       .hero{padding:14px 4vw}
       .hero .lead{font-size:14px;max-width:68ch;margin-top:12px}
       .hero h1{font-size:min(7.5vw,16cqh)}
@@ -280,7 +259,6 @@
     }
     @media(min-width:901px) and (max-height:670px){
       .app{--bar:54px}
-      .dock{height:var(--bar)}
       .card-body{padding-block:15px}
       .hero{padding-bottom:52px}
       .pricing-head{margin-bottom:16px}
@@ -309,8 +287,6 @@
     .progress::before{opacity:.14}
     .progress::after{transform-origin:left;transform:scaleX(var(--amount));background:var(--progress-color,currentColor)}
     .interactive .progress::after{transition:transform .2s ease}
-    .progress a{flex:1;height:100%;position:relative}
-    .progress a:hover::before{content:"";position:absolute;inset:30% 0;background:currentColor;opacity:.09}
     .progress.reset::after,.service-meter.reset i::after{transition:none}
     .feed,.plans{overflow-anchor:none}
     .loop-copy{pointer-events:none;user-select:none}
@@ -339,7 +315,6 @@
     @media(max-width:900px){
       .progress{display:flex;left:0;right:0;bottom:0;height:12px;width:auto;transform:none;align-items:flex-end}
       .progress::before,.progress::after{height:2px;border-radius:0}
-      .progress a:focus-visible{outline-offset:-2px}
       .pricing{--edge:max(7vw,(100% - 530px)/2);padding:16px 0}
       .pricing-head{margin-bottom:clamp(17px,3.9cqh,38px)}
       .pricing-head h2{font-size:clamp(33px,9.7vw,62px)}
@@ -825,6 +800,29 @@
       .strategy .steps li{padding-block:6px}
     }
 
+    .return-home{
+      display:inline-flex;align-items:center;justify-content:center;gap:8px;
+      min-height:42px;padding:0 16px;white-space:nowrap;
+      font-size:14px;font-weight:550;line-height:1.2;letter-spacing:-.02em;
+      position:relative;border-radius:8px;border:1px solid currentColor;
+      border-color:color-mix(in srgb,currentColor 34%,transparent)
+    }
+    .return-home::before{content:"";position:absolute;inset:-4px 0}
+    .return-home svg{width:1.15em;height:1.15em;stroke-width:1.9}
+    .return-home:hover{border-color:currentColor}
+    .dark .return-home:focus-visible{outline-color:var(--acid)}
+    @media(max-width:900px){
+      .identity{font-size:clamp(17px,5.26vw,29px)}
+      .return-home{min-height:36px;padding-inline:clamp(8px,2.5vw,14px);font-size:clamp(11px,3.1vw,14px);gap:5px}
+    }
+    @media(max-width:350px){
+      .topbar{--side:4.5vw}
+      .return-home{gap:4px;padding-inline:7px}
+    }
+    @media(max-width:310px){
+      .identity{display:none}
+      .topbar{justify-content:center}
+    }
     @media(prefers-reduced-motion:reduce){.feed,.plans{scroll-behavior:auto}*,*::before,*::after{transition:none!important}}
   </style>
 </head>
@@ -832,21 +830,12 @@
   <div class="app">
     <div class="viewport">
       <header class="topbar">
-        <a href="#top" class="identity" aria-label="Brand for Demand home">Brand <i>for</i> Demand</a>
-        <nav class="progress" aria-label="All cards">
-          <a href="#top" aria-label="1. Home"></a>
-          <a href="#problem" aria-label="2. The problem"></a>
-          <a href="#approach" aria-label="3. The blind spot"></a>
-          <a href="#decisions" aria-label="4. The approach"></a>
-          <a href="#demand" aria-label="5. Why this is important"></a>
-          <a href="#services" aria-label="6. Services &amp; pricing"></a>
-          <a href="#how" aria-label="7. How it works"></a>
-          <a href="#contact" aria-label="8. Apply now"></a>
-        </nav>
-        <button type="button" class="nav-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="menu"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
+        <span class="identity">Brand <i>for</i> Demand</span>
+        <div class="progress" aria-hidden="true"></div>
+        <a class="return-home" href="https://neilcreative.com/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Return to Main Page</a>
       </header>
     <main class="feed" aria-label="Brand strategy and services" tabindex="0">
-      <section class="slide sand" id="top" aria-labelledby="headline" data-group="top" tabindex="-1">
+      <section class="slide sand" id="top" aria-labelledby="headline" tabindex="-1">
         <div class="card-body hero">
           <p class="label">Christian Neil Jones &nbsp;·&nbsp; Brand Strategist</p>
           <h1 id="headline"><span>Define your brand.</span> <span>Create demand.</span></h1>
@@ -863,7 +852,7 @@
           </a>
         </div>
       </section>
-      <section class="slide dark" id="problem" aria-labelledby="cost" data-group="top" tabindex="-1">
+      <section class="slide dark" id="problem" aria-labelledby="cost" tabindex="-1">
         <div class="card-body paper problem">
           <div class="panel">
             <div>
@@ -881,7 +870,7 @@
           </div>
         </div>
       </section>
-      <section class="slide ivory" id="approach" aria-labelledby="method" data-group="decisions" tabindex="-1">
+      <section class="slide ivory" id="approach" aria-labelledby="method" tabindex="-1">
         <div class="card-body vision">
           <div class="panel">
             <div>
@@ -896,7 +885,7 @@
           </div>
         </div>
       </section>
-      <section class="slide sand" id="decisions" aria-labelledby="system" data-group="decisions" tabindex="-1">
+      <section class="slide sand" id="decisions" aria-labelledby="system" tabindex="-1">
         <div class="card-body strategy">
           <div class="panel">
             <div>
@@ -915,7 +904,7 @@
           </div>
         </div>
       </section>
-      <section class="slide ivory" id="demand" aria-labelledby="outcome" data-group="decisions" tabindex="-1">
+      <section class="slide ivory" id="demand" aria-labelledby="outcome" tabindex="-1">
         <div class="card-body results">
           <div class="panel">
             <div>
@@ -932,7 +921,7 @@
           </div>
         </div>
       </section>
-      <section class="slide sand" id="services" data-group="services" aria-labelledby="pricing-title" tabindex="-1">
+      <section class="slide sand" id="services" aria-labelledby="pricing-title" tabindex="-1">
         <div class="card-body pricing">
           <div class="pricing-head">
             <h2 id="pricing-title">Services &amp; pricing</h2>
@@ -986,7 +975,7 @@
           </div>
         </div>
       </section>
-      <section class="slide ivory" id="how" data-group="services" aria-labelledby="how-title" tabindex="-1">
+      <section class="slide ivory" id="how" aria-labelledby="how-title" tabindex="-1">
         <div class="card-body process-card">
           <div class="panel">
             <div>
@@ -1031,7 +1020,7 @@
           </div>
         </div>
       </section>
-      <section class="slide dark" id="contact" aria-labelledby="direction" data-group="contact" tabindex="-1">
+      <section class="slide dark" id="contact" aria-labelledby="direction" tabindex="-1">
         <div class="card-body closing">
           <div class="panel">
             <div>
@@ -1053,34 +1042,7 @@
       </section>
     </main>
     </div>
-    <footer class="dock">
-      <div class="count"><b>01</b> / 08</div>
-      <nav class="tabs" aria-label="Sections">
-        <a href="#top" aria-current="location"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>Home</a>
-        <a href="#decisions"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m16.7 7.3-3 6.4-6.4 3 3-6.4z"/></svg>Approach</a>
-        <a href="#services"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Services</a>
-        <a href="#contact"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a9 9 0 1 1 4 3l-6 2z"/><path d="M8 10h8m-8 4h5"/></svg>Apply</a>
-      </nav>
-      <div class="controls">
-        <button type="button" aria-label="Previous card"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 14 7-7 7 7"/></svg></button>
-        <button type="button" aria-label="Next card"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 10 7 7 7-7"/></svg></button>
-      </div>
-    </footer>
   </div>
-  <dialog id="menu" aria-label="Menu">
-    <form method="dialog"><button type="submit" aria-label="Close" class="dismiss" autofocus><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 4 16 16M4 20 20 4"/></svg></button></form>
-    <p class="label">Brand for Demand</p>
-    <nav aria-label="Go to a card">
-      <a href="#top">Home<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
-      <a href="#problem">The problem<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
-      <a href="#approach">The blind spot<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
-      <a href="#decisions">The approach<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
-      <a href="#demand">Why this is important<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
-      <a href="#services">Services &amp; pricing<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
-      <a href="#how">How it works<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
-      <a href="#contact">Apply Now<svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
-    </nav>
-  </dialog>
   <dialog id="booking" aria-labelledby="booking-title" aria-describedby="booking-copy">
     <form method="dialog"><button type="submit" class="dismiss" aria-label="Close" autofocus>
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 4 16 16M4 20 20 4"/></svg>
@@ -1106,8 +1068,6 @@
     </form>
   </dialog>
   <script>
-    const menu = document.querySelector('#menu');
-    document.querySelector('.nav-trigger').addEventListener('click', () => menu.showModal());
     const booking = document.querySelector('#booking');
     const form = document.querySelector('#interest');
     const fields = form.elements;
@@ -1173,11 +1133,12 @@
     const cards = Array.from(feed.querySelectorAll('.slide'));
     const header = document.querySelector('.topbar');
     const bar = header.querySelector('.progress');
-    const steps = bar.querySelectorAll('a');
+    bar.removeAttribute('aria-hidden');
+    bar.setAttribute('role', 'progressbar');
+    bar.setAttribute('aria-label', 'Card progress');
+    bar.setAttribute('aria-valuemin', '0');
+    bar.setAttribute('aria-valuemax', cards.length);
     feed.parentElement.classList.add('interactive');
-    const tabs = document.querySelectorAll('.tabs a');
-    const [previous, next] = document.querySelectorAll('.controls button');
-    const count = document.querySelector('.count b');
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
     const plans = document.getElementById('plans');
     const offers = Array.from(plans.querySelectorAll('.plan'));
@@ -1287,15 +1248,7 @@
       header.style.setProperty('--amount', (index + 1) / cards.length);
       themeColor.content = getComputedStyle(current).backgroundColor;
       document.documentElement.style.backgroundColor = themeColor.content;
-      steps.forEach((step,i) => {
-        if (i === index) step.setAttribute('aria-current','step');
-        else step.removeAttribute('aria-current');
-      });
-      count.textContent = String(index + 1).padStart(2, '0');
-      tabs.forEach(tab => {
-        if (tab.hash.slice(1) === cards[index].dataset.group) tab.setAttribute('aria-current', 'location');
-        else tab.removeAttribute('aria-current');
-      });
+      bar.setAttribute('aria-valuenow', index + 1);
     }
     function jump(index, focus = false, instant = false) {
       const card = visibleCards[index + 1];
@@ -1312,7 +1265,6 @@
         const index = cards.findIndex(card => card.id === target);
         if (index < 0) return;
         event.preventDefault();
-        if (menu.open) menu.close();
         if (link.closest('.compare')) {
           showPlan(offerIndex);
           return;
@@ -1330,8 +1282,6 @@
         }
       });
     });
-    previous.addEventListener('click', () => jump(active - 1));
-    next.addEventListener('click', () => jump(active + 1));
     document.addEventListener('keydown', event => {
       if (event.ctrlKey || event.altKey || event.metaKey || document.querySelector('dialog[open]')) return;
       if (event.target.matches('input, select, textarea')) return;
