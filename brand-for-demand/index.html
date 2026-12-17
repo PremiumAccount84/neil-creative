@@ -292,6 +292,17 @@
     .loop-copy{pointer-events:none;user-select:none}
     .plan.loop-copy,.service-meter{display:none}
     .closing{text-align:left}
+    .interactive .restart{display:none}
+    .restart{display:flex;align-items:center;gap:6px;width:fit-content;margin-top:8px;
+      min-height:36px;font-size:14px;font-weight:500;letter-spacing:-.01em}
+    .restart svg{width:1.1em;height:1.1em;color:var(--acid)}
+    @media(max-width:900px){.restart{margin-inline:auto}}
+    @media(orientation:landscape) and (max-width:900px) and (max-height:550px){
+      .viewport:not(.interactive) .closing .questions summary{min-height:35px}
+      .restart{min-height:29px;margin-top:4px}
+    }
+    /* Keep the invisible handoff instant even on browsers without "instant". */
+    .interactive .feed,.interactive .plans{scroll-behavior:auto}
     .closing h2{font-size:clamp(45px,min(5.65vw,11cqh),110px);max-width:13em}
     .closing h2 span{color:#cabfb0}
     .closing .action{color:var(--ink);background:var(--paper);min-width:205px;margin-top:clamp(28px,4.8cqh,52px)}
@@ -1036,6 +1047,7 @@
             </div>
               <p class="principle"><strong>Clarity breeds confidence.</strong></p>
               <a class="action" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20application" data-book="apply">Apply Now <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
+              <a class="restart" href="#top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1.7 7M4 4v6h6"/></svg>Back to the start</a>
             </div>
           </div>
         </div>
@@ -1150,7 +1162,7 @@
     const mobile = window.matchMedia('(max-width:900px)');
     const modulo = (n, size) => (n % size + size) % size;
     const move = (node, position, instant = false) =>
-      node.scrollTo({...position, behavior:instant || reduce.matches ? 'instant' : 'smooth'});
+      node.scrollTo({...position, behavior:instant || reduce.matches ? 'auto' : 'smooth'});
 
     // Only the edge cards are mirrored. The real controls stay unique and focusable.
     function mirror(source) {
@@ -1170,9 +1182,9 @@
     feed.prepend(before);
     feed.append(after);
     const visibleCards = [before, ...cards, after];
-    const planStrip = [mirror(offers.at(-1)), ...offers, mirror(offers[0])];
+    const planStrip = [mirror(offers[offers.length - 1]), ...offers, mirror(offers[0])];
     plans.prepend(planStrip[0]);
-    plans.append(planStrip.at(-1));
+    plans.append(planStrip[planStrip.length - 1]);
 
     const paths = Array.from(document.querySelectorAll('.path-choice input'));
     const compareLinks = Array.from(document.querySelectorAll('.compare a'));
@@ -1225,14 +1237,23 @@
       while (index > 0 && visibleCards[index].offsetTop > y) index--;
       return index;
     }
-    function updateCurrent() {
-      let top = feed.scrollTop;
-      // Reset at an identical boundary, keeping native touch momentum and scroll snapping.
-      if (top >= after.offsetTop - 1 || top <= before.offsetTop + 1) {
-        const real = top <= before.offsetTop + 1 ? cards[last] : cards[0];
-        move(feed, {top:real.offsetTop}, true);
-        top = feed.scrollTop;
+    // The two end panels are visual bridges. Transfer a fully visible bridge
+    // to the matching live card, including any offset on short screens.
+    function normalizeLoop(settled) {
+      const end = feed.scrollHeight - feed.clientHeight;
+      const top = Math.min(end, Math.max(0, feed.scrollTop));
+      const tolerance = settled ? 3 : 1;
+      const lowerEdge = Math.min(end, after.offsetTop);
+      const upperEdge = Math.max(0, cards[0].offsetTop - feed.clientHeight);
+      if (top >= lowerEdge - tolerance) {
+        feed.scrollTop = cards[0].offsetTop + Math.max(0, top - lowerEdge);
+      } else if (top <= upperEdge + tolerance) {
+        feed.scrollTop = cards[last].offsetTop + Math.max(0, top - before.offsetTop);
       }
+      return feed.scrollTop;
+    }
+    function updateCurrent(settled = false) {
+      const top = normalizeLoop(settled);
       const index = modulo(cardAt(top + feed.clientHeight / 2) - 1, cards.length);
       if (index === active) return;
       if (active >= 0) {
@@ -1312,7 +1333,25 @@
     jump(requestedProcess >= 0 ? cards.findIndex(c=>c.id==='how') : requestedPlan >= 0 ? cards.findIndex(c=>c.id==='services') : Math.max(0,requestedCard), false, true);
     selectPath(Math.max(0, requestedPlan));
     showPlan(Math.max(0, requestedPlan), true);
-    feed.addEventListener('scroll', updateCurrent, {passive:true});
+    // Some mobile browsers defer scrollTop writes while a gesture is in flight.
+    // Recheck after momentum and snapping finish, including on older WebKit.
+    let settleTimer;
+    function settleLoop() {
+      clearTimeout(settleTimer);
+      updateCurrent(true);
+    }
+    function checkAfterMotion() {
+      clearTimeout(settleTimer);
+      settleTimer = setTimeout(settleLoop, 160);
+    }
+    feed.addEventListener('scroll', () => {
+      updateCurrent();
+      checkAfterMotion();
+    }, {passive:true});
+    feed.addEventListener('scrollend', settleLoop);
+    feed.addEventListener('touchend', checkAfterMotion, {passive:true});
+    feed.addEventListener('touchcancel', checkAfterMotion, {passive:true});
+    window.addEventListener('pageshow', checkAfterMotion);
     let oldWidth = feed.clientWidth;
     window.addEventListener('resize', () => {
       if (document.querySelector('dialog[open]')) return;
@@ -1322,6 +1361,7 @@
         showPlan(Math.max(0,paths.findIndex(path=>path.checked)),true);
       }
       updateCurrent();
+      checkAfterMotion();
     });
   </script>
 </body>
