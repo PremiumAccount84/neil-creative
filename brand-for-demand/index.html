@@ -771,7 +771,7 @@
 
     /* Use the body typeface for all three callouts. */
     .card-body .callout{
-      color:var(--paper);background:#14120e;border-radius:18px;
+      color:var(--paper);background:#14120e;border-radius:18px;border:1px solid var(--acid);
       font-family:inherit;font-weight:400;line-height:1.32;
       font-size:clamp(21px,min(1.93vw,3.8cqh),34px);
       letter-spacing:-.018em;text-wrap:balance;
@@ -807,7 +807,7 @@
 
     /* The dark card needs a lighter surface to distinguish the takeaway. */
     .problem .cost.callout{
-      background:#27251e;border:1px solid var(--acid);margin:0;width:100%
+      background:#27251e;margin:0;width:100%
     }
     @media(max-width:900px) and (orientation:portrait){
       .problem .questions details:last-child{border-bottom:0}
