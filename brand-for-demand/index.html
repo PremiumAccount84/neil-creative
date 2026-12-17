@@ -38,17 +38,21 @@
     .action.secondary:hover{background:#fff3}
     .arrow{background:var(--acid);padding:3px;border-radius:50%;stroke:var(--ink);width:20px;height:20px;stroke-width:2.3}
     .actions{gap:12px;justify-content:center;margin-top:clamp(27px,4vh,50px)}
-    .app{height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-    .topbar,.dock{justify-content:space-between;padding:0 clamp(22px,4vw,85px);position:relative}
-    .topbar{height:clamp(64px,8.8vh,94px);background:var(--sand);isolation:isolate}
-    .topbar::before{content:"";position:absolute;z-index:-1;pointer-events:none;background-color:inherit;inset:calc(-1 * env(safe-area-inset-top)) calc(-1 * env(safe-area-inset-right)) 0 calc(-1 * env(safe-area-inset-left))}
+    .app{--bar:clamp(64px,8.8vh,94px);--top:calc(var(--bar) + env(safe-area-inset-top,0px));height:100vh;height:100dvh;display:grid;grid-template-rows:minmax(0,1fr) auto;padding-bottom:env(safe-area-inset-bottom,0px)}
+    /* Keep the content size queries independent of the sticky header and phone inset. */
+    .viewport{position:relative;min-width:0;padding-top:var(--top);container-type:size}
+    .topbar,.dock{justify-content:space-between;position:relative;--side:clamp(22px,4vw,85px);padding-inline:calc(var(--side) + env(safe-area-inset-left,0px)) calc(var(--side) + env(safe-area-inset-right,0px))}
+    .topbar{position:sticky;top:0;z-index:2;flex:none;height:var(--top);padding-top:env(safe-area-inset-top,0px);background-color:inherit;color:inherit}
     .identity{font:bold clamp(23px,2.2vw,37px)/1 Georgia,'Times New Roman',serif;letter-spacing:-.063em}
     .identity i{font-weight:normal;font-size:.87em;letter-spacing:-.05em}
     .nav-trigger{width:44px;height:44px;display:grid;place-items:center;margin-right:-10px}
     .nav-trigger svg{width:24px;height:24px}
-    .feed{overflow-x:hidden;overflow-y:auto;scrollbar-width:none;scroll-snap-type:y mandatory;overscroll-behavior-y:contain;position:relative;isolation:isolate;scroll-behavior:smooth;container-type:size}
+    .feed{overflow-x:hidden;overflow-y:auto;scrollbar-width:none;scroll-snap-type:y mandatory;overscroll-behavior-y:contain;position:absolute;inset:0;isolation:isolate;scroll-behavior:smooth}
     .feed::-webkit-scrollbar,.plans::-webkit-scrollbar{display:none}
-    .slide{background-color:var(--sand);min-height:100%;width:100%;display:flex;flex-direction:column;justify-content:center;position:relative;isolation:isolate;scroll-snap-align:start;scroll-snap-stop:always;padding:clamp(40px,6vh,86px) var(--gutter)}
+    .slide{background-color:var(--sand);color:var(--ink);min-height:100%;width:100%;display:flex;flex-direction:column;position:relative;isolation:isolate;scroll-snap-align:start;scroll-snap-stop:always}
+    .slide.ivory{background-color:var(--paper)}
+    .slide.dark{background-color:#100f0b;color:var(--paper);--progress-color:var(--acid);--hair:#fff6d848;--muted:#e4dacf}
+    .card-body{flex:1 0 auto;min-width:0;display:flex;flex-direction:column;justify-content:center;position:relative;isolation:isolate;padding:clamp(40px,6vh,86px) var(--gutter);margin-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px)}
     .slide:focus{outline:none}
     .panel{width:100%;max-width:1600px;margin-inline:auto;display:grid;grid-template-columns:1fr 1fr;gap:clamp(40px,8vw,150px);align-items:center}
     .hero,.outcome{text-align:center;align-items:center}
@@ -60,14 +64,12 @@
     .swipe{position:absolute;bottom:3%;left:50%;transform:translateX(-50%);gap:7px;white-space:nowrap;font-size:10px;letter-spacing:.12em;min-height:38px;color:var(--muted)}
     .swipe svg{height:16px;width:16px}
     .swipe .mobile{display:none}
-    .problem,.closing{background:#100f0b;color:var(--paper);--hair:#fff6d848;--muted:#e4dacf}
     .problem .lead{margin-bottom:1.2em}
     .cost{font-size:clamp(19px,1.6vw,28px);letter-spacing:-.024em;line-height:1.26;font-weight:600;color:var(--acid)}
     .questions button{display:flex;gap:18px;align-items:center;text-align:left;justify-content:space-between;padding:clamp(22px,3.9vh,42px) 0;width:100%;border-top:1px dashed var(--hair);font-size:clamp(19px,1.7vw,30px);font-weight:600;line-height:1.26;letter-spacing:-.022em}
     .questions button:last-child{border-bottom:1px dashed var(--hair)}
     .questions svg{width:1.57em;height:1.57em;background:var(--acid);padding:.38em;color:var(--ink);border-radius:50%;transition:transform .25s}
     .questions button:hover svg{transform:rotate(90deg)}
-    .approach{background:var(--paper)}
     .steps,.decisions,.checks{list-style:none;padding:0}
     .steps li{padding:clamp(17px,3.3vh,36px) 0;border-top:1px solid var(--hair);display:grid;align-items:baseline;grid-template-columns:34px 1fr;gap:8px 12px}
     .steps li:last-child,.decisions li:last-child{border-bottom:1px solid var(--hair)}
@@ -75,12 +77,11 @@
     .steps p{grid-column:2;max-width:39ch;color:var(--muted);font-size:clamp(16px,1.3vw,22px);letter-spacing:-.018em}
     .decisions li{gap:18px;padding:clamp(15px,3vh,32px) 0;border-top:1px solid var(--hair);font-size:clamp(21px,2vw,35px);font-weight:500;letter-spacing:-.033em;line-height:1.2}
     .decisions svg{height:1.15em;width:1.15em;background:var(--paper);padding:.24em;border-radius:50%;stroke-width:2.5}
-    .outcome{background:var(--paper)}
     .outcome h2{font-size:clamp(48px,min(6.7vw,11cqh),120px);max-width:15em}
     .outcome h2 span{display:block;max-width:10.8em;margin:0 auto .34em;color:var(--muted);text-wrap:balance}
     mark{background:linear-gradient(transparent 57%,var(--acid) 57%,var(--acid) 91%,transparent 91%);color:inherit;white-space:nowrap}
     .outcome .action{margin-top:clamp(35px,6vh,75px)}
-    .pricing{padding:clamp(24px,4cqh,56px) 4vw;background:var(--sand)}
+    .pricing{padding:clamp(24px,4cqh,56px) 4vw}
     .pricing-head{width:100%;max-width:1500px;margin:0 auto clamp(24px,5cqh,54px);display:flex;justify-content:space-between;align-items:center}
     .pricing-head h2{font-size:clamp(44px,min(5.6vw,10cqh),86px)}
     .mobile-nav{display:none}
@@ -130,14 +131,15 @@
     }
     @media(max-width:900px){
       :root{--gutter:clamp(21px,6.6vw,58px)}
-      .topbar{height:clamp(56px,7.6dvh,74px);padding:0 5.4vw}
+      .app{--bar:clamp(56px,7.6dvh,74px)}
+      .topbar{--side:5.4vw}
       .controls,.count{display:none}
       .identity{font-size:clamp(22px,5.9vw,29px)}
-      .dock{height:clamp(64px,8.3dvh,82px);padding:0 2vw}
+      .dock{height:clamp(64px,8.3dvh,82px);--side:2vw}
       .tabs{position:static;transform:none;flex:1;justify-content:space-between;gap:0;max-width:680px;margin:auto}
       .tabs a{min-width:23%;min-height:54px;flex-direction:column;padding:4px 0;font-size:11px;gap:5px;justify-content:center;letter-spacing:0}
       .tabs svg{width:22px;height:22px}
-      .slide{padding-block:clamp(30px,6cqh,64px)}
+      .card-body{padding-block:clamp(30px,6cqh,64px)}
       h2{font-size:clamp(39px,min(11.6vw,8.5cqh),76px)}
       .label{font-size:10px;margin-bottom:clamp(16px,3cqh,28px);letter-spacing:.12em}
       .lead{font-size:clamp(16px,4.5vw,22px);line-height:1.46;margin-top:16px}
@@ -183,7 +185,7 @@
       dialog{margin:auto auto max(10px,env(safe-area-inset-bottom));padding-top:36px}
     }
     @container (max-width:900px) and (max-height:630px){
-      .slide{padding-block:24px}
+      .card-body{padding-block:24px}
       .hero{padding:15px 4vw 58px}
       .pricing{padding-block:16px}
       .pricing-head{margin-bottom:16px}
@@ -201,7 +203,7 @@
       .approach .lead{display:none}
     }
     @container (max-width:900px) and (max-height:526px){
-      .slide{padding-block:15px}
+      .card-body{padding-block:15px}
       .hero{padding-block:10px 48px}
       .hero .lead{margin-top:15px;line-height:1.4;font-size:15px}
       .hero .label{margin-bottom:14px}
@@ -232,7 +234,8 @@
     }
     @media(max-width:365px){.action{font-size:13px;padding-inline:13px}.hero .label{letter-spacing:.085em}.hero .lead{font-size:15px}.identity{font-size:21px}}
     @media(orientation:landscape) and (max-height:550px) and (max-width:900px){
-      .topbar,.dock{height:46px}
+      .app{--bar:46px}
+      .dock{height:var(--bar)}
       .tabs a{flex-direction:row;gap:6px;font-size:12px;min-height:42px}
       .tabs svg{width:17px;height:17px}
       .hero{padding:14px 4vw}
@@ -256,8 +259,9 @@
       .plan .action{grid-row:4}
     }
     @media(min-width:901px) and (max-height:670px){
-      .topbar,.dock{height:54px}
-      .slide{padding-block:15px}
+      .app{--bar:54px}
+      .dock{height:var(--bar)}
+      .card-body{padding-block:15px}
       .hero{padding-bottom:52px}
       .pricing-head{margin-bottom:16px}
       .plan .need{min-height:1.35em}
@@ -280,14 +284,13 @@
     #interest .hint a{text-decoration:underline;overflow-wrap:anywhere}
     @media(max-width:900px){#booking{padding:34px 24px 24px}#booking .label{letter-spacing:.095em}}
     @media(max-height:720px){#interest{gap:10px;margin-top:14px}#interest textarea{height:72px}#booking{padding:28px 20px 18px}#booking h2{font-size:35px;margin:13px 0 10px}#booking-copy{font-size:15px}}
-    .topbar{z-index:2}
-    .progress{position:absolute;left:50%;transform:translateX(-50%);width:min(26vw,400px);height:32px;--amount:.142857}
+    .progress{position:absolute;left:50%;transform:translateX(-50%);width:min(26vw,400px);height:32px}
     .progress::before,.progress::after{content:"";position:absolute;left:0;right:0;height:3px;pointer-events:none;background:currentColor;border-radius:2px}
     .progress::before{opacity:.14}
     .progress::after{transform-origin:left;transform:scaleX(var(--amount));background:var(--progress-color,currentColor);transition:transform .25s ease}
     .progress a{flex:1;height:100%;position:relative}
     .progress a:hover::before{content:"";position:absolute;inset:30% 0;background:currentColor;opacity:.09}
-    .progress.reset::after,.service-meter.reset i::after{transition:none}
+    .service-meter.reset i::after{transition:none}
     .feed,.plans{overflow-anchor:none}
     .loop-copy{pointer-events:none;user-select:none}
     .plan.loop-copy,.service-meter{display:none}
@@ -383,139 +386,233 @@
 </head>
 <body>
   <div class="app">
-    <header class="topbar">
-      <a href="#top" class="identity" aria-label="Brand for Demand home">Brand <i>for</i> Demand</a>
-      <nav class="progress" aria-label="All cards">
-        <a href="#top" aria-label="1. Home"></a>
-        <a href="#problem" aria-label="2. The cost of guessing"></a>
-        <a href="#approach" aria-label="3. My approach"></a>
-        <a href="#decisions" aria-label="4. Decisions"></a>
-        <a href="#demand" aria-label="5. What demand looks like"></a>
-        <a href="#services" aria-label="6. Services &amp; pricing"></a>
-        <a href="#contact" aria-label="7. Apply now"></a>
-      </nav>
-      <button type="button" class="nav-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="menu"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
-    </header>
+    <div class="viewport">
     <main class="feed" aria-label="Brand strategy and services" tabindex="0">
-      <section class="slide hero" id="top" aria-labelledby="headline" data-group="top" tabindex="-1">
-        <p class="label">Christian Neil Jones &nbsp;·&nbsp; Brand Strategist</p>
-        <h1 id="headline"><span>Define your brand.</span> <span>Create demand.</span></h1>
-        <p class="lead">I help founders, CEOs and business leaders gain clarity around their brand so they can be better leaders and create more demand for their products, services or expertise.</p>
-        <div class="actions">
-          <a class="action" href="#services">Explore Services <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
-          <a class="action secondary" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20consultation" data-book="consultation">Let’s Talk</a>
-        </div>
-        <a href="#problem" class="swipe">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 6 7 7 7-7m-14 6 7 7 7-7"/></svg>
-          <span class="desktop">Scroll to explore</span><span class="mobile">Swipe up</span>
-        </a>
-      </section>
-      <section class="slide paper problem" id="problem" aria-labelledby="cost" data-group="top" tabindex="-1">
-        <div class="panel">
-          <div>
-            <p class="label">The cost of guessing</p>
-            <h2 id="cost">Business is an expensive experiment.</h2>
-            <p class="lead">And honestly, most people are guessing.</p>
-            <strong class="cost">How much is guessing costing you?</strong>
+      <section class="slide sand" id="top" aria-labelledby="headline" data-group="top" tabindex="-1">
+        <header class="topbar">
+          <a href="#top" class="identity" aria-label="Brand for Demand home">Brand <i>for</i> Demand</a>
+          <nav class="progress" style="--amount:0.14285714" aria-label="Card 1 of 7">
+            <a href="#top" aria-current="step" aria-label="1. Home"></a>
+            <a href="#problem" aria-label="2. The cost of guessing"></a>
+            <a href="#approach" aria-label="3. My approach"></a>
+            <a href="#decisions" aria-label="4. Decisions"></a>
+            <a href="#demand" aria-label="5. What demand looks like"></a>
+            <a href="#services" aria-label="6. Services &amp; pricing"></a>
+            <a href="#contact" aria-label="7. Apply now"></a>
+          </nav>
+          <button type="button" class="nav-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="menu"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
+        </header>
+        <div class="card-body hero">
+          <p class="label">Christian Neil Jones &nbsp;·&nbsp; Brand Strategist</p>
+          <h1 id="headline"><span>Define your brand.</span> <span>Create demand.</span></h1>
+          <p class="lead">I help founders, CEOs and business leaders gain clarity around their brand so they can be better leaders and create more demand for their products, services or expertise.</p>
+          <div class="actions">
+            <a class="action" href="#services">Explore Services <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
+            <a class="action secondary" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20consultation" data-book="consultation">Let’s Talk</a>
           </div>
-          <div class="questions">
-            <button type="button" data-answer="Think about your best clients. What was happening in their business the week they decided to call you?">Who should I be targeting?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M12 3v18"/></svg></button>
-            <button type="button" data-answer="When a happy client sends someone your way, what do they tell them you’re good at? Start there.">What should I be offering?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M12 3v18"/></svg></button>
-            <button type="button" data-answer="What does it cost your client to leave the problem unsolved? What does it cost you to solve it well? You need both numbers.">How much should I be charging?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M12 3v18"/></svg></button>
-            <button type="button" data-answer="Look at where your best clients came from. How much of next month’s budget is going there?">Where should I be investing my time and money?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M12 3v18"/></svg></button>
-          </div>
-        </div>
-      </section>
-      <section class="slide approach" id="approach" aria-labelledby="method" data-group="approach" tabindex="-1">
-        <div class="panel">
-          <div>
-            <p class="label">My approach</p>
-            <h2 id="method">If you haven’t defined your brand, <em>you can’t create demand.</em></h2>
-            <p class="lead">Let’s get clear on three things.</p>
-          </div>
-          <ol class="steps">
-            <li><span class="idx">01</span><h3>What you do.</h3><p>What problem are people paying you to solve?</p></li>
-            <li><span class="idx">02</span><h3>Who benefits most.</h3><p>Who feels the cost of that problem every day?</p></li>
-            <li><span class="idx">03</span><h3>Why they should choose you.</h3><p>How do you deliver better than anyone else in your market?</p></li>
-          </ol>
+          <a href="#problem" class="swipe">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 6 7 7 7-7m-14 6 7 7 7-7"/></svg>
+            <span class="desktop">Scroll to explore</span><span class="mobile">Swipe up</span>
+          </a>
         </div>
       </section>
-      <section class="slide paper" id="decisions" aria-labelledby="system" data-group="approach" tabindex="-1">
-        <div class="panel">
-          <div>
-            <p class="label">Clarity breeds confidence</p>
-            <h2 id="system">Turn your brand into a decision-making system.</h2>
-            <p class="lead">Those three answers give you and your team a way to decide.</p>
+      <section class="slide dark" id="problem" aria-labelledby="cost" data-group="top" tabindex="-1">
+        <header class="topbar">
+          <a href="#top" class="identity" aria-label="Brand for Demand home">Brand <i>for</i> Demand</a>
+          <nav class="progress" style="--amount:0.28571429" aria-label="Card 2 of 7">
+            <a href="#top" aria-label="1. Home"></a>
+            <a href="#problem" aria-current="step" aria-label="2. The cost of guessing"></a>
+            <a href="#approach" aria-label="3. My approach"></a>
+            <a href="#decisions" aria-label="4. Decisions"></a>
+            <a href="#demand" aria-label="5. What demand looks like"></a>
+            <a href="#services" aria-label="6. Services &amp; pricing"></a>
+            <a href="#contact" aria-label="7. Apply now"></a>
+          </nav>
+          <button type="button" class="nav-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="menu"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
+        </header>
+        <div class="card-body paper problem">
+          <div class="panel">
+            <div>
+              <p class="label">The cost of guessing</p>
+              <h2 id="cost">Business is an expensive experiment.</h2>
+              <p class="lead">And honestly, most people are guessing.</p>
+              <strong class="cost">How much is guessing costing you?</strong>
+            </div>
+            <div class="questions">
+              <button type="button" data-answer="Think about your best clients. What was happening in their business the week they decided to call you?">Who should I be targeting?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M12 3v18"/></svg></button>
+              <button type="button" data-answer="When a happy client sends someone your way, what do they tell them you’re good at? Start there.">What should I be offering?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M12 3v18"/></svg></button>
+              <button type="button" data-answer="What does it cost your client to leave the problem unsolved? What does it cost you to solve it well? You need both numbers.">How much should I be charging?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M12 3v18"/></svg></button>
+              <button type="button" data-answer="Look at where your best clients came from. How much of next month’s budget is going there?">Where should I be investing my time and money?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M12 3v18"/></svg></button>
+            </div>
           </div>
-          <ul class="decisions">
-            <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></svg>What to sell.</li>
-            <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></svg>Who to hire.</li>
-            <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></svg>Where to invest.</li>
-            <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></svg>Which opportunities to turn down.</li>
-          </ul>
         </div>
       </section>
-      <section class="slide outcome" id="demand" aria-labelledby="outcome" data-group="approach" tabindex="-1">
-        <p class="label">What demand looks like</p>
-        <h2 id="outcome"><span>Your next client asks three people who to call.</span> All three say <mark>your name.</mark></h2>
-        <a href="#services" class="action">Explore Services <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
-      </section>
-      <section class="slide pricing" id="services" data-group="services" aria-labelledby="pricing-title" tabindex="-1">
-        <div class="pricing-head">
-          <h2 id="pricing-title">Shop services</h2>
-          <div class="mobile-nav">
-            <button type="button" aria-label="Previous service" aria-controls="plans"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m8-8-8 8 8 8"/></svg></button>
-            <button type="button" aria-label="Next service" aria-controls="plans"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></button>
+      <section class="slide ivory" id="approach" aria-labelledby="method" data-group="approach" tabindex="-1">
+        <header class="topbar">
+          <a href="#top" class="identity" aria-label="Brand for Demand home">Brand <i>for</i> Demand</a>
+          <nav class="progress" style="--amount:0.42857143" aria-label="Card 3 of 7">
+            <a href="#top" aria-label="1. Home"></a>
+            <a href="#problem" aria-label="2. The cost of guessing"></a>
+            <a href="#approach" aria-current="step" aria-label="3. My approach"></a>
+            <a href="#decisions" aria-label="4. Decisions"></a>
+            <a href="#demand" aria-label="5. What demand looks like"></a>
+            <a href="#services" aria-label="6. Services &amp; pricing"></a>
+            <a href="#contact" aria-label="7. Apply now"></a>
+          </nav>
+          <button type="button" class="nav-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="menu"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
+        </header>
+        <div class="card-body approach">
+          <div class="panel">
+            <div>
+              <p class="label">My approach</p>
+              <h2 id="method">If you haven’t defined your brand, <em>you can’t create demand.</em></h2>
+              <p class="lead">Let’s get clear on three things.</p>
+            </div>
+            <ol class="steps">
+              <li><span class="idx">01</span><h3>What you do.</h3><p>What problem are people paying you to solve?</p></li>
+              <li><span class="idx">02</span><h3>Who benefits most.</h3><p>Who feels the cost of that problem every day?</p></li>
+              <li><span class="idx">03</span><h3>Why they should choose you.</h3><p>How do you deliver better than anyone else in your market?</p></li>
+            </ol>
           </div>
         </div>
-        <div class="plans" id="plans" role="region" aria-label="Shop services" tabindex="0">
-          <article class="plan" id="audit" aria-labelledby="audit-title">
-            <h3 id="audit-title">Brand Audit</h3>
-            <p class="need">I need a second opinion.</p>
-            <p class="price"><strong>$500</strong> <small>one time</small></p>
-            <p class="scope">What we’ll review</p>
-            <ul class="checks">
-              <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>What you sell and who it’s for</li>
-              <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Why customers should choose you</li>
-              <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>What to fix first</li>
+      </section>
+      <section class="slide sand" id="decisions" aria-labelledby="system" data-group="approach" tabindex="-1">
+        <header class="topbar">
+          <a href="#top" class="identity" aria-label="Brand for Demand home">Brand <i>for</i> Demand</a>
+          <nav class="progress" style="--amount:0.57142857" aria-label="Card 4 of 7">
+            <a href="#top" aria-label="1. Home"></a>
+            <a href="#problem" aria-label="2. The cost of guessing"></a>
+            <a href="#approach" aria-label="3. My approach"></a>
+            <a href="#decisions" aria-current="step" aria-label="4. Decisions"></a>
+            <a href="#demand" aria-label="5. What demand looks like"></a>
+            <a href="#services" aria-label="6. Services &amp; pricing"></a>
+            <a href="#contact" aria-label="7. Apply now"></a>
+          </nav>
+          <button type="button" class="nav-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="menu"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
+        </header>
+        <div class="card-body paper">
+          <div class="panel">
+            <div>
+              <p class="label">Clarity breeds confidence</p>
+              <h2 id="system">Turn your brand into a decision-making system.</h2>
+              <p class="lead">Those three answers give you and your team a way to decide.</p>
+            </div>
+            <ul class="decisions">
+              <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></svg>What to sell.</li>
+              <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></svg>Who to hire.</li>
+              <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></svg>Where to invest.</li>
+              <li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></svg>Which opportunities to turn down.</li>
             </ul>
-            <a class="action" data-book="audit" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20brand%20audit"><svg class="bag" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4"/></svg> Book Now</a>
-          </article>
-          <article class="plan featured" id="advisory" aria-labelledby="advisory-title">
-            <h3 id="advisory-title">Executive Advisory</h3>
-            <p class="need">I need someone to run decisions by.</p>
-            <p class="price"><strong>$2,500</strong> <small>per month</small></p>
-            <p class="scope">Decisions we’ll work through</p>
-            <ul class="checks">
-              <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>What to offer and how to price it</li>
-              <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Where to invest your marketing budget</li>
-              <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Who to hire and what to delegate</li>
-            </ul>
-            <a class="action" data-book="advisory" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20executive%20advisory"><svg class="bag" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4"/></svg> Book Consultation</a>
-          </article>
-          <article class="plan" id="implementation" aria-labelledby="implementation-title">
-            <h3 id="implementation-title">Implementation</h3>
-            <p class="need">I need someone to make it happen.</p>
-            <p class="price"><strong>Custom</strong> <small>per project</small></p>
-            <p class="scope">What we can build</p>
-            <ul class="checks">
-              <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Websites and lead capture forms</li>
-              <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Marketing and follow-up automations</li>
-              <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Systems and workflows for your team</li>
-            </ul>
-            <a class="action" data-book="implementation" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20implementation%20project">Apply Now <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
-          </article>
-        </div>
-        <div class="service-meter" role="status" aria-label="Brand Audit, 1 of 3">
-          <i aria-hidden="true"></i><span><b>01</b> / 03</span>
+          </div>
         </div>
       </section>
-      <section class="slide closing" id="contact" aria-labelledby="direction" data-group="contact" tabindex="-1">
-        <p class="label">Work with Christian Neil Jones</p>
-        <h2 id="direction"><span>Everyone looks to you for direction.</span>Who do you turn to?</h2>
-        <a class="action" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20application" data-book="apply">Apply Now <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
+      <section class="slide ivory" id="demand" aria-labelledby="outcome" data-group="approach" tabindex="-1">
+        <header class="topbar">
+          <a href="#top" class="identity" aria-label="Brand for Demand home">Brand <i>for</i> Demand</a>
+          <nav class="progress" style="--amount:0.71428571" aria-label="Card 5 of 7">
+            <a href="#top" aria-label="1. Home"></a>
+            <a href="#problem" aria-label="2. The cost of guessing"></a>
+            <a href="#approach" aria-label="3. My approach"></a>
+            <a href="#decisions" aria-label="4. Decisions"></a>
+            <a href="#demand" aria-current="step" aria-label="5. What demand looks like"></a>
+            <a href="#services" aria-label="6. Services &amp; pricing"></a>
+            <a href="#contact" aria-label="7. Apply now"></a>
+          </nav>
+          <button type="button" class="nav-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="menu"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
+        </header>
+        <div class="card-body outcome">
+          <p class="label">What demand looks like</p>
+          <h2 id="outcome"><span>Your next client asks three people who to call.</span> All three say <mark>your name.</mark></h2>
+          <a href="#services" class="action">Explore Services <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
+        </div>
+      </section>
+      <section class="slide sand" id="services" data-group="services" aria-labelledby="pricing-title" tabindex="-1">
+        <header class="topbar">
+          <a href="#top" class="identity" aria-label="Brand for Demand home">Brand <i>for</i> Demand</a>
+          <nav class="progress" style="--amount:0.85714286" aria-label="Card 6 of 7">
+            <a href="#top" aria-label="1. Home"></a>
+            <a href="#problem" aria-label="2. The cost of guessing"></a>
+            <a href="#approach" aria-label="3. My approach"></a>
+            <a href="#decisions" aria-label="4. Decisions"></a>
+            <a href="#demand" aria-label="5. What demand looks like"></a>
+            <a href="#services" aria-current="step" aria-label="6. Services &amp; pricing"></a>
+            <a href="#contact" aria-label="7. Apply now"></a>
+          </nav>
+          <button type="button" class="nav-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="menu"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
+        </header>
+        <div class="card-body pricing">
+          <div class="pricing-head">
+            <h2 id="pricing-title">Shop services</h2>
+            <div class="mobile-nav">
+              <button type="button" aria-label="Previous service" aria-controls="plans"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m8-8-8 8 8 8"/></svg></button>
+              <button type="button" aria-label="Next service" aria-controls="plans"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></button>
+            </div>
+          </div>
+          <div class="plans" id="plans" role="region" aria-label="Shop services" tabindex="0">
+            <article class="plan" id="audit" aria-labelledby="audit-title">
+              <h3 id="audit-title">Brand Audit</h3>
+              <p class="need">I need a second opinion.</p>
+              <p class="price"><strong>$500</strong> <small>one time</small></p>
+              <p class="scope">What we’ll review</p>
+              <ul class="checks">
+                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>What you sell and who it’s for</li>
+                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Why customers should choose you</li>
+                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>What to fix first</li>
+              </ul>
+              <a class="action" data-book="audit" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20brand%20audit"><svg class="bag" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4"/></svg> Book Now</a>
+            </article>
+            <article class="plan featured" id="advisory" aria-labelledby="advisory-title">
+              <h3 id="advisory-title">Executive Advisory</h3>
+              <p class="need">I need someone to run decisions by.</p>
+              <p class="price"><strong>$2,500</strong> <small>per month</small></p>
+              <p class="scope">Decisions we’ll work through</p>
+              <ul class="checks">
+                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>What to offer and how to price it</li>
+                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Where to invest your marketing budget</li>
+                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Who to hire and what to delegate</li>
+              </ul>
+              <a class="action" data-book="advisory" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20executive%20advisory"><svg class="bag" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4"/></svg> Book Consultation</a>
+            </article>
+            <article class="plan" id="implementation" aria-labelledby="implementation-title">
+              <h3 id="implementation-title">Implementation</h3>
+              <p class="need">I need someone to make it happen.</p>
+              <p class="price"><strong>Custom</strong> <small>per project</small></p>
+              <p class="scope">What we can build</p>
+              <ul class="checks">
+                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Websites and lead capture forms</li>
+                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Marketing and follow-up automations</li>
+                <li><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Systems and workflows for your team</li>
+              </ul>
+              <a class="action" data-book="implementation" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20implementation%20project">Apply Now <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
+            </article>
+          </div>
+          <div class="service-meter" role="status" aria-label="Brand Audit, 1 of 3">
+            <i aria-hidden="true"></i><span><b>01</b> / 03</span>
+          </div>
+        </div>
+      </section>
+      <section class="slide dark" id="contact" aria-labelledby="direction" data-group="contact" tabindex="-1">
+        <header class="topbar">
+          <a href="#top" class="identity" aria-label="Brand for Demand home">Brand <i>for</i> Demand</a>
+          <nav class="progress" style="--amount:1.00000000" aria-label="Card 7 of 7">
+            <a href="#top" aria-label="1. Home"></a>
+            <a href="#problem" aria-label="2. The cost of guessing"></a>
+            <a href="#approach" aria-label="3. My approach"></a>
+            <a href="#decisions" aria-label="4. Decisions"></a>
+            <a href="#demand" aria-label="5. What demand looks like"></a>
+            <a href="#services" aria-label="6. Services &amp; pricing"></a>
+            <a href="#contact" aria-current="step" aria-label="7. Apply now"></a>
+          </nav>
+          <button type="button" class="nav-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="menu"><svg class="" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
+        </header>
+        <div class="card-body closing">
+          <p class="label">Work with Christian Neil Jones</p>
+          <h2 id="direction"><span>Everyone looks to you for direction.</span>Who do you turn to?</h2>
+          <a class="action" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20application" data-book="apply">Apply Now <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
+        </div>
       </section>
     </main>
+    </div>
     <footer class="dock">
       <div class="count"><b>01</b> / 07</div>
       <nav class="tabs" aria-label="Sections">
@@ -575,7 +672,9 @@
   </dialog>
   <script>
     const menu = document.querySelector('#menu');
-    document.querySelector('.nav-trigger').addEventListener('click', () => menu.showModal());
+    for (const trigger of document.querySelectorAll('.nav-trigger')) {
+      trigger.addEventListener('click', () => menu.showModal());
+    }
     const booking = document.querySelector('#booking');
     const form = document.querySelector('#interest');
     const fields = form.elements;
@@ -648,8 +747,7 @@
 
     const feed = document.querySelector('.feed');
     const cards = Array.from(feed.querySelectorAll('.slide'));
-    const bar = document.querySelector('.progress');
-    const steps = bar.querySelectorAll('a');
+    const headers = cards.map(card => card.querySelector('.topbar'));
     const tabs = document.querySelectorAll('.tabs a');
     const [previous, next] = document.querySelectorAll('.controls button');
     const count = document.querySelector('.count b');
@@ -658,7 +756,6 @@
     const offers = Array.from(plans.querySelectorAll('.plan'));
     const [backPlan, forwardPlan] = document.querySelectorAll('.mobile-nav button');
     const meter = document.querySelector('.service-meter');
-    const header = document.querySelector('.topbar');
     const themeColor = document.querySelector('meta[name="theme-color"]');
     const mobile = window.matchMedia('(max-width:900px)');
     const modulo = (n, size) => (n % size + size) % size;
@@ -719,7 +816,6 @@
     plans.addEventListener('scroll', updatePlans, {passive:true});
 
     let active = -1;
-    let headerCard = null;
     function cardAt(y) {
       let index = visibleCards.length - 1;
       while (index > 0 && visibleCards[index].offsetTop > y) index--;
@@ -733,25 +829,14 @@
         move(feed, {top:real.offsetTop}, true);
         top = feed.scrollTop;
       }
-      const touching = visibleCards[cardAt(top + .75)];
       const index = modulo(cardAt(top + feed.clientHeight / 2) - 1, cards.length);
-      if (headerCard !== touching) {
-        headerCard = touching;
-        const {backgroundColor, color} = getComputedStyle(touching);
-        header.style.backgroundColor = backgroundColor;
-        header.style.color = color;
-        header.style.setProperty('--progress-color',touching.matches('.problem,.closing') ? 'var(--acid)' : 'currentColor');
-        themeColor.content = backgroundColor;
-      }
       if (index === active) return;
-      bar.classList.toggle('reset', Math.abs(index - active) === last);
       active = index;
-      bar.style.setProperty('--amount', (index + 1) / cards.length);
+      // Card colors and progress work in file viewers with scripts disabled.
+      // Only the current header participates in keyboard navigation.
+      headers.forEach((header, i) => { header.inert = i !== index; });
+      themeColor.content = getComputedStyle(cards[index]).backgroundColor;
       count.textContent = String(index + 1).padStart(2, '0');
-      steps.forEach((step, i) => {
-        if (i === index) step.setAttribute('aria-current', 'step');
-        else step.removeAttribute('aria-current');
-      });
       tabs.forEach(tab => {
         if (tab.hash.slice(1) === cards[index].dataset.group) tab.setAttribute('aria-current', 'location');
         else tab.removeAttribute('aria-current');
