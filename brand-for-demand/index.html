@@ -90,8 +90,6 @@
     .swipe svg{height:16px;width:16px}
     .swipe .mobile{display:none}
     .problem .lead{margin-bottom:1.2em}
-    .cost{font-size:clamp(18px,1.46vw,25px);letter-spacing:-.014em;line-height:1.4;text-wrap:balance;max-width:38ch}
-    .cost strong{color:var(--acid);font-weight:600;display:block}
     .questions summary{display:flex;gap:18px;align-items:center;text-align:left;justify-content:space-between;padding:clamp(22px,3.9vh,42px) 0;width:100%;border-top:1px dashed var(--hair);font-size:clamp(19px,1.7vw,30px);font-weight:600;line-height:1.26;letter-spacing:-.022em}
     .questions details:last-child{border-bottom:1px dashed var(--hair)}
     .questions summary{cursor:pointer;list-style:none}
@@ -166,7 +164,6 @@
       .swipe svg{transform:rotate(180deg)}
       .questions summary{font-size:clamp(17px,4.62vw,24px);padding-block:clamp(12px,2.55cqh,28px);gap:15px;min-height:52px}
       .questions svg{width:30px;height:30px}
-      .cost{font-size:clamp(16px,4.4vw,22px)}
       .problem{padding-block:clamp(14px,3cqh,36px)}
       .problem .panel{gap:clamp(18px,3.6cqh,42px)}
       .problem .lead{margin-block:.75em .9em}
@@ -204,7 +201,6 @@
       .plan .action{min-height:44px}
       .panel{gap:22px}
       .problem .panel{gap:18px}
-      .cost{font-size:clamp(16px,4.2vw,18px);line-height:1.32}
       .questions summary{padding-block:clamp(8px,1.8cqh,12px)}
       .steps li{padding-block:12px;row-gap:5px}
     }
@@ -224,7 +220,6 @@
       .questions svg{width:26px;height:26px}
       .problem .lead{margin-block:9px}
       .problem .panel{gap:14px}
-      .cost{font-size:15px;line-height:1.3}
       .steps li{padding-block:9px;row-gap:4px}
       .steps h3{font-size:18px}
       .pricing{padding-block:10px}
@@ -472,7 +467,7 @@
     @media(orientation:landscape) and (max-height:550px) and (max-width:900px){
       .vision h2,.strategy h2,.closing h2,.results h2{font-size:clamp(23px,7.2vh,36px)}
       .vision .label,.strategy .label,.closing .label,.results .label{font-size:9px;margin-bottom:8px}
-      .vision-copy,.strategy .lead,.questions p,.cost{font-size:14px}
+      .vision-copy,.strategy .lead,.questions p{font-size:14px}
       .vision-copy p+p,.vision-copy p:last-child{margin-top:.7em}
       .vision-copy p:last-child{padding-top:.7em}
       .closing{padding-block:5px}
@@ -745,7 +740,6 @@
     }
     @container(max-width:900px) and (max-height:520px){
       .problem .questions summary{padding-block:5px;gap:8px}
-      .problem .cost{font-size:15px;line-height:1.3}
       .problem .panel{gap:9px}
     }
     @media(orientation:landscape) and (max-height:550px) and (max-width:900px){
@@ -775,7 +769,7 @@
       .problem:has(details[open]) h2{font-size:min(4.6vw,11cqh)}
     }
 
-    /* Use the body typeface for both takeaways. */
+    /* Use the body typeface for all three callouts. */
     .card-body .callout{
       color:var(--paper);background:#14120e;border-radius:18px;
       font-family:inherit;font-weight:400;line-height:1.32;
@@ -809,6 +803,26 @@
       .vision-copy .callout{margin-top:.6em}
       .vision-copy .callout+p{margin-top:.65em}
       .strategy .steps li{padding-block:6px}
+    }
+
+    /* The dark card needs a lighter surface to distinguish the takeaway. */
+    .problem .cost.callout{
+      background:#27251e;border:1px solid var(--acid);margin:0;width:100%
+    }
+    @media(max-width:900px) and (orientation:portrait){
+      .problem .questions details:last-child{border-bottom:0}
+      .problem .cost.callout{padding:.9em 1em}
+    }
+    @container (max-width:900px) and (max-height:620px){
+      .problem .cost.callout{font-size:16px;padding:.72em .88em}
+    }
+    @container (max-width:900px) and (max-height:550px){
+      .problem .cost.callout{font-size:15px;padding:.65em .8em}
+      .problem:has(details[open]) .cost.callout{font-size:14px;line-height:1.25;padding:.6em .78em}
+      .problem:has(details[open]) .questions p{line-height:1.25;margin-bottom:5px}
+    }
+    @media(orientation:landscape) and (max-height:550px) and (max-width:900px){
+      .problem .cost.callout{font-size:14px;padding:.66em .78em}
     }
 
     .return-home{
@@ -877,7 +891,7 @@
               <details name="guessing"><summary>How do we hire the right people?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>What do customers count on you for? Ask candidates when they’ve delivered that. <a href="#advisory">Executive Advisory · $2,500/month →</a></p></details>
               <details name="guessing"><summary>How do I get my whole team to bring my vision to life?<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></svg></summary><p>Ask each team lead what comes next and who owns it. Do their answers match? <a href="#implementation">Business systems · Custom quote →</a></p></details>
             </div>
-            <p class="cost">If you haven’t created clarity around your brand, you’re going to <strong>waste your time and your money.</strong></p>
+            <p class="cost callout">If you haven’t created clarity around your brand, you’re going to <strong>waste your time and your money.</strong></p>
           </div>
         </div>
       </section>
