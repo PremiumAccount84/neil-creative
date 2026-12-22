@@ -57,6 +57,20 @@ function gate(error, page) {
   return GATE.replace('%%ACTION%%', page ? '/allison/' + page : '/allison').replace('%%ERROR%%', error ? '<p class="err" role="alert">That access code doesn’t match. Try again.</p>' : '');
 }
 
+// Phase II has one opening in the reader and one in the full letter.
+// Keep both in sync without embedding the private copy in this module.
+function renderPortal(html) {
+  const opening = /(<section [^>]*\bid="resistance"[^>]*><div class="sheet"><div class="inner">)<p [^>]*class="eyebrow">([^<]+)<\/p>(<h2 [^>]*>)([^<]+)<\/h2>/;
+  const match = html.match(opening);
+  if (!match) return html;
+  const [, prefix, label, heading, sentence] = match;
+  const title = label.replace(' &amp; The ', ' and the ');
+  return html
+    .replace(match[0], () => prefix + heading + title + '</h2>')
+    .replace(label + '</h2><p><em>' + sentence + '</em></p>', () => title + '</h2>')
+    .replace('href="#resistance"><span>02</span>' + label, () => 'href="#resistance"><span>02</span>' + title);
+}
+
 async function servePortal(res, page) {
   if (page) {
     // Preserve the original deep links and open the matching reader tab.
@@ -73,7 +87,7 @@ async function servePortal(res, page) {
     if (crypto.createHash('sha256').update(bytes).digest('hex') !== PORTAL_SHA256) {
       throw new Error('Unexpected portal revision');
     }
-    html = bytes.toString('utf8');
+    html = renderPortal(bytes.toString('utf8'));
   } catch (err) {
     console.error('Allison portal unavailable', err.name);
     res.setHeader('Retry-After', '30');
