@@ -267,7 +267,9 @@
     #booking-copy{line-height:1.4;font-size:16px}
     #interest{margin-top:22px;display:grid;gap:15px}
     #interest label{display:grid;gap:6px;font-size:14px;font-weight:600;line-height:1.3}
-    #interest [hidden]{display:none}
+    #received[hidden],#interest[hidden],#interest [hidden]{display:none}
+    #interest .action:disabled{cursor:wait;opacity:.72}
+    #received{margin-top:20px}
     #interest input,#interest select,#interest textarea{font:400 16px/1.35 -apple-system,BlinkMacSystemFont,'Helvetica Neue',Helvetica,Arial,sans-serif;width:100%;background:transparent;color:var(--ink);border:1px solid #77604b65;border-radius:8px;padding:10px 12px;min-height:45px}
     #interest label,#interest select{min-width:0}
     #interest input:focus,#interest select:focus,#interest textarea:focus{outline:1px solid var(--ink);outline-offset:0}
@@ -1076,9 +1078,9 @@
     <div class="label" id="booking-type">Brand for Demand</div>
     <h2 id="booking-title">Apply now.</h2>
     <p id="booking-copy"></p>
-    <form id="interest">
+    <form id="interest" method="post">
       <label>Your name<input type="text" name="client" autocomplete="name" required maxlength="80" pattern=".*\S.*"></label>
-      <label>Email<input type="email" name="email" autocomplete="email" required maxlength="140"></label>
+      <label>Email<input type="email" name="email" autocomplete="email" required maxlength="140" pattern=".+@.+\..{2,}"></label>
       <label id="service-field">What do you need help with?
         <select name="service">
           <option value="apply">I’m not sure yet</option>
@@ -1088,10 +1090,11 @@
         </select>
       </label>
       <label><span id="prompt"></span><textarea name="context" rows="2" required maxlength="500"></textarea></label>
-      <button type="submit" class="action">Continue to Email <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></button>
-      <p class="hint">Send the draft in your email app to finish your request. No payment is taken here.</p>
-      <p class="hint" id="alternative" hidden>Email didn’t open? Send your request to <a href="mailto:christian@neilcreative.com">christian@neilcreative.com</a>.</p>
+      <button type="submit" class="action"><span id="submit-label">Send request</span> <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></button>
+      <p class="hint">No payment is taken here.</p>
+      <p class="hint" id="alternative" role="alert" hidden>We couldn’t confirm your request. Try again or email <a href="mailto:christian@neilcreative.com">christian@neilcreative.com</a>.</p>
     </form>
+    <button class="action" type="button" id="received" hidden>Done</button>
   </dialog>
   <script>
     const booking = document.querySelector('#booking');
@@ -1104,6 +1107,15 @@
       apply: ['Brand for Demand', 'Apply now.', 'Tell me what you want to change. If you’re unsure where to start, I’ll help you choose.', 'What are you trying to accomplish?', 'Application to work together', 'I’d like to apply to work with you.'],
       consultation: ['Christian Neil Jones', 'Let’s talk.', 'Tell me a little about your business.', 'What’s the one decision you keep second-guessing?', 'Brand strategy inquiry', 'I’d like to talk about my brand.']
     };
+    // Use the same public contact RPC as Questionnaire.dc.html. This does not subscribe the visitor.
+    const SUPABASE_URL = 'https://htcunyeepqjcbxlfpcny.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_v_UsqCq_AHjTqptN93prDw_yCsZc99t';
+    const sendLabel = document.querySelector('#submit-label');
+    const received = document.querySelector('#received');
+    const alternate = document.querySelector('#alternative');
+    let sending = false;
+    let attempt;
+    received.addEventListener('click', () => booking.close());
     const notes = {};
     let selected;
     function setService(key) {
@@ -1124,6 +1136,12 @@
         link.addEventListener('click', event => {
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           event.preventDefault();
+          if (sending) {
+            booking.showModal();
+            return;
+          }
+          form.hidden = false;
+          received.hidden = true;
           const key = link.dataset.book;
           document.querySelector('#service-field').hidden = key !== 'apply';
           fields.service.value = key;
@@ -1135,17 +1153,77 @@
     }
     fields.service.addEventListener('change', () => setService(fields.service.value));
     fields.context.addEventListener('input', () => fields.context.setCustomValidity(''));
-    form.addEventListener('submit', event => {
+    form.addEventListener('submit', async event => {
       event.preventDefault();
+      if (sending || form.hidden) return;
       if (!fields.context.value.trim()) {
         fields.context.setCustomValidity('Please add a few details.');
         fields.context.reportValidity();
         return;
       }
       const [, , , question, subject, opening] = details[selected];
-      const body = ['Hi Christian,', '', opening, '', question, fields.context.value.trim(), '', fields.client.value.trim(), fields.email.value.trim()].join('\r\n');
-      document.querySelector('#alternative').hidden = false;
-      window.location.href = 'mailto:christian@neilcreative.com?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+      const name = fields.client.value.trim();
+      const email = fields.email.value.trim();
+      const message = fields.context.value.trim();
+      const [first, ...last] = name.split(/\s+/);
+      const data = {
+        p_flow: 'referral',
+        p_role: 'Brand for Demand - ' + ({audit:'Brand Audit', advisory:'Executive Advisory',
+          implementation:'Implementation', apply:'Application', consultation:'Consultation'})[selected],
+        p_first_name: first, p_last_name: last.join(' ') || '—', p_email: email,
+        p_phone: null, p_company: null,
+        p_background: [subject, question, message].join('\n')
+      };
+      // Keep the same submission ID for retries after an uncertain network response.
+      const fingerprint = JSON.stringify(data);
+      if (attempt?.fingerprint !== fingerprint) {
+        const id = Array.from(crypto.getRandomValues(new Uint8Array(8)), n =>
+          (n % 36).toString(36)).join('');
+        attempt = {fingerprint, id:'sub_' + id};
+      }
+      sending = true;
+      alternate.hidden = true;
+      sendLabel.textContent = 'Sending…';
+      for (const control of form.elements) control.disabled = true;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 15000);
+      try {
+        const response = await fetch(SUPABASE_URL + '/rest/v1/rpc/submit_questionnaire', {
+          method: 'POST', signal: controller.signal,
+          headers: {'Content-Type':'application/json', apikey:SUPABASE_ANON_KEY,
+                    Authorization:'Bearer ' + SUPABASE_ANON_KEY},
+          body: JSON.stringify({...data, p_sub_id:attempt.id})
+        });
+        if (!response.ok) throw new Error('Submission failed');
+        const raw = await response.text();
+        const result = raw.trim() ? JSON.parse(raw) : null;
+        if (result === false || result?.success === false || result?.ok === false || result?.error) {
+          throw new Error('Submission declined');
+        }
+        attempt = null;
+        form.reset();
+        form.hidden = true;
+        selected = null;
+        for (const key of Object.keys(notes)) delete notes[key];
+        document.querySelector('#booking-title').textContent = 'Request received.';
+        document.querySelector('#booking-copy').textContent = 'Thanks, ' + first + '. I’ll follow up by email with next steps.';
+        received.hidden = false;
+        if (!booking.open) booking.showModal();
+        booking.scrollTop = 0;
+        received.focus();
+      } catch {
+        const body = ['Hi Christian,', '', opening, '', question, message, '', name, email].join('\r\n');
+        alternate.querySelector('a').href = 'mailto:christian@neilcreative.com?subject=' +
+          encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+        alternate.hidden = false;
+        if (!booking.open) booking.showModal();
+        alternate.scrollIntoView({block:'nearest'});
+      } finally {
+        clearTimeout(timeout);
+        sending = false;
+        sendLabel.textContent = 'Send request';
+        for (const control of form.elements) control.disabled = false;
+      }
     });
     for (const modal of document.querySelectorAll('dialog')) {
       modal.addEventListener('click', event => {
