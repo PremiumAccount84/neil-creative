@@ -10,7 +10,7 @@ function empty(){const settings=S.defaults();settings.dates={'2026-12-25':[],'20
 const items=db=>db.people.flatMap(p=>p.items);
 function byId(db,id){guard(typeof id==='string'&&/^[a-f0-9]{32}$/.test(id));const r=items(db).find(r=>r.id===id);guard(r,'Request not found.',404);return r}
 async function storage(){
- const {get,put}=require('@vercel/blob');
+ const {get,put,head,BlobPreconditionFailedError}=require('@vercel/blob');
  const read=()=>get(key,{access:'private',useCache:false});
  let res=await read();
  if(!res){
@@ -26,12 +26,31 @@ async function storage(){
    const original=catalog.find(x=>x.id===p.id&&x.amount===p.amount&&x.interval===p.interval&&x.flow===p.flow&&x.name===p.name);
    if(original&&!p.price&&p.revision===1)Object.assign(p,original);
  }
+ // Use the store's canonical version for writes, even when a compressed
+ // private response is served with a weak HTTP entity tag.
+ const normalize=tag=>String(tag||'').replace(/^W\//,'').replace(/^"|"$/g,'');
+ const conflict='Another update was saved. Refresh and try again.';
+ let canonical=false;
  async function commit(){
-  db.version++;
+  let step='version';
   try{
-    const wrote=await put(key,JSON.stringify(db),{access:'private',ifMatch:etag,allowOverwrite:true,addRandomSuffix:false,contentType:'application/json'});
-    etag=wrote.etag;
-  }catch(e){if(e.name==='BlobPreconditionFailedError')guard(false,'Another update was saved. Refresh and try again.',409);throw e}
+   if(!canonical){
+    const info=await head(key);
+    guard(info.etag&&normalize(info.etag)===normalize(etag),conflict,409);
+    etag=info.etag;canonical=true;
+   }
+   const payload=JSON.stringify({...db,version:db.version+1});
+   step='write';
+   const wrote=await put(key,payload,{access:'private',ifMatch:etag,allowOverwrite:true,addRandomSuffix:false,contentType:'application/json'});
+   db.version++;etag=wrote.etag;canonical=!!etag;
+  }catch(e){
+   if(e.safe)throw e;
+   if((BlobPreconditionFailedError&&e instanceof BlobPreconditionFailedError)||/precondition/i.test(e.message))guard(false,conflict,409);
+   const category=['etag','ifmatch','authorization','forbidden','already exists','access denied','token','rate limit','quota','timeout','fetch failed','invalid','suspended','overwrite','not found'].find(k=>String(e.message).toLowerCase().includes(k))||'other';
+   const kind=/^[a-zA-Z_]{1,50}$/.test(e.constructor?.name)?e.constructor.name:'Unknown';
+   console.error('Booking storage failed',step,kind,category);
+   guard(false,'Could not save changes. Please retry shortly.',503);
+  }
  }
  return {db,commit,lockRequest:async(id,fn)=>{const r=byId(db,id);return fn(r,async next=>{Object.assign(r,next);
    if(r.payment){const person=db.people.find(x=>x.items.includes(r));if(person)person.stage='Active'}
@@ -51,7 +70,10 @@ const credentials=()=>!!(env.BFD_GOOGLE_CLIENT_ID&&env.BFD_GOOGLE_CLIENT_SECRET)
 async function call(url,method,body,token){
  const form=body instanceof URLSearchParams;
  const r=await fetch(url,{method,signal:AbortSignal.timeout(12000),headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':form?'application/x-www-form-urlencoded':'application/json'}:{})},body:body?(form?body:JSON.stringify(body)):undefined});
- if(!r.ok)throw Object.assign(Error('Provider rejected request'),{providerStatus:r.status});
+ if(!r.ok){
+   console.error('Booking provider rejected',new URL(url).host,r.status);
+   throw Object.assign(Error('Provider rejected request'),{providerStatus:r.status});
+ }
  return r.status===204?{}:r.json();
 }
 function encrypt(token){
