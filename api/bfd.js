@@ -1,5 +1,6 @@
 'use strict';
 const {S,owner,newId,site,adminPath,bookPath,items,byId,storage,guard,digest,authenticated,signIn,credentials,google,starts,contact,submit,cookie,setCookie}=require('./_bfd/core.cjs');
+const submissions=require('./_bfd/submissions.cjs');
 const env=process.env;
 const {production}=require('./_bfd/stripe.cjs');
 const billing=store=>production({store,requireAdvisor:async actor=>actor});
@@ -86,10 +87,9 @@ async function perform(req,res){
  if(req.method==='GET'&&q.has('admin')){
   if(!auth)return send({login:true,configured:credentials()},401);
   const g=await google(db).catch(()=>null);
-  const connected=g?await g.grid().catch(()=>null):null;
-  const payments=await paymentReady(store);
+  const [connected,payments,report]=await Promise.all([g?g.grid().catch(()=>null):null,paymentReady(store),submissions.status(db,g)]);
 
-  return send({now:Date.now(),grid:connected,settings:db.settings,products:db.products,people:db.people,version:db.version,published:db.published,connected:!!connected,gmail:!!g?.gmail,payments});
+  return send({now:Date.now(),grid:connected,settings:db.settings,products:db.products,people:db.people,version:db.version,published:db.published,connected:!!connected,gmail:!!g?.gmail,payments,...report});
  }
  if(req.method==='GET'){
   const review=q.has('review')&&!!auth;
@@ -102,18 +102,21 @@ async function perform(req,res){
  if(req.headers['content-length'])guard(Number(req.headers['content-length'])<=48000,'Body too large.',413);
  const b=req.body&&typeof req.body==='object'&&!Buffer.isBuffer(req.body)?req.body:JSON.parse((await bytes(req,48000)).toString());
  guard(b&&typeof b.action==='string');
+ const ip=req.headers['x-vercel-forwarded-for']||req.headers['x-real-ip']||'unknown';
+ if(b.action==='waitlist'){
+  const r=submissions.waitlist(db,b,ip);
+  if(r)await submissions.capture(store,r);
+  return send({ok:true});
+ }
  if(b.action==='submit'){
   const review=b.review===true;
   if(review)guard(auth,'Sign in to test this form.',401);
   else guard(db.published&&configured(),'Bookings are temporarily closed.',409);
   const g=await google(db),grid=await g.grid();
   if(review&&db.products.find(p=>p.id===b.product)?.flow==='audit')guard(starts(db,grid).includes(b.time),'Please select another available time.',409);
-  const r=submit(review?{...db,people:[],rates:[]}:db,b,grid,req.headers['x-vercel-forwarded-for']||req.headers['x-real-ip']||'unknown');
+  const r=submit(review?{...db,people:[],rates:[]}:db,b,grid,ip);
   if(review)return send({ok:true,review:true});
-  if(r){
-   await commit();
-   await g.mail(owner,'New Brand for Demand request','A new '+r.product.name+' request is ready for review.\n\n'+site+adminPath).catch(()=>console.error('Owner notification pending'));
-  }
+  if(r)await submissions.capture(store,r,g);
   return send({ok:true});
  }
  if(['invitation','schedule'].includes(b.action)){
@@ -132,12 +135,16 @@ async function perform(req,res){
   res.setHeader('Set-Cookie',setCookie('bfd','',0));return send({ok:true});
  }
  current(db,b);
+ if(['sheet-create','sheet-check','sync-copies'].includes(b.action)){
+  await submissions.manage(store,b.action);
+  return send({ok:true});
+ }
  if(b.action==='hours'){
   guard(S.valid(b.settings),'Check availability settings.');db.settings=b.settings;await commit();return send({ok:true});
  }
  if(b.action==='publish'){
   if(b.active===true){
-   const g=await google(db);await g.grid();guard(g.gmail&&db.products.some(p=>p.active)&&await paymentReady(store),'Check email, active products and Stripe before opening bookings.',409)
+   const g=await google(db);await g.grid();guard(g.gmail&&await submissions.checkSheet(g,db.sheetId)&&db.products.some(p=>p.active)&&await paymentReady(store),'Check email, Sheets, active products and Stripe before opening bookings.',409)
   }
   db.published=b.active===true;await commit();return send({ok:true});
  }

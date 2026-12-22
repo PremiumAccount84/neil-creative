@@ -56,7 +56,7 @@ const fmt=(t,opts,z='UTC')=>new Intl.DateTimeFormat('en-US',{timeZone:z,...opts}
 const dayLabel=(key,full=false)=>fmt(Date.parse(key+'T12:00Z'),{month:full?'long':'short',day:'numeric',weekday:full?'long':'short'});
 const monthLabel=ym=>fmt(Date.parse(ym+'-01T12:00Z'),{month:'long',year:'numeric'});
 const week=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
-const service={audit:'Brand Audit',advisory:'Executive Advisory'};
+const service={audit:'Brand Audit',advisory:'Executive Advisory',waitlist:'Waitlist'};
 const stages=['New','In review','Follow up','Active','Waitlist','Closed'];
 const today=S.dateKey(REVIEW.now),lastDay=S.addDays(today,42);
 let tz=Intl.DateTimeFormat().resolvedOptions().timeZone||S.zone;
@@ -116,6 +116,7 @@ async function sendAdmin(action,extras={},next=''){
   refresh();render(false);
   if(action==='complete')showDialog('Final decision',applicationSummary(application(extras.id)));
   else if(reply.sent===false)showDialog('Follow-up needed','<p>The decision is saved. Check the client record and retry delivery.</p>'+btn('Close','close','primary'));
+  else if(['sheet-check','sync-copies'].includes(action)&&db.pendingCopies)toast('Check outstanding deliveries.');
   else toast(reply.sent?'Saved and sent.':'Changes saved.');
  }catch(error){
   if(modal.open)modal.close();
@@ -445,12 +446,26 @@ function inboxPerson({person:p,item:r}){
     <span class="avatar">${esc(initials(name))}</span>
     <span class="person-info"><b>${esc(name)}</b><small>${esc(info)}</small></span>${badge(status)}${ico('next')}</button>`;
 }
+function copyAlert(){
+  return db.pendingCopies?`<article class="box products"><div class="product-head"><h3>Submission delivery</h3>${btn('Retry next','sync-copies','secondary')}</div><small>${db.pendingCopies} saved submission(s) still need an email, spreadsheet or waitlist copy. Refresh before retrying.</small></article>`:'';
+}
+function submissionSettings(){
+  const link=db.sheetURL?`<a class="link" href="${esc(db.sheetURL)}" target="_blank" rel="noopener noreferrer">Open Google Sheet</a>`:'';
+  const setup=!db.canCreate?'<a class="link" href="/api/bfd?login=connect">Connect Google Sheets</a>':!db.sheetURL?btn('Create submissions sheet','sheet-create','secondary'):'';
+  return `<article class="box products"><div class="product-head"><h3>Form submissions</h3></div>
+    <p>Waitlist signups, audit requests and advisory applications go to the same sheet. Full responses also go to christian@neilcreative.com.</p>
+    <p>Google Sheets · ${db.sheetReady?'Connected':db.sheetURL?'Check access and column headers':'Setup needed'}</p>
+    <div class="buttonrow">${setup}${link}${db.sheetReady&&!db.tested&&!db.pendingCopies?btn('Check delivery','sheet-check','secondary'):''}</div>
+    ${db.tested?'<small>Test row and email sent</small>':''}
+  </article>`;
+}
 function requestsPage(){
   const applications=applicationItems().sort((a,b)=>advRank[a.item.phase]-advRank[b.item.phase]||b.item.created-a.item.created);
   const lastUpdate=r=>r.cancelledAt||r.withdrawnAt||r.approvedAt||r.declinedAt||r.created;
   const history=itemsWhere(r=>r.type==='audit'&&r.requestedStart&&r.status&&r.status!=='pending').sort((a,b)=>lastUpdate(b.item)-lastUpdate(a.item));
   return `<section class="admin client-admin requests-screen">
     <div class="adminhead"><div>${title('Requests')}<p>${db.published?'Bookings open':'Waitlist on'} · <a class="link" href="/brand-for-demand/book?review=1">Review forms</a></p></div>${btn('Refresh','reload','app-preview')}</div>
+    ${copyAlert()}
     <div class="request-columns">
       ${reviewQueue()}
       ${advisoryList(applications)}
@@ -894,9 +909,10 @@ function availability(){
   const mins=n=>[n,n+' min'];
   return `<section class="admin settings-screen"><div class="adminhead"><div>${title('Settings')}<p>Availability · Eastern Time</p></div>
       ${btn('Refresh','reload','app-preview')}</div>
-    <article class="box products"><div class="product-head"><h3>${db.published?'Bookings open':'Waitlist on'}</h3>${btn(db.published?'Pause bookings':'Open bookings','publish','primary',db.published||db.connected&&db.gmail&&db.payments&&choices().length?'':'disabled')}</div>
+    <article class="box products"><div class="product-head"><h3>${db.published?'Bookings open':'Waitlist on'}</h3>${btn(db.published?'Pause bookings':'Open bookings','publish','primary',db.published||db.connected&&db.gmail&&db.payments&&db.sheetReady&&choices().length?'':'disabled')}</div>
     <p>Google Calendar · ${db.connected?'Connected':'Reconnect'}<br>Gmail · ${db.gmail?'Sending authorized':'Reconnect'}<br>Stripe · ${db.payments?'Prices verified':'Check connection'}</p>
     <a class="link" href="/brand-for-demand/book?review=1">Review forms</a></article>
+    ${copyAlert()}${submissionSettings()}
     ${productPanel()}
     <div class="layout">
       <article class="box rules"><h3>Booking settings</h3><p class="approval-rule">${ico('lock')} Manual approval required</p>
@@ -1027,7 +1043,7 @@ function clientDialog(key='',entry=''){
   const p=db.people.find(p=>p.id===key)||{items:[],stage:'New'};
   const openItem=(entry&&p.items.find(r=>r.id===entry))||p.items[0];
   const history=p.items.map(r=>`<details ${r===openItem?'open':''}><summary>${esc(r.product?.name||service[r.type])} · ${r.phase?advLabel[r.phase]+' · ':r.status?auditLabels[r.status]+' · ':''}${fmt(r.created,{month:'short',day:'numeric'},S.zone)}</summary>
-    ${summary([[r.status==='approved'?'Session':'Requested',r.requestedStart?dateTime(r.requestedStart,S.zone)+' · '+r.length+' min':''],['Business',r.company],...intakeRows(r),[r.type==='audit'?'Goal':'Decision',r.goal]])}
+    ${summary([[r.status==='approved'?'Session':'Requested',r.requestedStart?dateTime(r.requestedStart,S.zone)+' · '+r.length+' min':''],['Business',r.company],...intakeRows(r),[r.question||(r.type==='audit'?'Goal':'Decision'),r.goal]])}
     ${r.status==='approved'&&r.payment?'<p>Paid · '+rate(r.product)+'</p>':r.type==='audit'&&r.delivery==='pending'?btn('Retry delivery','retry','secondary',reviewAttrs(r)):r.status==='approved'?'<p>Awaiting payment · '+rate(r.product)+'</p>'+(r.start>Date.now()?btn('Resend pay link','retry','secondary',reviewAttrs(r)):''):''}
     ${r.phase?advAction('Review application','review',r,'secondary'):''}
     ${r.status==='pending'?btn('Review request','review-audit','secondary',`data-id="${r.id}"`):''}
@@ -1123,6 +1139,9 @@ document.addEventListener('click',e=>{
   }
   if(act==='publish-confirm'&&admin&&view==='settings'&&modal.open)return sendAdmin('publish',{active:true});
   if(act==='logout')return sendAdmin('logout');
+  if(act==='sheet-check'&&admin)return showDialog('Check delivery?',`<p>This sends one labeled test to your sheet and christian@neilcreative.com. It doesn’t create a client or booking.</p><div class="buttonrow">${btn('Send test','check-confirm','primary')}${btn('Cancel','close','link')}</div>`);
+  if(act==='check-confirm'&&admin&&modal.open)return sendAdmin('sheet-check');
+  if(act==='sheet-create'||act==='sync-copies')return sendAdmin(act);
   if(act==='retry')return sendAdmin('retry',{id:d.id});
   if(view==='guest')return guestAction(d);
   if(act?.startsWith('adv-'))return advisorAction(d);

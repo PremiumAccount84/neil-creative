@@ -46,7 +46,7 @@ function authenticated(req,db){
  return token.length===64&&db.sessions?.some(x=>x.until>Date.now()&&x.hash===digest(token))?{email:owner,emailVerified:true,role:'advisor'}:null;
 }
 const googleBase='https://www.googleapis.com/auth/';
-const permissions=['openid','email',...['calendar.freebusy','calendar.events.owned','gmail.send'].map(s=>googleBase+s)];
+const permissions=['openid','email',...['calendar.freebusy','calendar.events.owned','gmail.send','drive.file'].map(s=>googleBase+s)];
 const credentials=()=>!!(env.BFD_GOOGLE_CLIENT_ID&&env.BFD_GOOGLE_CLIENT_SECRET);
 async function call(url,method,body,token){
  const form=body instanceof URLSearchParams;
@@ -82,7 +82,7 @@ async function signIn(req,res,url,store){
  const user=await call('https://openidconnect.googleapis.com/v1/userinfo','GET',null,response.access_token);
  guard(user.email_verified===true&&user.email===owner,'This account has no admin access.',403);
  if(response.refresh_token&&permissions.slice(2).every(s=>String(response.scope).split(' ').includes(s))){db.grant=encrypt(response.refresh_token);db.grantScopes=response.scope}
- guard(db.grant,'Connect Calendar and Gmail to finish setup.',403);
+ guard(db.grant,'Connect Calendar, Gmail and Google Sheets to finish setup.',403);
  const login=newId()+newId();
  db.sessions=[...(db.sessions||[]).filter(x=>x.until>Date.now()).slice(-6),{hash:digest(login),until:Date.now()+7*86400000}];
  await commit();go(adminPath,[setCookie('bfd',login,604800),setCookie('bfd-state','',0)]);
@@ -113,7 +113,8 @@ async function google(db){
    const payload=Buffer.from(['From: Christian Neil Jones <'+owner+'>','To: '+to,'Subject: '+subject,'MIME-Version: 1.0','Content-Type: text/plain; charset=utf-8','Content-Transfer-Encoding: base64','',Buffer.from(text).toString('base64').match(/.{1,72}/g).join('\r\n')].join('\r\n')).toString('base64url');
    await call('https://gmail.googleapis.com/gmail/v1/users/me/messages/send','POST',{raw:payload},result.access_token);
  }
- return {grid,event,mail,gmail:(result.scope||db.grantScopes)?.split(' ').includes(googleBase+'gmail.send')??false};
+ const sheet=(path,body)=>call('https://sheets.googleapis.com/v4/spreadsheets'+path,body?'POST':'GET',body,result.access_token);
+ return {grid,event,mail,sheet,sheets:!!(result.scope||db.grantScopes)?.split(' ').includes(googleBase+'drive.file'),gmail:(result.scope||db.grantScopes)?.split(' ').includes(googleBase+'gmail.send')??false};
 }
 function starts(db,grid,interview=false,now=Date.now()){
  const occupied=items(db).flatMap(r=>r.status==='approved'?[r]:r.interview?[r.interview]:[]);
@@ -148,7 +149,7 @@ function submit(db,b,grid,ip){
   guard(starts(db,grid).includes(b.time),'Please select another available time.',409);
   Object.assign(r,{status:'pending',requestedStart:b.time,length:db.settings.length,timezone:S.zone});
  }else r.phase='applied';
- if(person)person.items.unshift(r);else db.people.unshift({...who,id:newId(),items:[r],stage:'New',notes:'',follow:''});
+ if(person){person.items.unshift(r);if(['Waitlist','Closed'].includes(person.stage))person.stage='New'}else db.people.unshift({...who,id:newId(),items:[r],stage:'New',notes:'',follow:''});
  return r;
 }
 module.exports={S,owner,newId,site,adminPath,bookPath,empty,items,byId,storage,guard,digest,authenticated,signIn,credentials,google,starts,contact,submit,cookie,setCookie};
