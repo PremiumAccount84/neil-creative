@@ -1,7 +1,7 @@
 'use strict';
 const crypto=require('node:crypto'),S=require('./calendar.cjs');
 const owner='christian@neilcreative.com',newId=()=>crypto.randomBytes(16).toString('hex');
-const catalog=[{id:'audit',name:'Brand Audit',amount:50000,flow:'audit',interval:'once'},{id:'advisory',name:'Executive Advisory',amount:250000,flow:'advisory',interval:'month'}];
+const {catalog}=require('./stripe.cjs');
 const site='https://neilcreative.com',adminPath='/brand-for-demand/admin',bookPath='/brand-for-demand/book';
 const env=process.env,redirect=site+'/api/bfd';
 const key='brand-for-demand/records-v1.json';
@@ -21,6 +21,11 @@ async function storage(){
  let etag=res?.blob?.etag;
  guard(etag&&res.statusCode===200,'Storage is not ready.',503);
  const db=await new Response(res.stream).json();
+ // Map the original two unmodified offers to the verified Stripe prices on first read.
+ for(const p of db.products){
+   const original=catalog.find(x=>x.id===p.id&&x.amount===p.amount&&x.interval===p.interval&&x.flow===p.flow&&x.name===p.name);
+   if(original&&!p.price&&p.revision===1)Object.assign(p,original);
+ }
  async function commit(){
   db.version++;
   try{
@@ -28,7 +33,9 @@ async function storage(){
     etag=wrote.etag;
   }catch(e){if(e.name==='BlobPreconditionFailedError')guard(false,'Another update was saved. Refresh and try again.',409);throw e}
  }
- return {db,commit,lockRequest:async(id,fn)=>{const r=byId(db,id);return fn(r,async next=>{Object.assign(r,next);await commit()})},
+ return {db,commit,lockRequest:async(id,fn)=>{const r=byId(db,id);return fn(r,async next=>{Object.assign(r,next);
+   if(r.payment){const person=db.people.find(x=>x.items.includes(r));if(person)person.stage='Active'}
+   await commit()})},
  lockProduct:async(id,fn)=>{const old=db.products.find(x=>x.id===id);return fn(old,async next=>{if(old)Object.assign(old,next);else db.products.push(next);await commit()})}};
 }
 const digest=v=>crypto.createHash('sha256').update(v).digest('hex');
@@ -74,7 +81,7 @@ async function signIn(req,res,url,store){
  const response=await tokenExchange({grant_type:'authorization_code',code:params.get('code'),redirect_uri:redirect});
  const user=await call('https://openidconnect.googleapis.com/v1/userinfo','GET',null,response.access_token);
  guard(user.email_verified===true&&user.email===owner,'This account has no admin access.',403);
- if(response.refresh_token&&permissions.slice(2).every(s=>response.scope.split(' ').includes(s)))db.grant=encrypt(response.refresh_token);
+ if(response.refresh_token&&permissions.slice(2).every(s=>String(response.scope).split(' ').includes(s))){db.grant=encrypt(response.refresh_token);db.grantScopes=response.scope}
  guard(db.grant,'Connect Calendar and Gmail to finish setup.',403);
  const login=newId()+newId();
  db.sessions=[...(db.sessions||[]).filter(x=>x.until>Date.now()).slice(-6),{hash:digest(login),until:Date.now()+7*86400000}];
@@ -106,7 +113,7 @@ async function google(db){
    const payload=Buffer.from(['From: Christian Neil Jones <'+owner+'>','To: '+to,'Subject: '+subject,'MIME-Version: 1.0','Content-Type: text/plain; charset=utf-8','Content-Transfer-Encoding: base64','',Buffer.from(text).toString('base64').match(/.{1,72}/g).join('\r\n')].join('\r\n')).toString('base64url');
    await call('https://gmail.googleapis.com/gmail/v1/users/me/messages/send','POST',{raw:payload},result.access_token);
  }
- return {grid,event,mail};
+ return {grid,event,mail,gmail:(result.scope||db.grantScopes)?.split(' ').includes(googleBase+'gmail.send')??false};
 }
 function starts(db,grid,interview=false,now=Date.now()){
  const occupied=items(db).flatMap(r=>r.status==='approved'?[r]:r.interview?[r.interview]:[]);

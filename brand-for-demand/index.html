@@ -1461,6 +1461,32 @@
 <script>
 fetch('/api/bfd?status=1',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{
  if(!data?.open)return;
+ // The waitlist stays intact until the advisor explicitly opens bookings.
+ const setText=(selector,text)=>document.querySelectorAll(selector).forEach(node=>node.textContent=text);
+ for(const p of data.products.filter(p=>['audit','advisory'].includes(p.id))){
+  const key=p.id,monthly=p.interval==='month';
+  const fee=(p.amount/100).toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:p.amount%100?2:0});
+  const suffix=monthly?' per month':' one time';
+  setText('#'+key+'-title',p.name);
+  setText('#'+key+' .price strong',fee);
+  setText('#'+key+' .price small',suffix.trim());
+  setText('#process-'+key+' .process-action p',fee+suffix);
+  setText('a[href="#'+key+'"] span small',p.name+' · '+fee+suffix);
+  setText('a[href="#'+key+'"] > span:not(:has(small))',fee+(monthly?'/mo':' once'));
+  const steps=p.flow==='audit'?[
+   ['Request a time.','Choose a time and share your main business priority.'],
+   ['Wait for approval.','I’ll review your request. If approved, you’ll get a Google Meet invitation and a personal payment link.'],
+   ['Know what to fix first.','We’ll compare what your brand promises with what customers get and agree on the first change.']
+  ]:[
+   ['Apply for an interview.','Tell me about your business and the decision you’re facing.'],
+   ['Talk it through.','If invited, you’ll receive a private link to schedule a free 30-minute interview.'],
+   ['Get a decision.','If accepted, you’ll receive a personal link to pay '+fee+suffix+'.'+(monthly?' Your subscription renews monthly until canceled.':'')]
+  ];
+  steps.forEach(([heading,detail],i)=>{
+    const row='#process-'+key+' .steps li:nth-child('+(i+1)+') ';
+    setText(row+'h3',heading);setText(row+'p',detail);
+  });
+ }
  for(const link of document.querySelectorAll('a[data-book]')){
   const key=link.dataset.book;
   if(!['apply','audit','advisory'].includes(key))continue;
@@ -1469,7 +1495,7 @@ fetch('/api/bfd?status=1',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d
   link.removeAttribute('aria-haspopup');
   link.href='/brand-for-demand/book'+(key==='apply'?'':'?service='+key);
   const t=Array.from(link.childNodes).find(x=>x.nodeType===3&&x.textContent.trim());
-  if(t)t.textContent=(key==='audit'?'Request an audit':key==='advisory'?'Apply now':'View services')+' ';
+  if(t)t.textContent=(key==='apply'?'View services':data.products.find(p=>p.id===key).flow==='audit'?'Request a time':'Apply now')+' ';
  }
 }).catch(()=>{});
 </script>

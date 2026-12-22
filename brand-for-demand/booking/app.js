@@ -3,17 +3,19 @@
  'use strict';
  const params=new URLSearchParams(location.search),admin=location.pathname.endsWith('/admin'),invite=location.hash.match(/^#interview\/([0-9a-f]{32})\/([0-9a-f]{64})$/);
  const endpoint='/api/bfd',home='/brand-for-demand',bookURL=home+'/book';
+ const reviewMode=!admin&&!invite&&params.has('review');
  const base=document.querySelector('#main');
  function landing(heading,message,link=home,cta='Back to Brand for Demand'){
    base.innerHTML=`<section class="guest-area"><div class="guest-card"><span class="adv-kicker">Brand for Demand</span><h2>${heading}</h2><p>${message}</p><a class="primary adv-link" href="${link}">${cta}</a></div></section>`;
  }
  async function api(data){
-   const response=await fetch(endpoint+(!data&&admin?'?admin=1':''),{cache:'no-store',...(data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});
+   const response=await fetch(endpoint+(!data?(admin?'?admin=1':reviewMode?'?review=1':''):''),{cache:'no-store',...(data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});
    const result=await response.json();
    if(!response.ok&&!result.login)throw new Error(result.error||'Please refresh and try again.');
    return result;
  }
  const invitation=invite?{id:invite[1],token:invite[2]}:null;
+ if(!admin&&!invite&&!reviewMode&&params.get('return')==='checkout')return landing('Thank you','You can close this page. We’ll verify your payment with Stripe. For questions, email christian@neilcreative.com.');
  let initial;
  try{
    initial=await api(!admin&&invite?{action:'invitation',...invitation}:null);
@@ -22,6 +24,7 @@
    if(initial.configured)return landing('Advisor sign-in','Use your Neil Creative Google account to manage requests and availability.',endpoint+'?login=1','Continue with Google');
    return landing('Advisor setup','Google sign-in is pending. Client records are private and the waitlist is open.');
  }
+ if(reviewMode&&!initial.review)return landing('Advisor sign-in required','Sign in and select Review forms to test the booking experience.',home+'/admin','Go to admin');
  if(!admin&&!invite&&!initial.open)return landing('Join the waitlist','We’ll email you when booking opens. Choose your service on the main page.',home+'#services','View services');
  if(!admin&&invite)initial={...initial,products:[initial.product]};
  const REVIEW={now:initial.now,grid:initial.grid};
@@ -80,7 +83,7 @@ function productPanel(){
   <div class="product-head"><h3>Products</h3>${btn(ico('plus')+'Add product','product-new','primary')}</div>
   ${choices().map(row).join('')||'<p>There are no products on your booking menu.</p>'}
   ${past.length?`<details><summary>Removed products (${past.length})</summary>${past.map(row).join('')}</details>`:''}
-  <small class="product-note">${ico('card')}<span>Payments off · No charges or payment links.<br>Product changes apply to this booking menu.</span></small>
+  <small class="product-note">${ico('card')}<span>${db.payments?'Stripe connected · Cards and Apple Pay on eligible devices':'Check Stripe connection'}<br>Payment links go out only after approval. Removing a product hides it from new requests and keeps existing subscriptions.</span></small>
  </article>`;
 }
 function openProduct(p){
@@ -146,7 +149,9 @@ function advisorAction(d){
   return showDialog('Deny application?',`<p>${esc(r.name)} will receive a decision email.</p><div class="buttonrow">${advAction('Confirm denial','deny-confirm',r)}${btn('Cancel','close','link')}</div>`);
  }
  if(d.act==='adv-deny-confirm'&&confirmDeny===r.id&&modal.open)return sendAdmin('deny',{id:r.id});
- const action={'adv-accept':'accept','adv-invite':'invite','adv-complete':'complete','adv-message':'retry'}[d.act];
+ if(d.act==='adv-accept'&&r.phase==='interviewed')return showDialog('Accept client?',`<p>Send ${esc(r.name)} a private payment link for ${rate(r.product)}?${r.product.interval==='month'?' Billing renews monthly once they subscribe.':''}</p><div class="buttonrow">${advAction('Send pay link','accept-confirm',r)}${btn('Cancel','close','link')}</div>`);
+ if(d.act==='adv-accept-confirm'&&modal.open)return sendAdmin('accept',{id:r.id});
+ const action={'adv-invite':'invite','adv-complete':'complete','adv-message':'retry'}[d.act];
  if(action)return sendAdmin(action,{id:r.id});
 }
 async function submitReview(){
@@ -157,7 +162,8 @@ async function submitReview(){
  if(view==='audit'&&!time){jumpTo('calendar');return render()}
  busy=true;document.body.classList.add('saving');
  try{
-   await api({action:'submit',data,product:p.id,revision:p.revision,time});
+   const result=await api({action:'submit',data,product:p.id,revision:p.revision,time,review:reviewMode});
+   if(reviewMode&&!result.review)throw Error('Sign in again to review the form.');
    step[view]++;a={};q={};render();
  }catch(error){
    if(view==='audit'){
@@ -190,7 +196,7 @@ function chooseProduct(id){
  const p=choices().find(x=>x.id===id);if(!p||isAdmin())return;
  if(offer(p.flow)?.id!==p.id){
   step[p.flow]=0;editMode[p.flow]=false;
-  if(p.flow==='audit'){a={};time=null;chosen=null;rememberRequest('')}else {q={};applicationId=''}
+  if(p.flow==='audit'){a={};time=null;chosen=null;requestId=''}else {q={};applicationId=''}
  }
  chosenProducts[p.flow]=p.id;
  if(view===p.flow)render();else switchView(p.flow);
@@ -257,8 +263,8 @@ function queueAction(id,act){
   if(act==='queue-decline')return decisionPrompt(id,'declined');
   refresh();
   if(r.length!==db.settings.length||!slots.includes(r.requestedStart))return showRequest(id);
-  showDialog('Approve booking?',`<p>Reserve ${esc(dateTime(r.requestedStart,S.zone))} for ${esc(r.name||person.name)}’s ${caption(r.product||originals[0])}?</p>
-    <div class="buttonrow">${btn('Approve booking','approve-audit','primary',`data-id="${esc(id)}"`)}${btn('Go back','close','link')}</div>`);
+  showDialog('Approve booking?',`<p>Reserve ${esc(dateTime(r.requestedStart,S.zone))} for ${esc(r.name||person.name)}’s ${caption(r.product||originals[0])}? This sends a calendar invitation and a personal payment link.</p>
+    <div class="buttonrow">${btn('Approve & send pay link','approve-audit','primary',`data-id="${esc(id)}"`)}${btn('Go back','close','link')}</div>`);
 }
 
 
@@ -275,7 +281,7 @@ function showRequest(id){
     ${open?'':'<p class="unavailable" role="alert">This time or session length is no longer available. Update your hours or decline the request so the client can choose another time.</p>'}
     ${summary([...intakeRows(r),['Goal',r.goal]])}
     <div class="decision-bar">${btn('Decline','decline-prompt','secondary',`data-id="${esc(id)}"`)}
-      ${btn(ico('check')+'Approve booking','approve-audit','primary',`data-id="${esc(id)}" ${open?'':'disabled'}`)}</div></div>`;
+      ${btn(ico('check')+'Approve & send pay link','approve-audit','primary',`data-id="${esc(id)}" ${open?'':'disabled'}`)}</div></div>`;
   reviewId=id;
   showDialog('Review request',body);
 }
@@ -288,7 +294,7 @@ function decisionPrompt(id,kind){
   const fromQueue=!modal.open;
   const when=esc(dateTime(r.requestedStart,admin?S.zone:r.timezone||tz));
   if(kind==='declined'&&admin&&reviewId===id&&r.status==='pending'){
-    showDialog('Decline this request?',`<p>${esc(r.name||person.name)}’s request for ${when} will be marked declined. No session will be booked.</p>
+    showDialog('Decline this request?',`<p>${esc(r.name||person.name)}’s request for ${when} will be marked declined. They’ll receive a decision email. No session will be booked.</p>
       <div class="buttonrow">${btn('Decline request','decline-audit','primary',`data-id="${esc(id)}"`)}${btn('Go back',fromQueue?'close':'review-audit','link',`data-id="${esc(id)}"`)}</div>`);
   }else if(kind==='withdrawn'&&owner&&r.status==='pending'){
     showDialog('Withdraw your request?',`<p>This removes your request for ${when} from Christian’s queue.</p><div class="buttonrow">${btn('Withdraw request','withdraw-ok','primary',`data-id="${esc(id)}"`)}${btn('Keep request','close','link')}</div>`);
@@ -324,9 +330,9 @@ Object.assign(paths,{
   card:'<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 9h20M6 15h4"/>'
 });
 
-const advLabel={applied:'New application',invited:'Interview invited',scheduled:'Interview booked',interviewed:'Final decision',accepted:'Accepted',screenedOut:'Interview denied',declined:'Not accepted'};
-const advShort={applied:'Applied',invited:'Invited',scheduled:'Interview',interviewed:'Decision',accepted:'Accepted',screenedOut:'Denied',declined:'Denied'};
-const advRank={applied:0,interviewed:0,scheduled:1,invited:2,accepted:3,screenedOut:4,declined:4};
+const advLabel={applied:'New application',invited:'Interview invited',scheduled:'Interview booked',interviewed:'Final decision',payment:'Awaiting payment',paid:'Paid',accepted:'Accepted',screenedOut:'Interview denied',declined:'Not accepted'};
+const advShort={applied:'Applied',invited:'Invited',scheduled:'Interview',interviewed:'Decision',payment:'Awaiting payment',paid:'Paid',accepted:'Accepted',screenedOut:'Denied',declined:'Denied'};
+const advRank={applied:0,interviewed:0,scheduled:1,invited:2,payment:2,paid:3,accepted:3,screenedOut:4,declined:4};
 const interviewMinutes=30;
 let applicationId='',linkRoute='',slotDay='',slotChoice=0,payMethod='',confirmDeny='';
 const applicationItems=()=>itemsWhere(r=>r.type==='advisory'&&r.id&&Object.hasOwn(advLabel,r.phase));
@@ -348,12 +354,15 @@ function advisoryControls(r){
     case 'applied':return deny+advAction('Invite to interview','invite',r);
     case 'invited':return advAction(ico('email')+'Resend invitation','message',r,'secondary');
     case 'scheduled':return r.interview.end<=Date.now()?advAction(ico('check')+'Interview complete','complete',r):'';
-    case 'interviewed':return deny+advAction('Accept client','accept',r);
+    case 'interviewed':return deny+advAction('Accept & send pay link','accept',r);
+    case 'payment':return advAction('Resend pay link','message',r,'secondary');
     default:return '';
   }
 }
 function advisoryLine(r){
   if(r.phase==='scheduled')return dateTime(r.interview.start,S.zone)+' · '+r.interview.length+' min';
+  if(r.phase==='paid')return 'Paid · '+rate(r.product);
+  if(r.phase==='payment')return (r.delivery==='pending'?'Check delivery':'Awaiting payment')+' · '+rate(r.product);
   if(r.phase==='accepted')return 'Accepted · Next steps by email';
   if(r.phase==='invited')return 'Waiting for a time selection';
   if(r.phase==='interviewed')return 'Interview complete · '+rate(r.product);
@@ -390,7 +399,7 @@ function interviewPage(pair){
   const starts=availableInterviews(),groups={};
   for(const t of starts)(groups[S.dateKey(t,tz)]??=[]).push(t);
   const days=Object.keys(groups);
-  if(!days.length)return receipt('No open times','Please check back for new interview times.',btn('Back to requests','adv-return'));
+  if(!days.length)return receipt('No open times','Please check back for new interview times.',btn('Exit','adv-return'));
   if(!groups[slotDay])slotDay=days[0];
   if(!groups[slotDay].includes(slotChoice))slotChoice=0;
   const index=days.indexOf(slotDay),base=Math.floor(index/5)*5;
@@ -403,7 +412,7 @@ function interviewPage(pair){
     <div class="interview-dates">${dates}</div>
     <small>Times shown in ${esc(shortZone(tz))} · ${zoneName(groups[slotDay][0],tz)}</small>
     <div class="interview-times">${groups[slotDay].map(t=>btn(timeText(t,tz),'adv-time','time-option',`data-start="${t}" aria-pressed="${t===slotChoice}"`)).join('')}</div>
-    ${btn(slotChoice?'Confirm '+timeText(slotChoice,tz):'Confirm interview','adv-book','primary',slotChoice?'':'disabled')}
+    ${btn(slotChoice?'Confirm '+timeText(slotChoice,tz):'Confirm interview','adv-book','primary',slotChoice?'':'disabled')}${btn('Exit','adv-return','link')}
     </section>`;
 }
 function appNavigation(){
@@ -417,7 +426,8 @@ function chrome(){
   const admin=isAdmin(),services=choices();
   const tabs=admin||!services.length?'':`<nav class="tabs" aria-label="Services">${services.map(p=>`<button data-product="${esc(p.id)}" data-view="${p.flow}" aria-pressed="${p.id===selectedProduct()?.id}">${ico(p.flow==='audit'?'calendar':'file')}${esc(p.name)}</button>`).join('')}</nav>`;
   $('#navigation').innerHTML=`<div class="nav${admin?' admin-nav':''}"><div class="brand">Brand <i>for</i> Demand</div>
-    ${tabs}<a class="switch" href="${admin?bookURL:home}">${ico('x')}${admin?'Exit admin':'Exit'}</a></div>`;
+    ${tabs}<a class="switch" href="${reviewMode?home+'/admin':home}">${ico('x')}${admin?'Exit admin':reviewMode?'Back to admin':'Exit'}</a></div>`;
+  if(reviewMode)$('#navigation').innerHTML+='<div style="background:#202018;color:#fff;text-align:center;padding:8px 12px;font-size:13px;line-height:1.35"><strong style="color:#e6ff54">Advisor preview</strong> · No emails, charges or saved requests</div>';
   $('#foot').innerHTML=admin?appNavigation():'<span>Neil Creative</span><span>Approval required</span>';
 }
 function pendingLink(){
@@ -429,7 +439,7 @@ function itemsWhere(test){
 }
 function inboxPerson({person:p,item:r}){
   const name=r.name||p.name,advisory=r.type==='advisory';
-  const status=advisory?p.stage:auditLabels[r.status];
+  const status=advisory?p.stage:r.payment?'Paid':r.delivery==='pending'?'Retry delivery':r.status==='approved'?'Awaiting payment':auditLabels[r.status];
   const info=advisory?[r.company||r.industry||'Executive Advisory',fmt(r.created,{month:'short',day:'numeric'},S.zone)].join(' · '):dateTime(r.requestedStart,S.zone);
   return `<button class="inbox-person" type="button" data-client="${esc(p.id)}" data-entry="${esc(r.id||'')}">
     <span class="avatar">${esc(initials(name))}</span>
@@ -440,7 +450,7 @@ function requestsPage(){
   const lastUpdate=r=>r.cancelledAt||r.withdrawnAt||r.approvedAt||r.declinedAt||r.created;
   const history=itemsWhere(r=>r.type==='audit'&&r.requestedStart&&r.status&&r.status!=='pending').sort((a,b)=>lastUpdate(b.item)-lastUpdate(a.item));
   return `<section class="admin client-admin requests-screen">
-    <div class="adminhead"><div>${title('Requests')}</div>${btn('Refresh','reload','app-preview')}</div>
+    <div class="adminhead"><div>${title('Requests')}<p>${db.published?'Bookings open':'Waitlist on'} · <a class="link" href="/brand-for-demand/book?review=1">Review forms</a></p></div>${btn('Refresh','reload','app-preview')}</div>
     <div class="request-columns">
       ${reviewQueue()}
       ${advisoryList(applications)}
@@ -796,7 +806,7 @@ function review(){
     ${audit?auditInfo():''}
     <div class="review-list">${rows}</div>
     ${!audit&&offer('audit')&&data.budget==='Not right now'?`<p class="muted">You can still apply or start with ${btn(caption(offer('audit')),'alternative','link')}.</p>`:''}
-    <div class="final-actions">${audit?'<small>'+caption(selectedProduct())+' · Your time is confirmed only after Christian approves it. No payment now.</small>':'<small>No payment to apply.</small>'}${submit(audit?'Submit request':'Submit application')}</div></div>
+    <div class="final-actions">${audit?'<small>'+caption(selectedProduct())+' · Your time is confirmed only after Christian approves it. No payment now.</small>':'<small>'+caption(selectedProduct())+' · No payment to apply.'+(selectedProduct().interval==='month'?' After the interview and approval, you can start a subscription that renews monthly until canceled.':'')+'</small>'}${submit(reviewMode?'Test submission':audit?'Submit request':'Submit application')}</div></div>
   </form>`;
 }
 function clientScreen(){
@@ -804,6 +814,7 @@ function clientScreen(){
   if(key==='calendar')return calendar();
   if(key==='review')return review();
   if(key!=='done')return intake();
+  if(reviewMode)return receipt('Test complete','Your answers passed validation. Nothing was saved, sent or booked.','<a class="primary adv-link" href="/brand-for-demand/admin">Back to admin</a>');
   return receipt(view==='advisory'?'Application received':'Request received',view==='advisory'?'Christian will review your application and email you about next steps.':'Your time is pending approval. Christian will email you when he reviews your request.','<a class="primary adv-link" href="/brand-for-demand">Done</a>');
 }
 function selectAnswer(key,index){
@@ -883,12 +894,13 @@ function availability(){
   const mins=n=>[n,n+' min'];
   return `<section class="admin settings-screen"><div class="adminhead"><div>${title('Settings')}<p>Availability · Eastern Time</p></div>
       ${btn('Refresh','reload','app-preview')}</div>
-    <article class="box products"><div class="product-head"><h3>${db.published?'Bookings open':'Waitlist on'}</h3>${btn(db.published?'Pause bookings':'Open bookings','publish','primary')}</div>
-    <small>${db.connected?'Google Calendar and email connected.':'Reconnect your Google account before accepting requests.'}</small></article>
+    <article class="box products"><div class="product-head"><h3>${db.published?'Bookings open':'Waitlist on'}</h3>${btn(db.published?'Pause bookings':'Open bookings','publish','primary',db.published||db.connected&&db.gmail&&db.payments&&choices().length?'':'disabled')}</div>
+    <p>Google Calendar · ${db.connected?'Connected':'Reconnect'}<br>Gmail · ${db.gmail?'Sending authorized':'Reconnect'}<br>Stripe · ${db.payments?'Prices verified':'Check connection'}</p>
+    <a class="link" href="/brand-for-demand/book?review=1">Review forms</a></article>
     ${productPanel()}
     <div class="layout">
       <article class="box rules"><h3>Booking settings</h3><p class="approval-rule">${ico('lock')} Manual approval required</p>
-        <div class="connection">${ico('calendar')}<div><b>Google Calendar</b><span>christian@neilcreative.com</span><small>${db.connected?'Connected':'<a href="/api/bfd?login=connect">Reconnect Google</a>'}</small></div></div>
+        <div class="connection">${ico('calendar')}<div><b>Google Calendar</b><span>christian@neilcreative.com</span><small>${db.connected&&db.gmail?'Connected':'<a href="/api/bfd?login=connect">Reconnect Google</a>'}</small></div></div>
         <div class="pair">
           ${setting('length','Session length',[30,45,60,75,90,120].map(mins))}
           ${setting('buffer','Buffer after',[0,15,30,45,60].map(mins))}
@@ -1007,7 +1019,7 @@ function crm(){
     <select id="stage" aria-label="Status">${selectOpts([['','All statuses'],['Pending','Pending approval'],'Booked','Declined','Withdrawn','Cancelled',...stages],stage)}</select>
     </div>
     <div id="queue">${queue()}</div></article>
-    <div class="crmfoot"><a class="link" href="/brand-for-demand/book">Back to client view</a></div>
+    <div class="crmfoot"><a class="link" href="/brand-for-demand/book?review=1">Review forms</a></div>
   </section>`;
 }
 function clientDialog(key='',entry=''){
@@ -1016,7 +1028,7 @@ function clientDialog(key='',entry=''){
   const openItem=(entry&&p.items.find(r=>r.id===entry))||p.items[0];
   const history=p.items.map(r=>`<details ${r===openItem?'open':''}><summary>${esc(r.product?.name||service[r.type])} · ${r.phase?advLabel[r.phase]+' · ':r.status?auditLabels[r.status]+' · ':''}${fmt(r.created,{month:'short',day:'numeric'},S.zone)}</summary>
     ${summary([[r.status==='approved'?'Session':'Requested',r.requestedStart?dateTime(r.requestedStart,S.zone)+' · '+r.length+' min':''],['Business',r.company],...intakeRows(r),[r.type==='audit'?'Goal':'Decision',r.goal]])}
-    ${r.status==='approved'&&r.delivery==='pending'?btn('Retry invitation','retry','secondary',reviewAttrs(r)):''}
+    ${r.status==='approved'&&r.payment?'<p>Paid · '+rate(r.product)+'</p>':r.type==='audit'&&r.delivery==='pending'?btn('Retry delivery','retry','secondary',reviewAttrs(r)):r.status==='approved'?'<p>Awaiting payment · '+rate(r.product)+'</p>'+(r.start>Date.now()?btn('Resend pay link','retry','secondary',reviewAttrs(r)):''):''}
     ${r.phase?advAction('Review application','review',r,'secondary'):''}
     ${r.status==='pending'?btn('Review request','review-audit','secondary',`data-id="${r.id}"`):''}
   </details>`).join('');
@@ -1102,9 +1114,14 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button,a[data-act]');if(!b||b.disabled)return;
   const d=b.dataset,act=d.act;
   if(busy)return;
-  if(act==='exit')return location.assign(home);
+  if(act==='exit')return location.assign(reviewMode?home+'/admin':home);
   if(act==='reload')return location.reload();
-  if(act==='publish')return sendAdmin('publish',{active:!db.published});
+  if(act==='publish'&&admin){
+    if(db.published)return sendAdmin('publish',{active:false});
+    if(changed)return toast('Save your hours before opening bookings.');
+    return showDialog('Open public bookings?',`<p>This replaces the waitlist for active services. Visitors can submit real requests. You’ll still approve each booking and payment link.</p><div class="buttonrow">${btn('Open to the public','publish-confirm','primary')}${btn('Keep waitlist','close','link')}</div>`);
+  }
+  if(act==='publish-confirm'&&admin&&view==='settings'&&modal.open)return sendAdmin('publish',{active:true});
   if(act==='logout')return sendAdmin('logout');
   if(act==='retry')return sendAdmin('retry',{id:d.id});
   if(view==='guest')return guestAction(d);

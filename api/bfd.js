@@ -1,6 +1,23 @@
 'use strict';
 const {S,owner,newId,site,adminPath,bookPath,items,byId,storage,guard,digest,authenticated,signIn,credentials,google,starts,contact,submit,cookie,setCookie}=require('./_bfd/core.cjs');
 const env=process.env;
+const {production}=require('./_bfd/stripe.cjs');
+const billing=store=>production({store,requireAdvisor:async actor=>actor});
+const configured=()=>!!(env.BFD_STRIPE_SECRET_KEY&&env.BFD_STRIPE_WEBHOOK_SECRET);
+async function paymentReady(store){
+ if(!configured())return false;
+ try{return await billing(store).validateCatalog(store.db.products)}
+ catch(e){console.error('Catalog check failed',e.type||e.name,e.code||'');return false}
+}
+async function rawEvent(req){
+ const body=Object.getOwnPropertyDescriptor(req,'body')?.value;
+ if(Buffer.isBuffer(body)||typeof body==='string')return bytes(req,1048576);
+ const chunks=[];let total=0;
+ for await(const value of req){
+  total+=value.length;guard(total<=1048576,'Webhook too large.',413);chunks.push(Buffer.from(value));
+ }
+ return Buffer.concat(chunks);
+}
 const pub=({id,name,amount,flow,interval,revision})=>({id,name,amount,flow,interval,revision,active:true});
 async function bytes(req,max){
  if(Buffer.isBuffer(req.body)){guard(req.body.length<=max);return req.body}
@@ -13,7 +30,7 @@ const current=(db,b)=>guard(db.version===b.version,'Please refresh. Another chan
 function recipientLink(r){
  return site+bookPath+'#interview/'+r.id+'/'+r.invite;
 }
-async function deliver(store,r,g){
+async function deliver(store,r,g,auth){
  const {commit}=store;
  const send=async(subject,msg)=>g.mail(r.email,subject,'Hi '+r.firstName+',\n\n'+msg+'\n\nChristian Neil Jones\nNeil Creative');
  if(r.status==='approved'||r.phase==='scheduled'){
@@ -21,8 +38,15 @@ async function deliver(store,r,g){
  }
  if(r.phase==='invited'){
   await send('Your Brand for Demand interview','I’d like to hear more about your business. Choose a time for a free 30-minute interview here.\n\n'+recipientLink(r));
- }else if(r.phase==='accepted'){
-  await send('Your application has been accepted','I’d love to work with you. Your application for '+r.product.name+' has been accepted. I’ll follow up with next steps.');
+ }else if((r.phase==='payment'||r.status==='approved')&&!r.payment){
+  const url=await billing(store).checkout(auth,r.id);
+  const price=(r.product.amount/100).toLocaleString('en-US',{style:'currency',currency:'USD'});
+  const when=r.type==='audit'?new Date(r.start).toLocaleString('en-US',{timeZone:S.zone,dateStyle:'full',timeStyle:'short'})+' Eastern time':'';
+  await send(r.type==='audit'?'Your booking has been approved':'Welcome to Executive Advisory',
+    (when?'Your session is confirmed for '+when+'. Your calendar invitation includes a Google Meet link.':'I’d love to work with you. You’re accepted.')+
+    '\n\n'+r.product.name+' · '+price+(r.product.interval==='month'?' per month. Your subscription automatically renews each month until cancelled.':' one time.')+
+    '\n\nUse this personal link to pay securely by card or Apple Pay where available.\n'+url+
+    '\n\nIf the link expires, reply to this email for a new one.');
  }else if(['declined','screenedOut'].includes(r.phase)||r.status==='declined'){
   await send('An update on your request','Thank you for your interest in '+r.product.name+'. I’m unable to move forward with this request.');
  }
@@ -32,7 +56,20 @@ async function perform(req,res){
  const url=new URL(req.url,site),q=url.searchParams;
  const send=(data,code=200)=>{res.statusCode=code;res.setHeader('Content-Type','application/json');res.end(JSON.stringify(data))};
  guard(env.VERCEL_ENV==='production','Booking is available only on Neil Creative.',503);
- guard(!q.has('event'),'Payments are disabled.',404);
+ if(q.has('event')){
+  guard(q.get('event')==='stripe'&&configured()&&req.method==='POST','Not found.',404);
+  const signature=req.headers['stripe-signature'];
+  guard(signature,'Signature required.',400);
+  const raw=await rawEvent(req);
+  // Reject invalid requests before reading any client data.
+  const Stripe=require('stripe');
+  let event;
+  try{event=new Stripe(env.BFD_STRIPE_SECRET_KEY).webhooks.constructEvent(raw,signature,env.BFD_STRIPE_WEBHOOK_SECRET)}
+  catch{guard(false,'Invalid signature.',400)}
+  if(event.type!=='checkout.session.completed'||!event.data?.object?.metadata?.bfd_request)return send({ignored:true});
+  const received=await billing(await storage()).receive(raw,signature);
+  return send({received:!!(received.paid||received.duplicate)});
+ }
  if(req.method==='POST')guard(req.headers.origin===site&&req.headers['content-type']?.split(';')[0]==='application/json','Invalid origin.',403);
  if(req.method==='GET'&&q.has('admin')&&!cookie(req,'bfd'))return send({login:true,configured:credentials()},401);
  const store=await storage(),{db,commit}=store;
@@ -43,28 +80,36 @@ async function perform(req,res){
  }
  if(req.method==='GET'&&q.has('status')){
   const connected=!!(db.grant&&credentials());
-  return send({storage:true,google:connected,payments:false,open:!!(db.published&&connected),
+  return send({storage:true,google:connected,payments:configured(),open:!!(db.published&&connected&&configured()),
     products:db.published?db.products.filter(p=>p.active).map(pub):[]});
  }
  if(req.method==='GET'&&q.has('admin')){
   if(!auth)return send({login:true,configured:credentials()},401);
-  const connected=await google(db).then(g=>g.grid()).catch(()=>null);
+  const g=await google(db).catch(()=>null);
+  const connected=g?await g.grid().catch(()=>null):null;
+  const payments=await paymentReady(store);
 
-  return send({now:Date.now(),grid:connected,settings:db.settings,products:db.products,people:db.people,version:db.version,published:db.published,connected:!!connected,payments:false});
+  return send({now:Date.now(),grid:connected,settings:db.settings,products:db.products,people:db.people,version:db.version,published:db.published,connected:!!connected,gmail:!!g?.gmail,payments});
  }
  if(req.method==='GET'){
-  if(!db.published||!db.grant)return send({open:false});
+  const review=q.has('review')&&!!auth;
+  if((!review&&!db.published)||!db.grant)return send({open:false});
+  if(q.has('review')&&!auth)return send({open:false});
   const g=await google(db),grid=await g.grid();
-  return send({open:true,now:Date.now(),length:db.settings.length,window:db.settings.window,products:db.products.filter(p=>p.active).map(pub),times:starts(db,grid)});
+  return send({open:true,review,now:Date.now(),length:db.settings.length,window:db.settings.window,products:db.products.filter(p=>p.active).map(pub),times:starts(db,grid)});
  }
  guard(req.method==='POST','Method not supported.',405);
  if(req.headers['content-length'])guard(Number(req.headers['content-length'])<=48000,'Body too large.',413);
  const b=req.body&&typeof req.body==='object'&&!Buffer.isBuffer(req.body)?req.body:JSON.parse((await bytes(req,48000)).toString());
  guard(b&&typeof b.action==='string');
  if(b.action==='submit'){
-  guard(db.published,'Bookings are temporarily closed.',409);
+  const review=b.review===true;
+  if(review)guard(auth,'Sign in to test this form.',401);
+  else guard(db.published&&configured(),'Bookings are temporarily closed.',409);
   const g=await google(db),grid=await g.grid();
-  const r=submit(db,b,grid,req.headers['x-vercel-forwarded-for']||req.headers['x-real-ip']||'unknown');
+  if(review&&db.products.find(p=>p.id===b.product)?.flow==='audit')guard(starts(db,grid).includes(b.time),'Please select another available time.',409);
+  const r=submit(review?{...db,people:[],rates:[]}:db,b,grid,req.headers['x-vercel-forwarded-for']||req.headers['x-real-ip']||'unknown');
+  if(review)return send({ok:true,review:true});
   if(r){
    await commit();
    await g.mail(owner,'New Brand for Demand request','A new '+r.product.name+' request is ready for review.\n\n'+site+adminPath).catch(()=>console.error('Owner notification pending'));
@@ -78,7 +123,7 @@ async function perform(req,res){
   if(b.action==='invitation')return send({times,product:pub(r.product),now:Date.now()});
   guard(times.includes(b.time),'Choose a new time. This time is unavailable.',409);
   r.interview={start:b.time,end:b.time+30*S.minute,length:30,timezone:S.zone};r.phase='scheduled';delete r.invite;r.delivery='pending';
-  await commit();let sent=true;try{await deliver(store,r,g,null,null)}catch{sent=false}
+  await commit();let sent=true;try{await deliver(store,r,g,null)}catch{sent=false}
   return send({ok:true,sent});
  }
  guard(auth,'Sign in to continue.',401);
@@ -91,7 +136,9 @@ async function perform(req,res){
   guard(S.valid(b.settings),'Check availability settings.');db.settings=b.settings;await commit();return send({ok:true});
  }
  if(b.action==='publish'){
-  if(b.active===true){await (await google(db)).grid()}
+  if(b.active===true){
+   const g=await google(db);await g.grid();guard(g.gmail&&db.products.some(p=>p.active)&&await paymentReady(store),'Check email, active products and Stripe before opening bookings.',409)
+  }
   db.published=b.active===true;await commit();return send({ok:true});
  }
  if(b.action==='client'){
@@ -112,16 +159,8 @@ async function perform(req,res){
   if(op.action==='edit'||op.action==='create')guard(typeof op.name==='string'&&!/[\r\n]/.test(op.name)&&!db.products.some(p=>p.active&&p.id!==op.id&&p.name.toLowerCase()===op.name.toLowerCase()),'Choose a unique product name.');
   const old=db.products.find(p=>p.id===op.id);
   guard((op.action==='create'?!old:old)&&(old?.revision||0)===op.revision,'Reload the product list.',409);
-  if(op.action==='archive'||op.action==='restore'){
-   if(op.action==='restore')guard(!db.products.some(p=>p.active&&p.name.toLowerCase()===old.name.toLowerCase()),'Rename the active product first.');
-   old.active=op.action==='restore';old.revision++;
-  }else{
-   const {name,flow,interval,amount,id}=op;
-   guard(name.trim()&&name.length<=60&&['audit','advisory'].includes(flow)&&['once','month'].includes(interval)&&Number.isSafeInteger(amount)&&amount>=50&&amount<=99999999);
-   const update={name:name.trim(),flow,interval,amount,id,active:true,revision:op.revision+1};
-   if(old)Object.assign(old,update);else db.products.push(update);
-  }
-  await commit();return send({ok:true});
+  if(op.action==='restore')guard(!db.products.some(p=>p.active&&p.name.toLowerCase()===old.name.toLowerCase()),'Rename the active product first.');
+  await billing(store).productChange(auth,op);return send({ok:true});
  }
  const r=byId(db,b.id),now=Date.now();
  if(b.action==='complete'){
@@ -129,12 +168,12 @@ async function perform(req,res){
   r.phase='interviewed';r.interviewCompletedAt=now;await commit();return send({ok:true});
  }
  if(b.action==='retry'){
-  guard(['invited','accepted','scheduled','declined','screenedOut'].includes(r.phase)||['approved','declined'].includes(r.status));guard(!r.payment);
+  guard(['invited','payment','scheduled','declined','screenedOut'].includes(r.phase)||['approved','declined'].includes(r.status));guard(!r.payment);
  }else if(b.action==='invite'){
   guard(r.phase==='applied');r.invite=newId()+newId();r.phase='invited';r.invitedAt=now;
  }else if(b.action==='accept'){
   guard(r.phase==='interviewed'&&r.interviewCompletedAt&&r.interview.end<=now&&!r.session);
-  r.acceptedAt=now;r.approvedBy=owner;r.phase='accepted';
+  r.acceptedAt=now;r.approvedBy=owner;r.phase='payment';
  }else if(b.action==='deny'){
   if(r.status==='pending')r.status='declined';
   else{guard(['applied','interviewed'].includes(r.phase));r.phase=r.phase==='applied'?'screenedOut':'declined'}
@@ -145,9 +184,9 @@ async function perform(req,res){
   Object.assign(r,{approvedAt:now,approvedBy:owner,status:'approved',start:r.requestedStart,end:r.requestedStart+r.length*S.minute});
  }else guard(false);
  const person=db.people.find(p=>p.items.includes(r));
- if(person&&['New','In review'].includes(person.stage))person.stage=(r.phase==='accepted'||r.status==='approved')?'Active':r.deniedAt?'Closed':'In review';
+ if(person&&['New','In review'].includes(person.stage))person.stage=r.deniedAt?'Closed':'In review';
  r.delivery='pending';await commit();
- try{await deliver(store,r,await google(db));return send({ok:true,sent:true})}
+ try{await deliver(store,r,await google(db),auth);return send({ok:true,sent:true})}
  catch(e){console.error('Delivery incomplete',e.name,e.providerStatus||e.type||'');return send({ok:true,sent:false})}
 }
 async function handler(req,res){
