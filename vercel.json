@@ -1,6 +1,14 @@
 {
   "rewrites": [
     {
+      "source": "/brand-for-demand/admin",
+      "destination": "/brand-for-demand/booking/index.html"
+    },
+    {
+      "source": "/brand-for-demand/book",
+      "destination": "/brand-for-demand/booking/index.html"
+    },
+    {
       "source": "/",
       "destination": "/Home.dc.html"
     },

@@ -1134,6 +1134,7 @@
       document.querySelectorAll('[data-book]').forEach(link => {
         link.setAttribute('aria-haspopup','dialog');
         link.addEventListener('click', event => {
+          if (link.dataset.ready) return;
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           event.preventDefault();
           if (sending) {
@@ -1457,5 +1458,20 @@
       checkAfterMotion();
     });
   </script>
+<script>
+fetch('/api/bfd?status=1',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{
+ if(!data?.open)return;
+ for(const link of document.querySelectorAll('a[data-book]')){
+  const key=link.dataset.book;
+  if(!['apply','audit','advisory'].includes(key))continue;
+  if(!data.products.length||key!=='apply'&&!data.products.some(p=>p.id===key))continue;
+  link.dataset.ready='1';
+  link.removeAttribute('aria-haspopup');
+  link.href='/brand-for-demand/book'+(key==='apply'?'':'?service='+key);
+  const t=Array.from(link.childNodes).find(x=>x.nodeType===3&&x.textContent.trim());
+  if(t)t.textContent=(key==='audit'?'Request an audit':key==='advisory'?'Apply now':'View services')+' ';
+ }
+}).catch(()=>{});
+</script>
 </body>
 </html>

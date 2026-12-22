@@ -1,0 +1,162 @@
+'use strict';
+const {S,owner,newId,site,adminPath,bookPath,items,byId,storage,guard,digest,authenticated,signIn,credentials,google,starts,contact,submit,cookie,setCookie}=require('./_bfd/core.cjs');
+const env=process.env;
+const pub=({id,name,amount,flow,interval,revision})=>({id,name,amount,flow,interval,revision,active:true});
+async function bytes(req,max){
+ if(Buffer.isBuffer(req.body)){guard(req.body.length<=max);return req.body}
+ if(typeof req.body==='string'){guard(Buffer.byteLength(req.body)<=max);return Buffer.from(req.body)}
+ const parts=[];let length=0;
+ for await(const chunk of req){length+=chunk.length;guard(length<=max,'Body too large.',413);parts.push(Buffer.from(chunk))}
+ return Buffer.concat(parts);
+}
+const current=(db,b)=>guard(db.version===b.version,'Please refresh. Another change was saved.',409);
+function recipientLink(r){
+ return site+bookPath+'#interview/'+r.id+'/'+r.invite;
+}
+async function deliver(store,r,g){
+ const {commit}=store;
+ const send=async(subject,msg)=>g.mail(r.email,subject,'Hi '+r.firstName+',\n\n'+msg+'\n\nChristian Neil Jones\nNeil Creative');
+ if(r.status==='approved'||r.phase==='scheduled'){
+  if(!r.eventCreated){await g.event(r);r.eventCreated=true;await commit()}
+ }
+ if(r.phase==='invited'){
+  await send('Your Brand for Demand interview','I’d like to hear more about your business. Choose a time for a free 30-minute interview here.\n\n'+recipientLink(r));
+ }else if(r.phase==='accepted'){
+  await send('Your application has been accepted','I’d love to work with you. Your application for '+r.product.name+' has been accepted. I’ll follow up with next steps.');
+ }else if(['declined','screenedOut'].includes(r.phase)||r.status==='declined'){
+  await send('An update on your request','Thank you for your interest in '+r.product.name+'. I’m unable to move forward with this request.');
+ }
+ r.delivery='sent';r.sentAt=Date.now();await commit();
+}
+async function perform(req,res){
+ const url=new URL(req.url,site),q=url.searchParams;
+ const send=(data,code=200)=>{res.statusCode=code;res.setHeader('Content-Type','application/json');res.end(JSON.stringify(data))};
+ guard(env.VERCEL_ENV==='production','Booking is available only on Neil Creative.',503);
+ guard(!q.has('event'),'Payments are disabled.',404);
+ if(req.method==='POST')guard(req.headers.origin===site&&req.headers['content-type']?.split(';')[0]==='application/json','Invalid origin.',403);
+ if(req.method==='GET'&&q.has('admin')&&!cookie(req,'bfd'))return send({login:true,configured:credentials()},401);
+ const store=await storage(),{db,commit}=store;
+ const auth=authenticated(req,db);
+ if(req.method==='GET'&&(q.has('login')||q.has('code')||q.has('state'))){
+  guard(req.headers.host==='neilcreative.com','Please use neilcreative.com.',403);
+  return signIn(req,res,url,store);
+ }
+ if(req.method==='GET'&&q.has('status')){
+  const connected=!!(db.grant&&credentials());
+  return send({storage:true,google:connected,payments:false,open:!!(db.published&&connected),
+    products:db.published?db.products.filter(p=>p.active).map(pub):[]});
+ }
+ if(req.method==='GET'&&q.has('admin')){
+  if(!auth)return send({login:true,configured:credentials()},401);
+  const connected=await google(db).then(g=>g.grid()).catch(()=>null);
+
+  return send({now:Date.now(),grid:connected,settings:db.settings,products:db.products,people:db.people,version:db.version,published:db.published,connected:!!connected,payments:false});
+ }
+ if(req.method==='GET'){
+  if(!db.published||!db.grant)return send({open:false});
+  const g=await google(db),grid=await g.grid();
+  return send({open:true,now:Date.now(),length:db.settings.length,window:db.settings.window,products:db.products.filter(p=>p.active).map(pub),times:starts(db,grid)});
+ }
+ guard(req.method==='POST','Method not supported.',405);
+ if(req.headers['content-length'])guard(Number(req.headers['content-length'])<=48000,'Body too large.',413);
+ const b=req.body&&typeof req.body==='object'&&!Buffer.isBuffer(req.body)?req.body:JSON.parse((await bytes(req,48000)).toString());
+ guard(b&&typeof b.action==='string');
+ if(b.action==='submit'){
+  guard(db.published,'Bookings are temporarily closed.',409);
+  const g=await google(db),grid=await g.grid();
+  const r=submit(db,b,grid,req.headers['x-vercel-forwarded-for']||req.headers['x-real-ip']||'unknown');
+  if(r){
+   await commit();
+   await g.mail(owner,'New Brand for Demand request','A new '+r.product.name+' request is ready for review.\n\n'+site+adminPath).catch(()=>console.error('Owner notification pending'));
+  }
+  return send({ok:true});
+ }
+ if(['invitation','schedule'].includes(b.action)){
+  const r=byId(db,b.id);
+  guard(r.phase==='invited'&&r.invite&&r.invite===b.token,'This invitation is no longer active.',410);
+  const g=await google(db),grid=await g.grid(),times=starts(db,grid,true);
+  if(b.action==='invitation')return send({times,product:pub(r.product),now:Date.now()});
+  guard(times.includes(b.time),'Choose a new time. This time is unavailable.',409);
+  r.interview={start:b.time,end:b.time+30*S.minute,length:30,timezone:S.zone};r.phase='scheduled';delete r.invite;r.delivery='pending';
+  await commit();let sent=true;try{await deliver(store,r,g,null,null)}catch{sent=false}
+  return send({ok:true,sent});
+ }
+ guard(auth,'Sign in to continue.',401);
+ if(b.action==='logout'){
+  db.sessions=db.sessions.filter(s=>s.hash!==digest(cookie(req,'bfd')));await commit();
+  res.setHeader('Set-Cookie',setCookie('bfd','',0));return send({ok:true});
+ }
+ current(db,b);
+ if(b.action==='hours'){
+  guard(S.valid(b.settings),'Check availability settings.');db.settings=b.settings;await commit();return send({ok:true});
+ }
+ if(b.action==='publish'){
+  if(b.active===true){await (await google(db)).grid()}
+  db.published=b.active===true;await commit();return send({ok:true});
+ }
+ if(b.action==='client'){
+  const c=contact(b.data);guard(['New','In review','Follow up','Active','Waitlist','Closed'].includes(b.data.stage));
+  const follow=b.data.follow||'';guard(!follow||/^\d{4}-\d\d-\d\d$/.test(follow));
+  guard(!db.people.some(x=>x.id!==b.id&&x.email===c.email),'That client already exists.',409);
+  let person=db.people.find(x=>x.id===b.id);
+  if(!b.id){
+   const product=db.products.find(p=>p.active&&p.id===b.data.service);guard(product);
+   person={id:newId(),items:[{type:product.flow,product:{...product},created:Date.now()}]};db.people.unshift(person);
+  }
+  guard(person);Object.assign(person,c,{notes:String(b.data.notes||'').slice(0,4000),stage:b.data.stage,follow});await commit();return send({ok:true});
+ }
+ if(b.action==='product'){
+  const op=b.command;
+  guard(op&&['create','edit','archive','restore'].includes(op.action));
+  if(op.action==='create')guard(/^[a-f0-9]{32}$/.test(op.id));
+  if(op.action==='edit'||op.action==='create')guard(typeof op.name==='string'&&!/[\r\n]/.test(op.name)&&!db.products.some(p=>p.active&&p.id!==op.id&&p.name.toLowerCase()===op.name.toLowerCase()),'Choose a unique product name.');
+  const old=db.products.find(p=>p.id===op.id);
+  guard((op.action==='create'?!old:old)&&(old?.revision||0)===op.revision,'Reload the product list.',409);
+  if(op.action==='archive'||op.action==='restore'){
+   if(op.action==='restore')guard(!db.products.some(p=>p.active&&p.name.toLowerCase()===old.name.toLowerCase()),'Rename the active product first.');
+   old.active=op.action==='restore';old.revision++;
+  }else{
+   const {name,flow,interval,amount,id}=op;
+   guard(name.trim()&&name.length<=60&&['audit','advisory'].includes(flow)&&['once','month'].includes(interval)&&Number.isSafeInteger(amount)&&amount>=50&&amount<=99999999);
+   const update={name:name.trim(),flow,interval,amount,id,active:true,revision:op.revision+1};
+   if(old)Object.assign(old,update);else db.products.push(update);
+  }
+  await commit();return send({ok:true});
+ }
+ const r=byId(db,b.id),now=Date.now();
+ if(b.action==='complete'){
+  guard(r.phase==='scheduled'&&r.interview.end<=now,'Wait until the interview has ended.',409);
+  r.phase='interviewed';r.interviewCompletedAt=now;await commit();return send({ok:true});
+ }
+ if(b.action==='retry'){
+  guard(['invited','accepted','scheduled','declined','screenedOut'].includes(r.phase)||['approved','declined'].includes(r.status));guard(!r.payment);
+ }else if(b.action==='invite'){
+  guard(r.phase==='applied');r.invite=newId()+newId();r.phase='invited';r.invitedAt=now;
+ }else if(b.action==='accept'){
+  guard(r.phase==='interviewed'&&r.interviewCompletedAt&&r.interview.end<=now&&!r.session);
+  r.acceptedAt=now;r.approvedBy=owner;r.phase='accepted';
+ }else if(b.action==='deny'){
+  if(r.status==='pending')r.status='declined';
+  else{guard(['applied','interviewed'].includes(r.phase));r.phase=r.phase==='applied'?'screenedOut':'declined'}
+  r.deniedAt=now;
+ }else if(b.action==='approve'){
+  guard(r.status==='pending'&&r.length===db.settings.length);
+  guard(starts(db,await (await google(db)).grid()).includes(r.requestedStart),'This time is no longer available.',409);
+  Object.assign(r,{approvedAt:now,approvedBy:owner,status:'approved',start:r.requestedStart,end:r.requestedStart+r.length*S.minute});
+ }else guard(false);
+ const person=db.people.find(p=>p.items.includes(r));
+ if(person&&['New','In review'].includes(person.stage))person.stage=(r.phase==='accepted'||r.status==='approved')?'Active':r.deniedAt?'Closed':'In review';
+ r.delivery='pending';await commit();
+ try{await deliver(store,r,await google(db));return send({ok:true,sent:true})}
+ catch(e){console.error('Delivery incomplete',e.name,e.providerStatus||e.type||'');return send({ok:true,sent:false})}
+}
+async function handler(req,res){
+ res.setHeader('Cache-Control','no-store, private');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Content-Type-Options','nosniff');
+ try{await perform(req,res)}catch(e){
+  console.error('Booking request failed',e.name,e.providerStatus||e.status||e.type||'');
+  if(!res.headersSent){res.statusCode=e.safe?e.status:503;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({error:e.safe?e.message:'Service unavailable. Please try again shortly.'}))}
+ }
+}
+module.exports=handler;
+module.exports.config={api:{bodyParser:false}};
+
