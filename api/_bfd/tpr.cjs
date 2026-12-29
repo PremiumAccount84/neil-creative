@@ -132,7 +132,8 @@ function savingsHTML(percent,months,monthly,standard,saved,total,code){
 function present(html){
  const enhanced=html.replace('</head>',()=>'<style>'+savingsStyle+'</style></head>')
  .replace('<div id="offerBody"></div>','')
- .replace('<div class="offerHead">','<div id="offerBody"></div><div class="offerHead">')
+ .replace('<div id="budgetBox"','<div id="offerBody"></div><div id="budgetBox"')
+ .replace("if(review)offerPanel(s);","$('offerBody').hidden=!review;if(review)offerPanel(s);")
  .replace('function offerPanel(s){',()=>savingsHTML.toString()+'\nfunction offerPanel(s){')
  .replace(/\$\('offerBody'\)\.innerHTML=active\?[^\n]+/,()=>"$('offerBody').innerHTML=active?savingsHTML(o.percent,o.months,money(s.due),money(s.total),money(o.discount),money(Math.round(o.discount*100)*o.months/100),esc(o.code)):'';")
  .replace("active?'Remove':'Apply'","active?'Remove discount':'Apply'");
@@ -164,7 +165,7 @@ function authorization(q){
 }
 function confirmForm(q,selection,order=''){
  return post(order?'pay':'start',order)+hidden('version',termsId)+hidden('selection',selection)+
- '<section><h2>Enroll in automatic payments</h2><label for="signer">Authorized representative’s full name</label><input id="signer" name="signer" required maxlength="100" autocomplete="name">'+
+ '<section><h2>Enroll in automatic payments</h2><label for="signer">Authorized representative’s full name</label><input id="signer" name="signer" required maxlength="100" autocomplete="name"><label for="billing">Billing email</label><input id="billing" name="billing" type="email" autocomplete="email" required maxlength="254"><small style="display:block;text-transform:none;letter-spacing:0;font-weight:400">Used for checkout and payment reminders.</small>'+
  '<label class="consent"><input type="checkbox" name="accept" value="yes" required>'+escape(settings.agreement)+'</label>'+
  '<label class="consent"><input type="checkbox" name="renew" value="yes" required>'+authorization(q)+'</label>'+
  '<button>Continue to Stripe</button><p class="help">Confirm your first payment on Stripe with a card or Apple Pay on an eligible device. Billing starts when payment succeeds.</p></section></form>'
@@ -206,7 +207,7 @@ function checkoutData(r){
  const q=r.q,metadata={nc_scope:r.id,nc_revision:r.terms,consent:r.consent.at,scope_hash:r.hash,automatic_payments:'yes',minimum_months:String(settings.months)};
  const lines=[{price_data:{product,currency:'usd',unit_amount:q.standard,recurring:{interval:'month'}},quantity:1}];
  if(q.setup)lines.push({price_data:{currency:'usd',product_data:{name:'One-time landing page builds'},unit_amount:q.setup},quantity:1});
- return {mode:'subscription',automatic_tax:{enabled:false},payment_method_types:['card'],line_items:lines,client_reference_id:r.id,metadata,subscription_data:{metadata},
+ return {mode:'subscription',customer_email:r.consent.billing,automatic_tax:{enabled:false},payment_method_types:['card'],line_items:lines,client_reference_id:r.id,metadata,subscription_data:{metadata},
   ...(q.discount?{discounts:[{coupon}]}:{}),
   custom_text:{submit:{message:settings.schedule.replace('{schedule}',q.discount?money(q.monthly)+'/month for '+settings.months+' months, then '+money(q.standard)+'/month.':money(q.standard)+'/month.')+(q.setup?' Includes '+money(q.setup)+' in one-time fees today.':'')}},
   success_url:orderLink(r.id)+'&return=success',cancel_url:orderLink(r.id)}
@@ -225,15 +226,16 @@ async function refresh(r,store,stripe){
 }
 async function pay(r,store,stripe,body){
  check(!r.paid&&body.version===termsId&&r.terms===termsId&&r.hash===hash(JSON.stringify(r.q)), 'Open the current scope before checking out.',409);
- const signer=text(body.signer,100);
+ const signer=text(body.signer,100),billing=text(body.billing,254).toLowerCase();
+ check(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(billing),'Enter a valid billing email.');
  check(signer&&body.accept==='yes'&&body.renew==='yes','Enter your name, accept the terms and authorize automatic payments.');
  let session=await refresh(r,store,stripe);
  if(session?.status==='complete')return orderLink(r.id);
- if(r.consent&&session?.status!=='expired')check(r.consent.signer===signer,'Another representative has already started this checkout. Contact Neil Creative before starting a new one.',409);
+ if(r.consent&&session?.status!=='expired')check(r.consent.signer===signer&&(!r.consent.billing||r.consent.billing===billing),'Another representative has already started this checkout. Contact Neil Creative before starting a new one.',409);
  if(!session||session.status==='expired'){
   const attempt=(r.attempt||0)+(session?1:0);
   if(!r.consent||session){
-   r.attempt=attempt;r.session=null;r.consent={at:new Date().toISOString(),signer,termsId,hash:r.hash,automatic:true,accepted:true,minMonths:settings.months,statement:authorization(r.q)};
+   r.attempt=attempt;r.session=null;r.consent={at:new Date().toISOString(),signer,billing,termsId,hash:r.hash,automatic:true,accepted:true,minMonths:settings.months,statement:authorization(r.q)};
    await store.save()
   }
   session=await stripe.checkout.sessions.create(checkoutData(r),{idempotencyKey:'tpr-'+r.id+'-'+attempt});

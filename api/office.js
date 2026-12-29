@@ -80,7 +80,7 @@ function build(db,orders,sources,issues){
  }
  for(const r of orders){
   const session=txSession.get(r.session),who=session?.customer_details;
-  const p=byCustomer.get(id(session?.customer))||getPerson(who?.email||session?.customer_email,who?.name||r.consent?.signer||r.q.person,'order-'+r.id,who?.phone);
+  const p=byCustomer.get(id(session?.customer))||getPerson(who?.email||session?.customer_email||r.consent?.billing,who?.name||r.consent?.signer||r.q.person,'order-'+r.id,who?.phone);
   byOrder.set(r.id,p);if(session)remember(p,session);
   const paid=!!r.paid||session?.payment_status==='paid',sub=r.paid?.subscription||id(session?.subscription);
   const order={id:r.id,at:r.created,paid,sub,signer:r.consent?.signer,lines:r.q.lines.map(({name,amount,work})=>({name,amount,work})),monthly:r.q.monthly,standard:r.q.standard,setup:r.q.setup};
@@ -88,7 +88,7 @@ function build(db,orders,sources,issues){
   event(p,paid?'Service order placed':'Checkout started',r.created);
   if(paid&&(!sub||!plans.some(x=>x.id===sub)))p.services.push({name:'Custom service plan',amount:r.q.monthly,interval:'month',sub,status:'Subscription recorded'});
   if(r.paid&&!session)pending.push([p,{id:r.session,at:r.paid.at,amount:r.paid.amount,currency:'usd',status:'Paid',label:'Custom service plan'}]);
-  if(!paid&&session?.payment_status==='unpaid'&&session.status!=='complete'&&validEmail(p.email))p.due.push({type:'order',id:r.id,amount:r.q.monthly+r.q.setup,label:'Service order',email:p.email,currency:'usd'})
+  if(!paid&&r.consent?.billing&&address(r.consent.billing)===p.email&&session?.payment_status==='unpaid'&&session.status!=='complete'&&validEmail(p.email))p.due.push({type:'order',id:r.id,amount:r.q.monthly+r.q.setup,label:'Service order',email:p.email,currency:'usd'})
  }
  for(const s of sessions){
   if(!s.metadata?.nc_scope&&!s.metadata?.bfd_request&&s.status!=='complete')continue;
@@ -187,7 +187,7 @@ async function remind(store,stripe,auth,b){
   guard(order?.session&&!order.paid,'Order is no longer pending.',409);
   const s=await stripe.checkout.sessions.retrieve(order.session);
   guard(s.livemode&&s.status!=='complete'&&s.payment_status==='unpaid'&&s.client_reference_id===order.id,'Order is no longer pending.',409);
-  email=s.customer_details?.email||s.customer_email;amount=s.amount_total;currency=s.currency;label='your service order';
+  email=s.customer_details?.email||s.customer_email||order.consent?.billing;amount=s.amount_total;currency=s.currency;label='your service order';
   url=core.site+'/thumbprint?order='+order.id
  }else guard(false);
  verify();guard(url,'There is no verified payment link for this balance.',409);
