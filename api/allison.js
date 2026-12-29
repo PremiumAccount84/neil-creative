@@ -74,21 +74,20 @@ function renderPortal(html) {
     .replace('href="#resistance"><span>02</span>' + label, () => 'href="#resistance"><span>02</span>' + title);
 }
 
-async function servePortal(res, page, role, reader=false) {
+async function servePortal(res, page, role, reader=false, tab='home') {
   if (page) {
     // Preserve the original deep links and open the matching reader tab.
     res.setHeader('Cache-Control', 'private, no-store');
-    res.setHeader('Location', '/allison'+(role&&role!=='reader'?'?preview=1':'')+'#' + page);
+    res.setHeader('Location', '/allison'+((role==='admin'||role==='owner')?'?preview=1':'')+'#' + page);
     return res.status(302).end();
   }
-  if(role&&!reader){
-    const preview=role!=='reader'
-    const strip=preview?require('./_bfd/viewer.cjs').strip(role,'/thumbprint/portal?preview=1','Portals'):'<div class="reader"><b>Private guide</b><form action="/thumbprint/portal" method="post"><input type="hidden" name="action" value="leaveGuide"><button>Sign out</button></form></div>'
+  const tabs=require('./_bfd/guide-tabs.cjs')
+  if(!reader){
     res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
-    const sandbox=preview?' sandbox="allow-scripts allow-same-origin"':''
-    return send(res,200,'<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Private guide · Neil Creative</title><style>body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column}iframe{border:0;width:100%;flex:1;min-height:0}.reader{padding:0 16px;display:flex;justify-content:space-between;background:#f6f5f0;align-items:center;font:14px system-ui}.reader button{font:inherit;background:transparent;color:inherit;border:none;padding:12px 0;cursor:pointer}</style></head><body>'+strip+'<iframe title="Private brand guide"'+sandbox+'></iframe><script>const reader=document.querySelector("iframe");function openPhase(){reader.src="/allison?reader=1"+(/^#phase-[123]$/.test(location.hash)?location.hash:"")}openPhase();window.addEventListener("hashchange",openPhase)</script></body></html>')
+    return send(res,200,tabs.shell(role,tab))
   }
-  if(reader)res.setHeader('Content-Security-Policy',"frame-ancestors 'self'; form-action 'none'")
+  res.setHeader('Content-Security-Policy',"frame-ancestors 'self'; form-action 'none'; base-uri 'none'; object-src 'none'")
+  if(tab==='history'||tab==='profile')return send(res,200,await tabs.account(tab,role))
   let html;
   try {
     const { get } = require('@vercel/blob');
@@ -99,6 +98,7 @@ async function servePortal(res, page, role, reader=false) {
       throw new Error('Unexpected portal revision');
     }
     html = renderPortal(bytes.toString('utf8'));
+    if(tab==='billing')html=tabs.bill(html);
   } catch (err) {
     console.error('Allison portal unavailable', err.name);
     res.setHeader('Retry-After', '30');
@@ -109,6 +109,13 @@ async function servePortal(res, page, role, reader=false) {
 
 module.exports = async (req, res) => {
   const secret = process.env.ALLISON_PASSWORD || '';
+  if(req.method==='POST'&&req.query?.logout==='1'){
+    if(req.headers.origin!==require('./_bfd/core.cjs').site)return send(res,403,'Please reopen your guide.')
+    res.setHeader('Set-Cookie',[COOKIE,'__Host-ncmguide','__Host-ncmotp'].map(n=>n+'=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0'))
+    res.setHeader('Cache-Control','no-store')
+    res.setHeader('Location','/allison')
+    return res.status(303).end()
+  }
   const page = pageOf(req);
   if (page === null) { res.setHeader('Location', '/allison'); return res.status(302).end(); }
   const here = page ? '/allison/' + page : '/allison';
@@ -117,7 +124,7 @@ module.exports = async (req, res) => {
     if(req.query?.signin==='email'&&req.method==='POST')return tpr.handler(req,res,true)
     if(req.method==='GET'||req.method==='HEAD'){
       const role=await tpr.guideViewer(req).catch(()=>null)
-      if(role&&!(role==='reader'&&req.query?.preview==='1'))return servePortal(res,page,role,req.query?.reader==='1')
+      if(role&&!(role==='reader'&&req.query?.preview==='1'))return servePortal(res,page,role,req.query?.reader==='1',req.query?.tab)
       if(req.query?.signin==='email'||req.query?.preview==='1')return tpr.handler(req,res,true)
     }
   }
@@ -136,6 +143,6 @@ module.exports = async (req, res) => {
     res.setHeader('Allow', 'GET, POST');
     return res.status(405).end();
   }
-  if (secret && safeEqual(readCookie(req, COOKIE), token(secret))) return servePortal(res, page);
+  if (secret && safeEqual(readCookie(req, COOKIE), token(secret))) return servePortal(res,page,'code',req.query?.reader==='1',req.query?.tab);
   return send(res, 200, gate(false, page));
 };
