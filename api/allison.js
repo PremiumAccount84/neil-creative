@@ -143,21 +143,7 @@ module.exports = async (req, res) => {
     if(req.method==='GET'||req.method==='HEAD'){
       const role=await tpr.guideViewer(req).catch(()=>null)
       if(role&&!(role==='reader'&&req.query?.preview==='1'))return servePortal(res,page,role,req.query?.reader==='1',req.query?.tab)
-      if(req.method==='POST'&&req.query?.coach){
-    const tabs=require('./_bfd/guide-tabs.cjs')
-    try{
-      if(req.headers.origin!==require('./_bfd/core.cjs').site||await require('./_bfd/tpr.cjs').guideViewer(req)!=='reader')return send(res,403,'Please sign in with your verified client email.')
-      const body=typeof req.body==='string'||Buffer.isBuffer(req.body)?Object.fromEntries(new URLSearchParams(String(req.body))):req.body||{}
-      const url=await require('./_bfd/coaching.cjs').pay(req.query.coach,body)
-      res.setHeader('Cache-Control','private, no-store')
-      res.setHeader('Location',url)
-      return res.status(303).end()
-    }catch(e){
-      console.warn('Guide checkout',e.type||e.status||'error')
-      return send(res,e.safe?e.status:503,tabs.documentPage('Check billing','<p>We couldn’t open Stripe. Review your payment status before trying again.</p><a class="cta" href="/allison?tab=billing">Return to Billing</a>'))
-    }
-  }
-  if(req.query?.signin==='email'||req.query?.preview==='1')return tpr.handler(req,res,true)
+      if(req.query?.signin==='email'||req.query?.preview==='1')return tpr.handler(req,res,true)
     }
   }
   if (req.method === 'POST') {

@@ -46,7 +46,8 @@ async function begin(store,email,api){
   await settle(store,s)
   return back
  }
- if(!r.attempt){
+ const fresh=!r.attempt
+ if(fresh){
   const cents=await amount(api)
   r={email:addr(email),amount:cents,attempt:core.newId(),accepted:now,expires:Math.floor(now/1000)+3600,terms:'Monthly renewal · phase III v1',payments:[]}
   store.db.coaching=r
@@ -57,7 +58,18 @@ async function begin(store,email,api){
   metadata,subscription_data:{metadata},client_reference_id:r.attempt,expires_at:r.expires,
   success_url:back+'&result=success',cancel_url:back+'&result=cancel',
   custom_text:{submit:{message:'Your first payment covers Phase III. You authorize '+money(r.amount)+' today and automatically each month until canceled. Cancel before the next renewal in Billing. No minimum commitment.'}}}
- const s=await api.checkout.sessions.create(data,{idempotencyKey:'guide-monthly-'+r.attempt})
+ let s
+ try{
+  s=await api.checkout.sessions.create(data,{idempotencyKey:'guide-monthly-'+r.attempt})
+ }catch(err){
+  // Release only after a definitive rejection on a fresh attempt.
+  // Ambiguous responses must reuse the original Stripe idempotency key.
+  if(fresh&&[400,401,403,404].includes(err.statusCode)){
+   delete store.db.coaching
+   await store.commit()
+  }
+  throw err
+ }
  guard(s.livemode&&s.client_reference_id===r.attempt&&s.amount_total===r.amount&&s.mode==='subscription'&&s.currency==='usd'&&s.status==='open'&&s.url,'Unable to start checkout.',503)
  r.session=s.id;await store.commit()
  return s.url
