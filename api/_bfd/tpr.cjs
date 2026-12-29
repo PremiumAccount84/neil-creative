@@ -108,8 +108,38 @@ function price(x,cfg){
  check(x.standard===standard/100&&x.setup===setup/100&&x.monthly===monthly/100,'Your selections have changed. Review your estimate again before continuing.');
  return {lines,standard,monthly,discount,setup,threshold:o.threshold*100,percent:o.percent,code:discount?o.code:'',person:text(x.person,100),note:text(x.note,450),exit:cfg.items.filter(i=>i.existing&&!x.brands.some(b=>b.id===i.id&&b.roles.includes('tech'))).map(i=>i.name)}
 }
+const savingsStyle=`
+.nc-savings{box-sizing:border-box;background:#c1fa55;color:#13200e;border:0;border-radius:22px;text-align:left;padding:clamp(19px,5vw,30px);margin:0 0 20px;overflow-wrap:anywhere;line-height:1.2;font-variant-numeric:tabular-nums;break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.nc-savings .nc-applied{display:flex;gap:8px;align-items:center;font-size:13px;font-weight:700;letter-spacing:.01em}
+.nc-savings .nc-applied:before{content:'✓';background:#192712;color:#c1fa55;display:grid;place-items:center;border-radius:50%;width:20px;height:20px}
+.nc-savings .nc-off{font-size:clamp(49px,13vw,76px);font-weight:800;letter-spacing:-.071em;margin:15px 0 8px;line-height:1}
+.nc-savings .nc-months{font-weight:650;font-size:18px;letter-spacing:-.03em}
+.nc-savings .nc-price{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 12px;margin:19px 0 6px;border-top:1px solid #28361e44;padding-top:17px}
+.nc-savings .nc-price b{font-size:clamp(24px,6vw,32px);letter-spacing:-.05em;line-height:1.1}
+.nc-savings .nc-price del{font-size:17px;color:#364a29}
+.nc-savings .nc-save{font-size:16px;line-height:1.4;letter-spacing:-.02em}
+.nc-savings .nc-after{margin-top:13px;font-size:14px;color:#304520}
+#offerPanel.applied{padding:0;background:transparent;border:none}
+#offerPanel.applied #offerBody{margin:0}
+#offerPanel.applied .offerHead,#offerPanel.applied #offerFeedback,#offerPanel.applied .offerEntry input{display:none}
+#offerPanel.applied .offerEntry{justify-content:flex-end;margin-top:-13px}
+#offerPanel.applied .offerEntry button{border:0;text-decoration:underline;text-underline-offset:3px;height:44px;padding:0 3px}
+#offerPanel.applied #offerTerms{margin-top:3px}
+`;
+function savingsHTML(percent,months,monthly,standard,saved,total,code){
+ return '<div class="nc-savings" role="status"><div class="nc-applied">Code applied · '+code+'</div><div class="nc-off">'+percent+'% OFF</div><div class="nc-months">For your first '+months+' months</div><div class="nc-price"><b>'+monthly+'/mo</b><del>'+standard+'/mo</del></div><div class="nc-save">You save <b>'+saved+' a month</b>.<br>That’s <b>'+total+'</b> over '+months+' months.</div><div class="nc-after">Starting in month '+(months+1)+', your rate returns to '+standard+'/mo.</div></div>'
+}
+function present(html){
+ const enhanced=html.replace('</head>',()=>'<style>'+savingsStyle+'</style></head>')
+ .replace('<div id="offerBody"></div>','')
+ .replace('<div class="offerHead">','<div id="offerBody"></div><div class="offerHead">')
+ .replace('function offerPanel(s){',()=>savingsHTML.toString()+'\nfunction offerPanel(s){')
+ .replace(/\$\('offerBody'\)\.innerHTML=active\?[^\n]+/,()=>"$('offerBody').innerHTML=active?savingsHTML(o.percent,o.months,money(s.due),money(s.total),money(o.discount),money(Math.round(o.discount*100)*o.months/100),esc(o.code)):'';")
+ .replace("active?'Remove':'Apply'","active?'Remove discount':'Apply'");
+ return enhanced
+}
 const css=`*{box-sizing:border-box}body{margin:0;background:#f6f7f4;color:#151814;font:16px/1.48 -apple-system,BlinkMacSystemFont,Arial,sans-serif}main{max-width:670px;margin:auto;padding:0 20px 55px}header{display:flex;justify-content:space-between;gap:14px;align-items:center;padding:26px 0;border-bottom:1px solid #cccfc9;margin-bottom:38px}header b{font-size:21px;letter-spacing:-1px}header b:after{content:"";display:inline-block;width:9px;height:9px;margin-left:3px;background:#b9f647}small,header span{font-size:12px;text-transform:uppercase;letter-spacing:.12em;font-weight:650}header span{text-align:right;color:#50574e}h1{font-size:clamp(32px,6vw,44px);letter-spacing:-.05em;line-height:1.06;margin:14px 0}h2{font-size:22px;letter-spacing:-.035em;margin:0 0 14px}p{margin:8px 0 15px;color:#494e47}a{color:#2c4c17;font-weight:600}section{padding:21px;margin:19px 0;border-radius:20px;background:white;border:1px solid #e2e5df;overflow-wrap:anywhere}.amount{background:#182017;color:#fff}.amount p{color:#d6dfd4}.amount strong{color:#c4fc61;font-size:24px}label{font-weight:600;display:block}input:not([type=checkbox]),textarea{width:100%;padding:14px;font:inherit;border:1px solid #bcc5b7;border-radius:12px;margin:7px 0 14px;background:#fff;color:#111}input[type=checkbox]{width:22px;height:22px;accent-color:#203418;flex-shrink:0;margin:1px 0}.consent{display:flex;align-items:flex-start;gap:12px;padding:14px 0}.button,button{display:block;text-align:center;text-decoration:none;font:inherit;background:#bffa56;color:#14200e;font-weight:650;padding:15px;border:0;width:100%;border-radius:14px;cursor:pointer}button:disabled{opacity:.5;cursor:default}.pair{display:flex;gap:14px;justify-content:space-between;align-items:baseline;flex-wrap:wrap;margin:9px 0}.pair strong{margin-left:auto}.help{font-size:14px;margin:12px 0}.alert{background:#fff0cf;padding:14px;border-radius:12px}hr{border:none;border-top:1px solid #d7dbd2;margin:17px 0}.amount hr{border-color:#485543}input:focus-visible,a:focus-visible,button:focus-visible{outline:3px solid #54882e;outline-offset:3px}@media(max-width:390px){header b{font-size:19px}header span{font-size:10px}section{padding:16px}main{padding-inline:16px}}@media print{button,form,.button{display:none}}`;
-function page(title,body){return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${escape(title)} | Neil Creative</title><style>${css}</style></head><body><main><header><b>Neil Creative</b><span>${escape(settings?.client||"")}</span></header><h1>${escape(title)}</h1>${body}</main></body></html>`}
+function page(title,body){return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${escape(title)} | Neil Creative</title><style>${css}${savingsStyle}</style></head><body><main><header><b>Neil Creative</b><span>${escape(settings?.client||"")}</span></header><h1>${escape(title)}</h1>${body}</main></body></html>`}
 const hidden=(n,v)=>'<input type="hidden" name="'+n+'" value="'+escape(v)+'">';
 const post=(action,order='')=>'<form method="post" action="/thumbprint">'+hidden('action',action)+hidden('order',order);
 const link=(href,title)=>'<a class="button" href="'+escape(href)+'">'+escape(title)+'</a>';
@@ -119,7 +149,8 @@ function gate(error=false,order=''){
 function terms(){return settings.terms}
 const pair=(name,amount)=>'<div class="pair"><span>'+escape(name)+'</span><strong>'+money(amount)+'</strong></div>';
 function detail(q){
- return '<section><h2>Monthly services</h2>'+q.lines.map(l=>pair(l.name,l.amount)+'<p class="help">'+escape(l.work)+'</p>').join('')+
+ const card=q.discount?savingsHTML(q.percent,settings.months,money(q.monthly),money(q.standard),money(q.discount),money(q.discount*settings.months),escape(q.code)):'';
+ return card+'<section><h2>Monthly services</h2>'+q.lines.map(l=>pair(l.name,l.amount)+'<p class="help">'+escape(l.work)+'</p>').join('')+
  (q.exit.length?'<p class="alert">Exit plan needed for '+escape(q.exit.join(' and '))+'. Confirm migration before ending coverage.</p>':'')+
  (q.note?'<hr><b>Requests for discussion</b><p>'+escape(q.note)+'</p>':'')+'</section><section class="amount"><h2>Payment schedule</h2>'+
  pair('Standard monthly rate',q.standard)+(q.discount?pair(q.code+' · '+q.percent+'% off',-q.discount)+pair('Months 1–'+settings.months+', per month',q.monthly)+pair('Month '+(settings.months+1)+' onward, per month',q.standard):'')+
@@ -246,7 +277,7 @@ async function handler(req,res){
   }
   const key=session(req);
   if(!key)return send(gate(false,validId(ref)?ref:''));
-  if(!isPost&&!ref)return send(openPage(key));
+  if(!isPost&&!ref)return send(present(openPage(key)));
   if(action==='review'||action==='start'){
    const quote=price(JSON.parse(text(body.selection,30000)),config(openPage(key)));
    if(action==='review')return send(page('Review and pay',detail(quote)+terms()+confirmForm(quote,body.selection)+'<p><a href="/thumbprint" onclick="history.back();return false">Edit selections</a></p>'));
@@ -272,4 +303,4 @@ async function handler(req,res){
   return send(page('Please review', '<p role="alert">'+escape(e.public?e.message:'We couldn’t finish this step. Please refresh or contact Neil Creative before trying again.')+'</p><a href="/thumbprint">Return to services</a>'),e.public?e.status:503)
  }
 }
-module.exports={handler,price,config,openPage,checkoutData,terms,verifySession,loadSettings,get termsId(){return termsId}}
+module.exports={present,handler,price,config,openPage,checkoutData,terms,verifySession,loadSettings,get termsId(){return termsId}}

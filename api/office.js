@@ -1,0 +1,221 @@
+'use strict';
+const core=require('./_bfd/core.cjs');
+const {guard}=core;
+const {get}=require('@vercel/blob');
+const Stripe=require('stripe');
+const env=process.env;
+const id=x=>typeof x==='string'?x:x?.id;
+const address=x=>String(x||'').trim().toLowerCase();
+const when=x=>x?x*1000:null;
+const fmt=(amount,currency='usd')=>(amount/100).toLocaleString('en-US',{style:'currency',currency});
+const validEmail=x=>typeof x==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)&&x.length<=254;
+const safeLink=(url,host)=>{try{return new URL(url).origin==='https://'+host?url:null}catch{return null}};
+async function readOrders(){
+ const file=await get('neil-private/tpr-orders-v1.json',{access:'private',useCache:false});
+ if(!file)return [];
+ guard(file.statusCode===200,'Could not read service orders.',503);
+ return new Response(file.stream).json()
+}
+async function collect(resource,params,issues,label){
+ const data=[];
+ if(!resource)return data;
+ try{
+  for(let i=0;i<10;i++){
+   const batch=await resource.list({limit:100,...params,...(data.length?{starting_after:data.at(-1).id}:{})});
+   data.push(...batch.data);
+   if(!batch.has_more)return data
+  }
+  issues.add(label+' limited to the latest 1,000 records. Open Stripe for earlier history.')
+ }catch(e){issues.add(label+' unavailable. Check Stripe read access or retry.')}
+ return data
+}
+function build(db,orders,sources,issues){
+ const {customers,charges,invoices,plans,sessions,products}=sources;
+ const clients=new Map(),byCustomer=new Map(),byOrder=new Map(),byRequest=new Map(),ledger=[],seen=new Set();
+ const productNames=new Map(products.map(x=>[x.id,x.name]));
+ const getPerson=(email,name,key,phone)=>{
+  email=address(email);
+  const ref=email||key;
+  if(!clients.has(ref))clients.set(ref,{ref,email,name:name||email||'No contact provided',phone:phone||'',activity:[],services:[],due:[],orders:[]});
+  const p=clients.get(ref);
+  if(!p.phone&&phone)p.phone=phone;
+  if(name&&(!p.name||p.name===email||p.name==='No contact provided'))p.name=name;
+  return p
+ };
+ const event=(p,text,at)=>{if(at)p.activity.push({text,at})};
+ const payment=(p,row)=>{
+  if(seen.has(row.id)||row.intent&&seen.has(row.intent))return;
+  seen.add(row.id);if(row.intent)seen.add(row.intent);
+  ledger.push({...row,ref:p.ref});event(p,row.status+' · '+row.label,row.at)
+ };
+ const remember=(p,x)=>{if(id(x.customer))byCustomer.set(id(x.customer),p)};
+ const locate=x=>byOrder.get(x.metadata?.nc_scope)||byRequest.get(x.metadata?.bfd_request)||byCustomer.get(id(x.customer))||getPerson(x.customer_email||x.customer_details?.email||x.billing_details?.email||x.receipt_email,x.customer_name||x.customer_details?.name||x.billing_details?.name,id(x.customer)||x.id,x.customer_phone||x.customer_details?.phone||x.billing_details?.phone);
+ const txSession=new Map(sessions.map(s=>[s.id,s]));
+ const pending=[];
+ for(const person of db.people){
+  const p=getPerson(person.email,person.name||[person.firstName,person.lastName].join(' '),person.id);
+  p.local=person.id;p.stage=person.stage;p.firstName=person.firstName;p.lastName=person.lastName;
+  p.notes=person.notes||'';p.follow=person.follow||'';
+  for(const r of person.items){
+   if(r.id)byRequest.set(r.id,p);
+   const label=r.product?.name||'Service inquiry';
+   p.site=p.site||r.site||'';p.company=p.company||r.company||'';p.phone=p.phone||r.phone||'';
+   event(p,label+' · '+(r.phase||r.status||'Added'),r.created);
+   for(const [k,v] of [['approvedAt','Approved'],['acceptedAt','Accepted'],['deniedAt','Declined'],['invitedAt','Interview invitation'],['interviewCompletedAt','Interview complete']])event(p,v+' · '+label,r[k]);
+   const session=txSession.get(r.session?.id||r.payment?.sessionId);
+   if(session)remember(p,session);
+   if(r.payment||session?.payment_status==='paid'){
+    const sub=r.payment?.subscription||id(session?.subscription);
+    if(!sub||!plans.some(x=>x.id===sub))p.services.push({name:label,status:sub?'Subscription recorded':'Purchased',amount:r.product?.amount,interval:r.product?.interval,sub});
+    if(r.payment&&!session)pending.push([p,{id:r.payment.sessionId||r.id,intent:r.payment.paymentIntent,amount:r.payment.amount,at:r.payment.at,label,currency:'usd',status:'Paid'}])
+   }else if(r.id&&!r.cancelled&&!r.deniedAt&&r.approvedBy&&((r.status==='approved'&&r.start>Date.now())||r.phase==='payment')&&(!session||session.payment_status==='unpaid'&&session.status!=='complete')){
+    p.due.push({type:'booking',id:r.id,label,amount:r.product.amount,currency:'usd',email:r.email,interval:r.product.interval})
+   }
+  }
+ }
+ for(const s of customers){
+  const p=getPerson(s.email,s.name,s.id,s.phone);
+  byCustomer.set(s.id,p);p.customers=[...(p.customers||[]),s.id];
+  event(p,'Stripe customer created',when(s.created))
+ }
+ for(const r of orders){
+  const session=txSession.get(r.session),who=session?.customer_details;
+  const p=byCustomer.get(id(session?.customer))||getPerson(who?.email||session?.customer_email,who?.name||r.consent?.signer||r.q.person,'order-'+r.id,who?.phone);
+  byOrder.set(r.id,p);if(session)remember(p,session);
+  const paid=!!r.paid||session?.payment_status==='paid',sub=r.paid?.subscription||id(session?.subscription);
+  const order={id:r.id,at:r.created,paid,sub,signer:r.consent?.signer,lines:r.q.lines.map(({name,amount,work})=>({name,amount,work})),monthly:r.q.monthly,standard:r.q.standard,setup:r.q.setup};
+  p.orders.push(order);
+  event(p,paid?'Service order placed':'Checkout started',r.created);
+  if(paid&&(!sub||!plans.some(x=>x.id===sub)))p.services.push({name:'Custom service plan',amount:r.q.monthly,interval:'month',sub,status:'Subscription recorded'});
+  if(r.paid&&!session)pending.push([p,{id:r.session,at:r.paid.at,amount:r.paid.amount,currency:'usd',status:'Paid',label:'Custom service plan'}]);
+  if(!paid&&session?.payment_status==='unpaid'&&session.status!=='complete'&&validEmail(p.email))p.due.push({type:'order',id:r.id,amount:r.q.monthly+r.q.setup,label:'Service order',email:p.email,currency:'usd'})
+ }
+ for(const s of sessions){
+  if(!s.metadata?.nc_scope&&!s.metadata?.bfd_request&&s.status!=='complete')continue;
+  const p=locate(s);remember(p,s);
+  if(s.payment_status!=='paid')continue;
+  const label=s.metadata?.nc_scope?'Custom service plan':s.metadata?.bfd_request?'Booking':'Stripe checkout';
+  pending.push([p,{id:s.id,intent:id(s.payment_intent),invoice:id(s.invoice),amount:s.amount_total,currency:s.currency,status:'Paid',at:when(s.created),label}])
+ }
+ for(const s of plans){
+  const p=locate(s);remember(p,s);
+  const closed=['canceled','incomplete_expired'].includes(s.status);
+  for(const i of s.items.data){
+   const name=productNames.get(id(i.price?.product))||i.price?.nickname||'Subscription';
+   event(p,'Subscription started · '+name,when(s.start_date||s.created));
+   if(closed){event(p,'Subscription ended · '+name,when(s.ended_at));continue}
+   p.services.push({name,status:s.status.replaceAll('_',' '),sub:s.id,amount:i.price?.unit_amount==null?null:i.price.unit_amount*(i.quantity||1),currency:i.price.currency,interval:i.price.recurring?.interval,until:when(i.current_period_end||s.current_period_end),ending:s.cancel_at_period_end})
+  }
+ }
+ const paidInvoices=new Set(),intents=new Map();
+ for(const inv of invoices){
+  const p=locate(inv);remember(p,inv);
+  const label=inv.number||'Invoice';
+  for(const ip of inv.payments?.data||[]){const pi=id(ip.payment?.payment_intent);if(pi)intents.set(pi,inv.id)}
+  if(id(inv.payment_intent))intents.set(id(inv.payment_intent),inv.id);
+  if(inv.status==='open'&&inv.amount_remaining>0){
+   const eligible=inv.hosted_invoice_url&&(inv.collection_method==='send_invoice'||inv.attempt_count>0);
+   event(p,'Open invoice · '+label,when(inv.created));
+   p.due.push({type:'invoice',id:inv.id,amount:inv.amount_remaining,currency:inv.currency,label,email:inv.customer_email,disabled:!eligible,due:when(inv.due_date),auto:inv.collection_method==='charge_automatically'})
+  }
+  if(inv.status==='paid'&&inv.amount_paid>0)paidInvoices.add(inv.id)
+ }
+ const covered=new Set();
+ for(const c of charges){
+  const p=locate(c),pi=id(c.payment_intent),invoice=id(c.invoice)||intents.get(pi);
+  if(invoice&&c.paid)covered.add(invoice);
+  const status=c.refunded?'Refunded':c.amount_refunded?'Partial refund':c.status==='failed'?'Failed':!c.captured?'Pending':c.paid?'Paid':'Pending';
+  payment(p,{id:c.id,at:when(c.created),amount:c.amount_captured||c.amount,currency:c.currency,refund:c.amount_refunded||0,status,intent:pi,label:c.description||'Card payment'})
+ }
+ for(const inv of invoices){
+  if(!paidInvoices.has(inv.id)||covered.has(inv.id)||charges.length&&!inv.payments?.data?.length&&!inv.payment_intent)continue;
+  payment(locate(inv),{id:inv.id,at:when(inv.status_transitions?.paid_at||inv.created),amount:inv.amount_paid,currency:inv.currency,label:inv.number||'Invoice',status:'Paid',intent:id(inv.payment_intent)});
+  covered.add(inv.id)
+ }
+ for(const [p,row] of pending){
+  if(row.invoice&&covered.has(row.invoice))continue;
+  if(!row.intent&&ledger.some(x=>x.ref===p.ref&&x.amount===row.amount&&x.status!=='Failed'&&Math.abs(x.at-row.at)<86400000))continue;
+  payment(p,row)
+ }
+ for(const p of clients.values()){
+  const extra=(db.officeContacts||[]).find(x=>x.ref===p.ref);
+  if(extra){p.phone=extra.phone;p.company=extra.company;event(p,'Contact updated',extra.at)}
+  for(const h of db.officeReminders||[])if(h.ref===p.ref)event(p,h.sent?'Payment reminder sent':'Reminder delivery unconfirmed',h.at);
+  for(const d of p.due)d.last=(db.officeReminders||[]).find(h=>h.id===d.id)?.at;
+  p.activity.sort((a,b)=>b.at-a.at)
+ }
+ return {clients:[...clients.values()],ledger:ledger.sort((a,b)=>b.at-a.at),products:db.products.map(({id,name,amount,flow,interval,revision,active,product})=>({id,name,amount,flow,interval,revision,active,product})),version:db.version,issues:[...issues],at:Date.now()}
+}
+async function snapshot(db,stripe){
+ const issues=new Set();
+ if(!stripe)issues.add('Stripe is disconnected. Only local records are shown.');
+ const [orders,customers,charges,invoices,plans,sessions,products]=await Promise.all([
+  readOrders().catch(()=>{issues.add('Service orders are unavailable.');return []}),
+  collect(stripe?.customers,{},issues,'Customers'),collect(stripe?.charges,{},issues,'Payments'),
+  collect(stripe?.invoices,{expand:['data.payments']},issues,'Invoices'),
+  collect(stripe?.subscriptions,{status:'all'},issues,'Subscriptions'),
+  collect(stripe?.checkout.sessions,{},issues,'Checkout sessions'),
+  collect(stripe?.products,{},issues,'Product names')
+ ]);
+ if(stripe){
+  const refs=[...orders.map(r=>r.session),...core.items(db).map(r=>r.session?.id)].filter(s=>s&&!sessions.some(x=>x.id===s));
+  if(refs.length>40)issues.add('Some older orders require individual verification.');
+  for(let k=0;k<Math.min(refs.length,40);k+=5)await Promise.all(refs.slice(k,k+5).map(async key=>{
+   try{sessions.push(await stripe.checkout.sessions.retrieve(key))}catch{issues.add('Some checkouts could not be verified.')}
+  }))
+ }
+ return build(db,orders,{customers,charges,invoices,plans,sessions,products},issues)
+}
+async function remind(store,stripe,auth,b){
+ const {db,commit}=store;
+ guard(stripe&&b.confirm===true&&typeof b.id==='string'&&validEmail(b.email),'Review the recipient and payment.',400);
+ const log=db.officeReminders||=[];
+ guard(!log.some(h=>h.id===b.id&&Date.now()-h.at<86400000),'A reminder was already attempted in the last 24 hours.',409);
+ let email,amount,currency='usd',label,url,monthly=false;
+ const verify=()=>guard(address(email)===address(b.email)&&validEmail(email)&&b.amount===amount&&amount>0&&currency===b.currency,'The amount or email changed. Refresh before sending.',409);
+ if(b.type==='invoice'){
+  const inv=await stripe.invoices.retrieve(b.id);
+  guard(inv.livemode&&inv.status==='open'&&inv.amount_remaining>0&&(inv.collection_method==='send_invoice'||inv.attempt_count>0),'No outstanding invoice to remind.',409);
+  email=inv.customer_email;amount=inv.amount_remaining;currency=inv.currency;label=inv.number||'your invoice';
+  url=safeLink(inv.hosted_invoice_url,'invoice.stripe.com')
+ }else if(b.type==='booking'){
+  const r=core.byId(db,b.id);email=r.email;amount=r.product.amount;label=r.product.name;monthly=r.product.interval==='month';verify();
+  const billing=require('./_bfd/stripe.cjs').production({store,requireAdvisor:async actor=>actor});
+  url=safeLink(await billing.checkout(auth,b.id),'checkout.stripe.com')
+ }else if(b.type==='order'){
+  const order=(await readOrders()).find(o=>o.id===b.id);
+  guard(order?.session&&!order.paid,'Order is no longer pending.',409);
+  const s=await stripe.checkout.sessions.retrieve(order.session);
+  guard(s.livemode&&s.status!=='complete'&&s.payment_status==='unpaid'&&s.client_reference_id===order.id,'Order is no longer pending.',409);
+  email=s.customer_details?.email||s.customer_email;amount=s.amount_total;currency=s.currency;label='your service order';
+  url=core.site+'/thumbprint?order='+order.id
+ }else guard(false);
+ verify();guard(url,'There is no verified payment link for this balance.',409);
+ const g=await core.google(db);guard(g?.gmail,'Reconnect your email in booking settings.',409);
+ const entry={id:b.id,ref:b.ref,at:Date.now(),sent:false};
+ log.unshift(entry);db.officeReminders=log;await commit();
+ const msg=['Hello,','', 'A quick reminder from Neil Creative. Your payment of '+fmt(amount,currency)+' for '+label+' is still open.'+(monthly?' This is a monthly subscription.':''),'','Review the details and pay securely here.',url,'','If you’ve already paid, please disregard this message. Reply with any questions.','','Neil Creative'].join('\n');
+ try{await g.mail(email,'Payment reminder from Neil Creative',msg);entry.sent=true;await commit()}
+ catch{guard(false,'Delivery could not be confirmed. Check Sent Mail before trying again.',502)}
+}
+module.exports=async function office(req,res){
+ res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Robots-Tag','noindex');
+ const send=(data,status=200)=>{res.statusCode=status;res.setHeader('Content-Type','application/json');res.end(JSON.stringify(data))};
+ try{
+  guard(env.VERCEL_ENV==='production'&&core.cookie(req,'bfd'),'Sign in to Neil Creative.',401);
+  guard(['GET','POST'].includes(req.method),'Unsupported method.',405);
+  if(req.method==='POST')guard(req.headers.origin===core.site&&req.headers['content-type']?.split(';')[0]==='application/json','Invalid request.',403);
+  const store=await core.storage(),{db}=store,auth=core.authenticated(req,db);
+  guard(auth,'Sign in to Neil Creative.',401);
+  const stripe=/^rk_live_/.test(env.BFD_STRIPE_SECRET_KEY||'')?new Stripe(env.BFD_STRIPE_SECRET_KEY,{maxNetworkRetries:1,timeout:6000}):null;
+  if(req.method==='GET')return send(await snapshot(db,stripe));
+  const b=req.body;
+  guard(b&&b.version===db.version&&typeof b.ref==='string'&&b.ref.length<=320,'Records changed. Refresh to continue.',409);
+  if(b.action==='remind')await remind(store,stripe,auth,b);
+  else if(b.action==='contact'){
+   guard(typeof b.company==='string'&&b.company.length<=120&&typeof b.phone==='string'&&b.phone.length<=50);
+   db.officeContacts=[{ref:b.ref,phone:b.phone.trim(),company:b.company.trim(),at:Date.now()},...(db.officeContacts||[]).filter(x=>x.ref!==b.ref)];await store.commit()
+  }else guard(false);
+  return send({ok:true})
+ }catch(err){return send({error:err.safe?err.message:'Could not verify this request. Refresh and check the connection.'},err.safe?err.status:503)}
+};
