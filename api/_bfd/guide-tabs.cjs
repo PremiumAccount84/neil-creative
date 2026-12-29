@@ -86,7 +86,7 @@ function history(db,email){
    if(addr(item.email)!==email)continue
    const payment=item.payment
    const ref=payment?.paymentIntent||payment?.sessionId||item.id
-   if(!ref||!payment||seen.has(ref)||!Number.isSafeInteger(payment.amount)||payment.amount<=0||!Number.isFinite(payment.at)||!Number.isFinite(new Date(payment.at).getTime()))continue
+   if(!ref||payment?.status!=='paid'||payment.currency!=='usd'||seen.has(ref)||!Number.isSafeInteger(payment.amount)||payment.amount<=0||!Number.isFinite(payment.at)||!Number.isFinite(new Date(payment.at).getTime()))continue
    payments.push({label:item.product?.name||'Payment',amount:payment.amount,at:payment.at})
    seen.add(ref)
   }
