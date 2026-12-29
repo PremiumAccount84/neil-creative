@@ -8,6 +8,9 @@ async function loadSettings(){
  check(file?.statusCode===200,'Service settings are unavailable.',503);
  const data=await new Response(file.stream).json();
  check(data.home===home&&data.terms&&data.product&&data.months,'Service settings are incomplete.',503);
+ data.terms=data.terms.replace('Service begins when Stripe processes your first payment.', 'Your first payment covers the service month shown at checkout. If you enroll before the 21st, you pay for the current month. From the 21st onward, you pay for next month. Each payment covers a full month without proration.').replace('today and automatically each month','today and automatically on each subsequent 21st for the following month').replace('before the next renewal date','before the next billing date on the 21st').replace('current paid month','last paid service month').replace(/<small>NC-[^<]+<\/small>/,'<small>NC · Advance billing v3</small>');
+ data.terms=data.terms.replace('<b>Technology and transition</b>', '<b>Landing pages and CRM</b><p>CRM management includes hosting and maintenance for up to five landing pages. Additional pages are billed at the per-page rate shown at checkout. There is no setup charge for the pages in this order. If you end CRM management alone, the selected pages stay live. From the next billing cycle, the per-page rate shown in your order applies until you cancel hosting in writing or complete a migration. We’ll confirm the effective date and revised total in writing. Canceling all services includes hosting.</p><b>Technology and transition</b>');
+ data.terms=data.terms.replace('Setup fees apply once at checkout. ','');
  settings=data;termsId=hash(terms())
 }
 const hash=x=>c.createHash('sha256').update(x).digest('hex');
@@ -28,7 +31,7 @@ function unlock(data,key){
 let sealed;
 async function loadPage(){
  if(sealed)return;
- const file=await require('@vercel/blob').get('neil-private/tpr-v1.bin',{access:'private',useCache:false});
+ const file=await require('@vercel/blob').get('neil-private/tpr-v2.bin',{access:'private',useCache:false});
  check(file?.statusCode===200,'The questionnaire is unavailable. Try again shortly.',503);
  sealed=Buffer.from(await new Response(file.stream).arrayBuffer())
 }
@@ -86,13 +89,15 @@ function price(x,cfg){
    const nameForRole=name+' · '+settings.labels[role];
    const fixed=i?.linkedService;
    if(role==='development'&&fixed)add(nameForRole,item(fixed).price,settings.pricing[fixed]);
-   else if(role==='tech'&&i?.siteFee)add(nameForRole,i.siteFee,i.technicalTask);
+   else if(role==='tech'&&(i?.siteFee||cfg.additionalSite))add(nameForRole,i?.siteFee||cfg.additionalSite,i?.technicalTask||'Host and maintain the existing site. New builds are separate.');
    else if(Object.hasOwn(cfg.brandRates,role)&&!(fixed&&role==='program')){
     if(i?.requireCore)check(b.roles.includes('tech')&&b.roles.includes('marketing'));
     add(nameForRole,cfg.brandRates[role],settings.pricing[role==='program'?'participation':role])
-   }else check(false,'This service needs a separate quote before payment.')
+   }else check(false,'This service is unavailable. Refresh your selections.')
   }
  }
+ check(!!x.crm===!!x.advice&&(!x.crm||x.crm===true));
+ if(x.crm)add(t.shortName,t.price,t.work);
  const unique=new Set(),pages=[];let setup=0;
  for(const p of x.pages){
   const name=text(p.name,80),key=name.toLowerCase().replace(/\s+/g,' ');
@@ -100,13 +105,17 @@ function price(x,cfg){
   if(p.fresh)setup+=t.build*100;
   pages.push(name+(p.fresh?' (new)':' (existing)'))
  }
- if(pages.length)add('Landing pages · '+pages.length,t.monthly*pages.length,pages.join(', ')+'. Hosting and maintenance. New builds are charged once.');
+ if(pages.length){
+  const included=x.crm?Math.min(t.includedPages,pages.length):0,billable=pages.length-included;
+  const work=pages.join(', ')+'. '+(x.crm?'Up to '+t.includedPages+' included with CRM. '+(billable?billable+' extra at '+money(t.monthly*100)+' each per month.':'Additional pages are '+money(t.monthly*100)+' each per month.'):'Hosting and maintenance at '+money(t.monthly*100)+' per page each month.');
+  lines.push({name:'Landing pages · '+pages.length,work,amount:t.monthly*billable*100})
+ }
  const standard=lines.reduce((sum,l)=>sum+l.amount,0);
  check(standard>0&&(!x.code||x.code===o.code));
  const discount=x.code===o.code&&standard>o.threshold*100?Math.round(standard*o.percent/100):0;
  const monthly=standard-discount;
  check(x.standard===standard/100&&x.setup===setup/100&&x.monthly===monthly/100,'Your selections have changed. Review your estimate again before continuing.');
- return {lines,standard,monthly,discount,setup,threshold:o.threshold*100,percent:o.percent,code:discount?o.code:'',person:text(x.person,100),note:text(x.note,450),exit:cfg.items.filter(i=>i.existing&&!x.brands.some(b=>b.id===i.id&&b.roles.includes('tech'))).map(i=>i.name)}
+ return {lines,cycle:cycle(),...(x.crm&&pages.length?{hosting:{count:pages.length,each:t.monthly*100}}:{}),...(Array.isArray(x.outside)&&x.outside.length?{outside:x.outside.slice(0,40).map(n=>text(n,180))}:{}),standard,monthly,discount,setup,threshold:o.threshold*100,percent:o.percent,code:discount?o.code:'',person:text(x.person,100),note:text(x.note,450),exit:cfg.items.filter(i=>i.existing&&!x.brands.some(b=>b.id===i.id&&b.roles.includes('tech'))).map(i=>i.name)}
 }
 const savingsStyle=`
 .nc-savings{box-sizing:border-box;background:#c1fa55;color:#13200e;border:0;border-radius:22px;text-align:left;padding:clamp(19px,5vw,30px);margin:0 0 20px;overflow-wrap:anywhere;line-height:1.2;font-variant-numeric:tabular-nums;break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}
@@ -129,16 +138,7 @@ const savingsStyle=`
 function savingsHTML(percent,months,monthly,standard,saved,total,code){
  return '<div class="nc-savings" role="status"><div class="nc-applied">Code applied · '+code+'</div><div class="nc-off">'+percent+'% OFF</div><div class="nc-months">For your first '+months+' months</div><div class="nc-price"><b>'+monthly+'/mo</b><del>'+standard+'/mo</del></div><div class="nc-save">You save <b>'+saved+' a month</b>.<br>That’s <b>'+total+'</b> over '+months+' months.</div><div class="nc-after">Starting in month '+(months+1)+', your rate returns to '+standard+'/mo.</div></div>'
 }
-function present(html){
- const enhanced=html.replace('</head>',()=>'<style>'+savingsStyle+'</style></head>')
- .replace('<div id="offerBody"></div>','')
- .replace('<div id="budgetBox"','<div id="offerBody"></div><div id="budgetBox"')
- .replace("if(review)offerPanel(s);","$('offerBody').hidden=!review;if(review)offerPanel(s);")
- .replace('function offerPanel(s){',()=>savingsHTML.toString()+'\nfunction offerPanel(s){')
- .replace(/\$\('offerBody'\)\.innerHTML=active\?[^\n]+/,()=>"$('offerBody').innerHTML=active?savingsHTML(o.percent,o.months,money(s.due),money(s.total),money(o.discount),money(Math.round(o.discount*100)*o.months/100),esc(o.code)):'';")
- .replace("active?'Remove':'Apply'","active?'Remove discount':'Apply'");
- return enhanced
-}
+function present(html){return html}
 const css=`*{box-sizing:border-box}body{margin:0;background:#f6f7f4;color:#151814;font:16px/1.48 -apple-system,BlinkMacSystemFont,Arial,sans-serif}main{max-width:670px;margin:auto;padding:0 20px 55px}header{display:flex;justify-content:space-between;gap:14px;align-items:center;padding:26px 0;border-bottom:1px solid #cccfc9;margin-bottom:38px}header b{font-size:21px;letter-spacing:-1px}header b:after{content:"";display:inline-block;width:9px;height:9px;margin-left:3px;background:#b9f647}small,header span{font-size:12px;text-transform:uppercase;letter-spacing:.12em;font-weight:650}header span{text-align:right;color:#50574e}h1{font-size:clamp(32px,6vw,44px);letter-spacing:-.05em;line-height:1.06;margin:14px 0}h2{font-size:22px;letter-spacing:-.035em;margin:0 0 14px}p{margin:8px 0 15px;color:#494e47}a{color:#2c4c17;font-weight:600}section{padding:21px;margin:19px 0;border-radius:20px;background:white;border:1px solid #e2e5df;overflow-wrap:anywhere}.amount{background:#182017;color:#fff}.amount p{color:#d6dfd4}.amount strong{color:#c4fc61;font-size:24px}label{font-weight:600;display:block}input:not([type=checkbox]),textarea{width:100%;padding:14px;font:inherit;border:1px solid #bcc5b7;border-radius:12px;margin:7px 0 14px;background:#fff;color:#111}input[type=checkbox]{width:22px;height:22px;accent-color:#203418;flex-shrink:0;margin:1px 0}.consent{display:flex;align-items:flex-start;gap:12px;padding:14px 0}.button,button{display:block;text-align:center;text-decoration:none;font:inherit;background:#bffa56;color:#14200e;font-weight:650;padding:15px;border:0;width:100%;border-radius:14px;cursor:pointer}button:disabled{opacity:.5;cursor:default}.pair{display:flex;gap:14px;justify-content:space-between;align-items:baseline;flex-wrap:wrap;margin:9px 0}.pair strong{margin-left:auto}.help{font-size:14px;margin:12px 0}.alert{background:#fff0cf;padding:14px;border-radius:12px}hr{border:none;border-top:1px solid #d7dbd2;margin:17px 0}.amount hr{border-color:#485543}input:focus-visible,a:focus-visible,button:focus-visible{outline:3px solid #54882e;outline-offset:3px}@media(max-width:390px){header b{font-size:19px}header span{font-size:10px}section{padding:16px}main{padding-inline:16px}}@media print{button,form,.button{display:none}}`;
 function page(title,body){return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${escape(title)} | Neil Creative</title><style>${css}${savingsStyle}</style></head><body><main><header><b>Neil Creative</b><span>${escape(settings?.client||"")}</span></header><h1>${escape(title)}</h1>${body}</main></body></html>`}
 const hidden=(n,v)=>'<input type="hidden" name="'+n+'" value="'+escape(v)+'">';
@@ -151,24 +151,31 @@ function terms(){return settings.terms}
 const pair=(name,amount)=>'<div class="pair"><span>'+escape(name)+'</span><strong>'+money(amount)+'</strong></div>';
 function detail(q){
  const card=q.discount?savingsHTML(q.percent,settings.months,money(q.monthly),money(q.standard),money(q.discount),money(q.discount*settings.months),escape(q.code)):'';
- return card+'<section><h2>Monthly services</h2>'+q.lines.map(l=>pair(l.name,l.amount)+'<p class="help">'+escape(l.work)+'</p>').join('')+
+ return card+'<section><h2>Monthly services</h2>'+q.lines.map(l=>(l.amount?pair(l.name,l.amount):'<b>'+escape(l.name)+' · Included with CRM</b>')+'<p class="help">'+escape(l.work)+'</p>').join('')+
+ (q.hosting?'<hr><b>If CRM management ends</b><p>'+escape(hostingText(q))+'</p>':'')+
  (q.exit.length?'<p class="alert">Exit plan needed for '+escape(q.exit.join(' and '))+'. Confirm migration before ending coverage.</p>':'')+
- (q.note?'<hr><b>Requests for discussion</b><p>'+escape(q.note)+'</p>':'')+'</section><section class="amount"><h2>Payment schedule</h2>'+
+ (q.outside?.length?'<hr><b>Outside this payment</b><p>'+q.outside.map(escape).join(', ')+'</p>':'')+(q.note?'<hr><b>Requests for discussion</b><p>'+escape(q.note)+'</p>':'')+'</section><section class="amount"><h2>Payment schedule</h2>'+
  pair('Standard monthly rate',q.standard)+(q.discount?pair(q.code+' · '+q.percent+'% off',-q.discount)+pair('Months 1–'+settings.months+', per month',q.monthly)+pair('Month '+(settings.months+1)+' onward, per month',q.standard):'')+
- (q.setup?pair('One-time setup',q.setup):'')+'<hr>'+pair('Due today',q.monthly+q.setup)+pair(settings.months+'-month minimum including setup',q.monthly*settings.months+q.setup)+(q.discount?'<p class="help">Discount applies only to monthly services over '+money(q.threshold)+' before discounts. Setup fees are excluded.</p>':'')+'</section>'
+ (q.setup?pair('One-time setup',q.setup):'')+'<hr>'+pair(q.cycle?'First payment · '+q.cycle.first:'First payment',q.monthly+q.setup)+(q.cycle?pair(q.cycle.renew+' · '+q.cycle.next,q.monthly)+'<p class="help">'+escape(billingText(q))+'</p>':'')+pair(settings.months+'-month minimum including setup',q.monthly*settings.months+q.setup)+(q.discount?'<p class="help">Discount applies only to monthly services over '+money(q.threshold)+' before discounts.</p>':'')+'</section>'
 }
 
 const orderLink=order=>home+'?order='+order;
 const reviewLink=order=>home+'/manage?order='+order;
+function hostingText(q){
+ if(!q.hosting)return '';
+ const {each,count}=q.hosting;
+ return 'If you end CRM management alone, hosting continues at '+money(each)+' per page per month ('+money(each*count)+' for '+count+(count===1?' page':' pages')+') on the next billing cycle until you cancel hosting in writing or complete a migration.'
+}
 function authorization(q){
+ if(q.cycle)return 'I authorize Neil Creative to charge '+money(q.monthly+q.setup)+' today for '+q.cycle.first+(q.setup?' including setup':'')+', then '+money(q.monthly)+' automatically on the 21st starting '+q.cycle.renew+' for the following month. I agree to a six-month minimum and monthly renewal until canceled.'+(q.discount?' I authorize automatic payments of '+money(q.standard)+' per month starting '+q.cycle.standardDate+'.':'')+(q.hosting?' I authorize continued hosting at the per-page rate shown above if I end CRM management only.':'');
  return settings.renewal.replace('{today}',money(q.monthly+q.setup)).replace('{setup}',q.setup?' including '+money(q.setup)+' for setup':'').replace('{monthly}',money(q.monthly)).replace('{standard}',money(q.standard))
 }
 function confirmForm(q,selection,order=''){
- return post(order?'pay':'start',order)+hidden('version',termsId)+hidden('selection',selection)+
+ return post(order?'pay':'start',order)+hidden('cycle',q.cycle?.anchor||'')+hidden('version',termsId)+hidden('selection',selection)+
  '<section><h2>Enroll in automatic payments</h2><label for="signer">Authorized representative’s full name</label><input id="signer" name="signer" required maxlength="100" autocomplete="name"><label for="billing">Billing email</label><input id="billing" name="billing" type="email" autocomplete="email" required maxlength="254"><small style="display:block;text-transform:none;letter-spacing:0;font-weight:400">Used for checkout and payment reminders.</small>'+
  '<label class="consent"><input type="checkbox" name="accept" value="yes" required>'+escape(settings.agreement)+'</label>'+
  '<label class="consent"><input type="checkbox" name="renew" value="yes" required>'+authorization(q)+'</label>'+
- '<button>Continue to Stripe</button><p class="help">Confirm your first payment on Stripe with a card or Apple Pay on an eligible device. Billing starts when payment succeeds.</p></section></form>'
+ '<button>Continue to Stripe</button><p class="help">Confirm your first payment on Stripe with a card or Apple Pay on an eligible device. Your first month is charged today. The recurring plan starts on the next 21st.</p></section></form>'
 }
 function viewOrder(r,admin=false){
  const title=r.paid?'Payment received':admin?'Pending payment':'Review and pay';
@@ -202,18 +209,49 @@ function client(){
  check(process.env.VERCEL_ENV==='production'&&/^rk_live_/.test(key||''),'Live checkout is not configured. Please contact Neil Creative.',503);
  return new (require('stripe'))(key,{maxNetworkRetries:2,timeout:12000})
 }
+function eastern(now) {
+ const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',hourCycle:'h23',minute:'numeric',second:'numeric'}).formatToParts(now);
+ return Object.fromEntries(parts.filter(p=>p.type!=='literal').map(p=>[p.type,Number(p.value)]))
+}
+function cycle(now=Date.now()){
+ const d=eastern(now),m=d.month-1+(d.day>=21?1:0);
+ const date=(offset,day=1)=>new Date(Date.UTC(d.year,m+offset,day,14));
+ const fmt=(dt,day)=>dt.toLocaleDateString('en-US',{timeZone:'UTC',month:'long',year:'numeric',...(day?{day:'numeric'}:{})});
+ return {first:fmt(date(0)),renew:fmt(date(0,21),true),next:fmt(date(1)),standardDate:fmt(date(settings.months-1,21),true),standardMonth:fmt(date(settings.months)),anchor:date(0,21).getTime()/1000}
+}
+function clock(q,now=Date.now()){
+ const d=eastern(now),stamp=Math.floor(now/1000);
+ check(q.cycle?.anchor===cycle(now).anchor,'The billing period has changed. Return to services to review your new dates.',409);
+ // Keep a short session and prevent crossing the billing cutoff.
+ let seconds=2100;
+ if(d.day>=19&&d.day<=21)seconds=Math.min(seconds,86400-d.hour*3600-d.minute*60-d.second-65);
+ check(seconds>=1860,'The billing date is changing. Please review your dates again after midnight Eastern time.',409);
+ const wait=q.cycle.anchor-stamp;
+ const delay=d.day===21?{}:wait>=48*3600+seconds+60?{trial_end:q.cycle.anchor}:{trial_period_days:21-d.day};
+ return {delay,expires_at:stamp+seconds,prepaid:d.day!==21}
+}
+function billingText(q){
+ const t=q.cycle;
+ return 'Your first payment covers '+t.first+'. Starting '+t.renew+', automatic payments on the 21st cover the following month. Your next payment covers '+t.next+'.'+(q.discount?' Standard pricing resumes '+t.standardDate+' for '+t.standardMonth+'.':'')
+}
 function checkoutData(r){
  const {product,coupon}=settings;
- const q=r.q,metadata={nc_scope:r.id,nc_revision:r.terms,consent:r.consent.at,scope_hash:r.hash,automatic_payments:'yes',minimum_months:String(settings.months)};
+ const q=r.q, schedule=clock(q,Date.parse(r.consent.at)), t=q.cycle;
+ const metadata={nc_scope:r.id,nc_revision:r.terms,consent:r.consent.at,scope_hash:r.hash,automatic_payments:'yes',minimum_months:String(settings.months),first_month:t.first,next_payment:t.renew,cycle:'21st in advance'};
  const lines=[{price_data:{product,currency:'usd',unit_amount:q.standard,recurring:{interval:'month'}},quantity:1}];
- if(q.setup)lines.push({price_data:{currency:'usd',product_data:{name:'One-time landing page builds'},unit_amount:q.setup},quantity:1});
- return {mode:'subscription',customer_email:r.consent.billing,automatic_tax:{enabled:false},payment_method_types:['card'],line_items:lines,client_reference_id:r.id,metadata,subscription_data:{metadata},
-  ...(q.discount?{discounts:[{coupon}]}:{}),
-  custom_text:{submit:{message:settings.schedule.replace('{schedule}',q.discount?money(q.monthly)+'/month for '+settings.months+' months, then '+money(q.standard)+'/month.':money(q.standard)+'/month.')+(q.setup?' Includes '+money(q.setup)+' in one-time fees today.':'')}},
+ const once=(name,unit_amount)=>lines.push({price_data:{currency:'usd',product_data:{name},unit_amount},quantity:1});
+ if(q.setup)once('One-time landing page builds',q.setup);
+ // Between billing dates, invoice the entire first service month now.
+ // Delay only the recurring line. The product-limited coupon then covers renewals 2–6.
+ if(schedule.prepaid)once(t.first+' services'+(q.discount?' · '+q.percent+'% off':''),q.monthly);
+ return {mode:'subscription',customer_email:r.consent.billing,automatic_tax:{enabled:false},payment_method_types:['card'],expires_at:schedule.expires_at,line_items:lines,client_reference_id:r.id,metadata,subscription_data:{metadata,...schedule.delay},
+  ...(q.discount?{discounts:[{coupon:schedule.prepaid?coupon+'_renewals':coupon}]}:{}),
+  custom_text:{submit:{message:'Pay '+money(q.monthly+q.setup)+' today for '+t.first+(q.setup?' including setup':'')+'. '+money(q.monthly)+' on '+t.renew+' for '+t.next+'. You authorize automatic monthly payments on the 21st in advance for six months, then month-to-month until canceled. '+(q.discount?money(q.standard)+'/month beginning '+t.standardDate+'. ':'')+'[Terms]('+home+'/terms)'}},
   success_url:orderLink(r.id)+'&return=success',cancel_url:orderLink(r.id)}
 }
 function verifySession(s,r){
- check(s.livemode&&s.mode==='subscription'&&s.currency==='usd'&&s.client_reference_id===r.id&&s.metadata?.scope_hash===r.hash&&s.metadata?.nc_revision===r.terms&&s.amount_total===r.q.monthly+r.q.setup&&s.amount_subtotal===r.q.standard+r.q.setup&&s.total_details?.amount_discount===r.q.discount,'Checkout totals could not be verified. Please contact Neil Creative.',503)
+ const prepaid=r.q.cycle&&eastern(Date.parse(r.consent.at)).day!==21;
+ check(s.livemode&&s.mode==='subscription'&&s.currency==='usd'&&s.client_reference_id===r.id&&s.metadata?.scope_hash===r.hash&&s.metadata?.nc_revision===r.terms&&s.amount_total===r.q.monthly+r.q.setup&&s.amount_subtotal===(prepaid?r.q.monthly:r.q.standard)+r.q.setup&&s.total_details?.amount_discount===(prepaid?0:r.q.discount),'Checkout totals could not be verified. Please contact Neil Creative.',503)
 }
 async function refresh(r,store,stripe){
  if(!r.session||r.paid)return null;
@@ -226,6 +264,8 @@ async function refresh(r,store,stripe){
 }
 async function pay(r,store,stripe,body){
  check(!r.paid&&body.version===termsId&&r.terms===termsId&&r.hash===hash(JSON.stringify(r.q)), 'Open the current scope before checking out.',409);
+ check(Number(body.cycle)===r.q.cycle?.anchor,'Review the new payment dates before continuing.',409);
+ clock(r.q);
  const signer=text(body.signer,100),billing=text(body.billing,254).toLowerCase();
  check(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(billing),'Enter a valid billing email.');
  check(signer&&body.accept==='yes'&&body.renew==='yes','Enter your name, accept the terms and authorize automatic payments.');
@@ -233,6 +273,8 @@ async function pay(r,store,stripe,body){
  if(session?.status==='complete')return orderLink(r.id);
  if(r.consent&&session?.status!=='expired')check(r.consent.signer===signer&&(!r.consent.billing||r.consent.billing===billing),'Another representative has already started this checkout. Contact Neil Creative before starting a new one.',409);
  if(!session||session.status==='expired'){
+  const stale=r.consent&&Date.now()-Date.parse(r.consent.at)>45000;
+  if(stale&&!session)check(false,'An earlier payment attempt needs review. Contact Neil Creative to avoid a duplicate charge.',409);
   const attempt=(r.attempt||0)+(session?1:0);
   if(!r.consent||session){
    r.attempt=attempt;r.session=null;r.consent={at:new Date().toISOString(),signer,billing,termsId,hash:r.hash,automatic:true,accepted:true,minMonths:settings.months,statement:authorization(r.q)};
@@ -285,6 +327,7 @@ async function handler(req,res){
    if(action==='review')return send(page('Review and pay',detail(quote)+terms()+confirmForm(quote,body.selection)+'<p><a href="/thumbprint" onclick="history.back();return false">Edit selections</a></p>'));
    check(body.version===termsId,'Please review the updated terms.',409);
    check(text(body.signer,100)&&body.accept==='yes'&&body.renew==='yes','Enter your name, accept the terms and authorize automatic payments.');
+   check(Number(body.cycle)===quote.cycle.anchor,'Review your payment dates again.',409);
    const store=await orderStore(),fingerprint=hash(JSON.stringify(quote));
    let r=store.rows.find(v=>v.hash===fingerprint&&v.terms===termsId);
    if(r?.paid)return go(orderLink(r.id));
