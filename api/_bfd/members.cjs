@@ -22,7 +22,26 @@ function view(title,body,tab='',eyebrow='Member portal'){
 }
 const login=(message='')=>view('Sign in','<section><p>Use the billing email you entered at checkout.</p>'+form('send','<label>Billing email<input type="email" required maxlength="254" name="email" autocomplete="email"></label><button>Email me a code</button>')+'</section>'+message+link('/thumbprint','Choose a membership'))
 const verify=(message='')=>view('Check your email','<section><p>If this email matches a membership, we sent a six-digit code. It expires in 10 minutes.</p>'+message+form('verify','<label>Sign-in code<input name="code" required inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" maxlength="6" autofocus></label><button>Sign in</button>')+'</section>'+link(path,'Use another email or request a new code'))
+const resendKey=()=>[process.env.NC_RESEND_API_KEY,process.env.RESEND_API_KEY,process.env.RESEND_KEY].find(k=>k?.trim().startsWith('re_'))?.trim()
 async function mail(to,subject,body){
+ const key=resendKey()
+ if(key){
+  const msg={from:'Neil Creative <hello@updates.neilcreative.com>',to:[to],reply_to:core.owner,subject,text:body}
+  const headers={Authorization:'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':'membership/'+uid()}
+  // Retry an uncertain delivery only with the same key to prevent duplicate email.
+  for(let attempt=0;attempt<2;attempt++){
+   try{
+    const result=await fetch('https://api.resend.com/emails',{method:'POST',headers,body:JSON.stringify(msg),signal:AbortSignal.timeout(4500),redirect:'error'})
+    if(result.ok&&(await result.json()).id)return
+    if([400,401,403,422,429].includes(result.status)){
+     console.warn('Portal email rejected',result.status)
+     break
+    }
+   }catch{}
+   if(attempt===1)throw Error('Delivery could not be confirmed')
+  }
+ }
+
  const {db}=await core.storage(),g=await core.google(db)
  if(!g?.gmail)throw Error('Email unavailable')
  await g.mail(to,subject,body)
@@ -204,7 +223,7 @@ async function member(req,res,ctx){
  if(owner&&!r&&tab==='billing'){
   const check=async fn=>{try{await fn();return 'Connected'}catch{return 'Unavailable'}}
   const [subs,inv,portal]=await Promise.all([check(()=>stripe.subscriptions.list({limit:1})),check(()=>stripe.invoices.list({limit:1})),check(()=>stripe.billingPortal.configurations.retrieve(configuration))])
-  capability='<section><h2>Connection check</h2>'+entry('Subscriptions',subs)+entry('Invoices',inv)+entry('Billing portal API',portal)+fallback+'</section>'
+  capability='<section><h2>Connection check</h2>'+entry('Subscriptions',subs)+entry('Invoices',inv)+entry('Billing portal API',portal)+entry('Email delivery',resendKey()?'Resend configured':'Gmail')+fallback+'</section>'
  }
  const empty=owner&&!r?'Owner preview. No client data is shown.':syncing?'Payment confirmation is pending.':'Your membership starts after your first payment.'
  const status=!first?'Not enrolled':!active?'Ended':plan?.status==='past_due'?'Past due':plan?.pause_collection||plan?.status==='paused'?'Paused':stop||plan?.cancel_at_period_end?'Ending':plan?'Active':'Enrolled'
