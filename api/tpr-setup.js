@@ -1,14 +1,14 @@
 const crypto=require('node:crypto');
-const key='MCowBQYDK2VwAyEAvQZMl5KlVlT67MfJ5DlSc0wpV+mx1sqmVS8I7h6gtvs=';
-const destination='neil-private/tpr-v1.bin';
+const key='MCowBQYDK2VwAyEAsOBO8MPlq4Wns77OM1EdhSzZ002FyeZztp8vPU0tXns=';
+const destination='neil-private/tpr-settings-v1.bin';
 module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','no-store');
  res.setHeader('X-Robots-Tag','noindex');
  res.setHeader('Content-Security-Policy',"default-src 'none'; frame-ancestors 'none'; script-src 'unsafe-inline'; form-action 'self'");
  res.setHeader('Content-Type','text/html; charset=utf-8');
- const send=(n,t)=>{res.statusCode=n;res.end('<title>Neil Creative</title><h1>Private questionnaire installation</h1>'+t)};
+ const send=(n,t)=>{res.statusCode=n;res.end('<title>Neil Creative</title><h1>Private service settings</h1>'+t)};
  if(process.env.VERCEL_ENV!=='production')return send(403,'Production only.');
- if(req.method==='GET')return send(200,'<p>Choose the signed, encrypted questionnaire package. Only the original package can be installed. This cannot replace existing data.</p><form method="post"><input required type="file" id="file"><input type="hidden" name="bundle" id="bundle"><button disabled id="save">Install in private storage</button></form><script>document.querySelector("#file").onchange=async e=>{document.querySelector("#bundle").value=await e.target.files[0].text();document.querySelector("#save").disabled=false}</script>');
+ if(req.method==='GET')return send(200,'<p>Choose the signed service settings file. Only the original package can be installed. This cannot replace existing data.</p><form method="post"><input required type="file" id="file"><input type="hidden" name="bundle" id="bundle"><button disabled id="save">Install in private storage</button></form><script>document.querySelector("#file").onchange=async e=>{document.querySelector("#bundle").value=await e.target.files[0].text();document.querySelector("#save").disabled=false}</script>');
  if(req.method!=='POST')return send(405,'Method unavailable.');
  const input=typeof req.body==='string'?new URLSearchParams(req.body).get('bundle'):req.body?.bundle;
  if(typeof input!=='string'||input.length>60000)return send(400,'Invalid file.');
