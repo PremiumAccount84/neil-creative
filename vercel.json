@@ -1,6 +1,18 @@
 {
   "rewrites": [
     {
+      "source": "/thumbprint",
+      "destination": "/api/tpr"
+    },
+    {
+      "source": "/thumbprint/terms",
+      "destination": "/api/tpr?view=terms"
+    },
+    {
+      "source": "/thumbprint/manage",
+      "destination": "/api/tpr?view=manage"
+    },
+    {
       "source": "/brand-for-demand/admin",
       "destination": "/brand-for-demand/booking/index.html"
     },
@@ -33,15 +45,15 @@
       "destination": "/api/allison?page=:page"
     },
     {
-      "source": "/thumbprint",
+      "source": "/thumbprint-archived",
       "destination": "/thumbprint-assets/welcome.html"
     },
     {
-      "source": "/thumbprint/newsroom",
+      "source": "/thumbprint-archived/newsroom",
       "destination": "/api/thumbprint"
     },
     {
-      "source": "/thumbprint/newsroom/:release",
+      "source": "/thumbprint-archived/newsroom/:release",
       "destination": "/api/thumbprint?release=:release"
     }
   ],
@@ -79,7 +91,17 @@
     },
     {
       "source": "/thumbprint-assets/newsroom.html",
-      "destination": "/thumbprint/newsroom",
+      "destination": "/thumbprint-archived/newsroom",
+      "permanent": false
+    },
+    {
+      "source": "/thumbprint/newsroom",
+      "destination": "/thumbprint-archived/newsroom",
+      "permanent": false
+    },
+    {
+      "source": "/thumbprint/newsroom/:release",
+      "destination": "/thumbprint-archived/newsroom/:release",
       "permanent": false
     }
   ],
@@ -87,6 +109,15 @@
   "headers": [
     {
       "source": "/allison/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/thumbprint-archived",
       "headers": [
         {
           "key": "X-Robots-Tag",
