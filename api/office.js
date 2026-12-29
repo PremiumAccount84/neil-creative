@@ -151,6 +151,17 @@ function build(db,orders,sources,issues){
   if(!row.intent&&ledger.some(x=>x.ref===p.ref&&x.amount===row.amount&&x.status!=='Failed'&&Math.abs(x.at-row.at)<86400000))continue;
   payment(p,row)
  }
+ const guide=portalOwners.get('allison')
+ if(guide&&db.coaching&&db.coaching.email===guide.ref){
+  const r=db.coaching
+  if(r.paid==='Stripe'&&!r.ended&&!guide.services.some(s=>s.sub===r.sub)){
+   guide.services.push({name:'Monthly coaching',amount:r.amount,interval:'month',currency:'usd',sub:r.sub,status:r.ending?'Ending':r.failedAt?'Payment issue':'Enrolled'})
+  }
+  for(const item of r.payments||[]){
+   if(item.channel==='Stripe'&&(covered.has(item.id)||paidInvoices.has(item.id)||ledger.some(x=>x.id===item.id||item.id===r.first&&x.id===r.session)))continue
+   payment(guide,{id:item.id,at:item.at,label:item.label+' · '+item.channel,amount:item.amount,currency:'usd',status:'Paid'})
+  }
+ }
  for(const p of clients.values()){
   const extra=(db.officeContacts||[]).find(x=>x.ref===p.ref);
   if(extra){p.phone=extra.phone;p.company=extra.company;event(p,'Contact updated',extra.at)}
@@ -179,7 +190,16 @@ async function snapshot(db,stripe){
    try{sessions.push(await stripe.checkout.sessions.retrieve(key))}catch{issues.add('Some checkouts could not be verified.')}
   }))
  }
- return build(db,orders,{portals,customers,charges,invoices,plans,sessions,products},issues)
+ const data=build(db,orders,{portals,customers,charges,invoices,plans,sessions,products},issues)
+ const guide=data.clients.find(p=>p.portal?.key==='allison')
+ if(guide&&stripe){
+  try{
+   const coaching=require('./_bfd/coaching.cjs')
+   const r=coaching.current(db,guide.ref)
+   guide.phase={amount:r.amount||await coaching.amount(stripe),paid:r.paid||'',today:coaching.day(Date.now()),open:r.attempt&&!r.paid&&r.expires>Date.now()/1000}
+  }catch{guide.phase={unavailable:true}}
+ }
+ return data
 }
 async function remind(store,stripe,auth,b){
  const {db,commit}=store;
@@ -226,7 +246,11 @@ module.exports=async function office(req,res){
   if(req.method==='GET')return send(await snapshot(db,stripe));
   const b=req.body;
   guard(b&&b.version===db.version&&typeof b.ref==='string'&&b.ref.length<=320,'Records changed. Refresh to continue.',409);
-  if(b.action==='remind')await remind(store,stripe,auth,b);
+  if(b.action==='zelle'){
+   const record=await require('./_bfd/viewer.cjs').guideRecord()
+   guard(record?.email&&auth.emailVerified&&auth.email===core.owner,'Sign in as the owner.',403)
+   await require('./_bfd/coaching.cjs').zelle(store,record,b,auth)
+  }else if(b.action==='remind')await remind(store,stripe,auth,b);
   else if(b.action==='contact'){
    guard(typeof b.company==='string'&&b.company.length<=120&&typeof b.phone==='string'&&b.phone.length<=50);
    db.officeContacts=[{ref:b.ref,phone:b.phone.trim(),company:b.company.trim(),at:Date.now()},...(db.officeContacts||[]).filter(x=>x.ref!==b.ref)];await store.commit()

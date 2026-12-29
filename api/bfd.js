@@ -67,6 +67,14 @@ async function perform(req,res){
   let event;
   try{event=new Stripe(env.BFD_STRIPE_SECRET_KEY).webhooks.constructEvent(raw,signature,env.BFD_STRIPE_WEBHOOK_SECRET)}
   catch{guard(false,'Invalid signature.',400)}
+  if(event.data?.object?.metadata?.nc_coaching||['invoice.paid','invoice.payment_failed','customer.subscription.updated','customer.subscription.deleted'].includes(event.type)){
+   await require('./_bfd/coaching.cjs').event(event)
+   return send({received:true})
+  }
+  if(event.type==='checkout.session.completed'&&event.data?.object?.metadata?.nc_scope){
+   await require('./_bfd/tpr.cjs').confirmed(event.data.object);
+   return send({received:true});
+  }
   if(event.type!=='checkout.session.completed'||!event.data?.object?.metadata?.bfd_request)return send({ignored:true});
   const received=await billing(await storage()).receive(raw,signature);
   return send({received:!!(received.paid||received.duplicate)});
@@ -205,4 +213,3 @@ async function handler(req,res){
 }
 module.exports=handler;
 module.exports.config={api:{bodyParser:false}};
-
