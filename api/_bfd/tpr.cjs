@@ -38,10 +38,24 @@ async function access(code){
  const key=await new Promise((resolve,reject)=>c.scrypt(code.trim(),sealed.subarray(0,16),32,{N:65536,r:8,p:1,maxmem:100663296},(err,result)=>err?reject(err):resolve(result)));
  try{openPage(key);return key}catch{return null}
 }
-function sessionKey(){
- check(process.env.BLOB_READ_WRITE_TOKEN,'Private storage is unavailable.',503);
- return c.hkdfSync('sha256',process.env.BLOB_READ_WRITE_TOKEN,sealed.subarray(0,16),'nc/tpr/session/v1',32)
+let cookieKey;
+async function initSession(){
+ if(cookieKey)return;
+ const {get,put}=require('@vercel/blob');
+ const path='neil-private/tpr-session-key-v1.bin';
+ const read=()=>get(path,{access:'private',useCache:false});
+ let file=await read();
+ if(!file){
+  try{await put(path,c.randomBytes(32),{access:'private',addRandomSuffix:false,allowOverwrite:false,contentType:'application/octet-stream'})}
+  catch(err){if(!(file=await read()))throw err}
+  if(!file)file=await read()
+ }
+ check(file?.statusCode===200,'Sign-in is temporarily unavailable. Please try again.',503);
+ const key=Buffer.from(await new Response(file.stream).arrayBuffer());
+ check(key.length===32,'Please contact Neil Creative about your access code.',503);
+ cookieKey=key
 }
+function sessionKey(){return cookieKey}
 function session(req){
  try{
  const cookie=(req.headers.cookie||'').split(';').map(v=>v.trim()).find(x=>x.startsWith('__Host-nctpr='));
@@ -224,7 +238,7 @@ async function handler(req,res){
    if(r.session&&!r.paid)await refresh(r,store,client());
    return send(viewOrder(r,true))
   }
-  await loadPage();
+  await Promise.all([loadPage(),initSession()]);
   if(action==='unlock'){
    const key=await access(body.code);
    if(!key)return send(gate(true,validId(ref)?ref:''),401);
