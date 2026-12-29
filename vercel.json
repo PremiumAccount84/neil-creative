@@ -5,6 +5,10 @@
       "destination": "/api/tpr"
     },
     {
+      "source": "/thumbprint/portal",
+      "destination": "/api/tpr?view=portal"
+    },
+    {
       "source": "/thumbprint/terms",
       "destination": "/api/tpr?view=terms"
     },

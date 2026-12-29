@@ -145,6 +145,7 @@ function present(html){
  const show=(original,combined)=>"((cart.tech||pages().length||scope().rows.some(row=>row.site))?"+JSON.stringify(combined)+":"+JSON.stringify(original)+")";
  const title='Your scope of work',intro='Review your selections and total. You can make changes before checkout.';
  return html.replace("'"+title+"'",show(title,scopeTitle)).replace("'"+intro+"'",show(intro,scopeIntro))
+  .replace('>Scope overview<','>Your plan<').replace("'Final review'","'Membership review'")
 }
 const css=`*{box-sizing:border-box}body{margin:0;background:#f6f7f4;color:#151814;font:16px/1.48 -apple-system,BlinkMacSystemFont,Arial,sans-serif}main{max-width:670px;margin:auto;padding:0 20px 55px}header{display:flex;justify-content:space-between;gap:14px;align-items:center;padding:26px 0;border-bottom:1px solid #cccfc9;margin-bottom:38px}header b{font-size:21px;letter-spacing:-1px}header b:after{content:"";display:inline-block;width:9px;height:9px;margin-left:3px;background:#b9f647}small,header span{font-size:12px;text-transform:uppercase;letter-spacing:.12em;font-weight:650}header span{text-align:right;color:#50574e}h1{font-size:clamp(32px,6vw,44px);letter-spacing:-.05em;line-height:1.06;margin:14px 0}h2{font-size:22px;letter-spacing:-.035em;margin:0 0 14px}p{margin:8px 0 15px;color:#494e47}a{color:#2c4c17;font-weight:600}section{padding:21px;margin:19px 0;border-radius:20px;background:white;border:1px solid #e2e5df;overflow-wrap:anywhere}.amount{background:#182017;color:#fff}.amount p{color:#d6dfd4}.amount strong{color:#c4fc61;font-size:24px}label{font-weight:600;display:block}input:not([type=checkbox]),textarea{width:100%;padding:14px;font:inherit;border:1px solid #bcc5b7;border-radius:12px;margin:7px 0 14px;background:#fff;color:#111}input[type=checkbox]{width:22px;height:22px;accent-color:#203418;flex-shrink:0;margin:1px 0}.consent{display:flex;align-items:flex-start;gap:12px;padding:14px 0}.button,button{display:block;text-align:center;text-decoration:none;font:inherit;background:#bffa56;color:#14200e;font-weight:650;padding:15px;border:0;width:100%;border-radius:14px;cursor:pointer}button:disabled{opacity:.5;cursor:default}.pair{display:flex;gap:14px;justify-content:space-between;align-items:baseline;flex-wrap:wrap;margin:9px 0}.pair strong{margin-left:auto}.help{font-size:14px;margin:12px 0}.alert{background:#fff0cf;padding:14px;border-radius:12px}hr{border:none;border-top:1px solid #d7dbd2;margin:17px 0}.amount hr{border-color:#485543}input:focus-visible,a:focus-visible,button:focus-visible{outline:3px solid #54882e;outline-offset:3px}@media(max-width:390px){header b{font-size:19px}header span{font-size:10px}section{padding:16px}main{padding-inline:16px}}@media print{button,form,.button{display:none}}`;
 function page(title,body){return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${escape(title)} | Neil Creative</title><style>${css}${savingsStyle}</style></head><body><main><header><b>Neil Creative</b><span>${escape(settings?.client||"")}</span></header><h1>${escape(title)}</h1>${body}</main></body></html>`}
@@ -152,20 +153,22 @@ const hidden=(n,v)=>'<input type="hidden" name="'+n+'" value="'+escape(v)+'">';
 const post=(action,order='')=>'<form method="post" action="/thumbprint">'+hidden('action',action)+hidden('order',order);
 const link=(href,title)=>'<a class="button" href="'+escape(href)+'">'+escape(title)+'</a>';
 function gate(error=false,order=''){
- return page('Service selection',`<p>Enter your access code to review ${escape(settings?.client||"")}’s services and pricing.</p><section>${post('unlock',order)}<label for="pin">Access code</label><input type="password" name="code" id="pin" required inputmode="numeric" maxlength="10" autocomplete="current-password">${error?'<p role="alert">That code didn’t match. Try again.</p>':''}<button>Continue</button></form></section>`)
+ return page('Your membership',`<section><h2>Already a member?</h2><p>View your plan, payments and invoices or contact support.</p><a class="button" href="/thumbprint/portal">Sign in with email</a></section><section><h2>Set up your membership</h2><p>Use your access code to select services and review your monthly price before paying.</p>${post('unlock',order)}<label for="pin">Access code</label><input type="password" name="code" id="pin" required inputmode="numeric" maxlength="10" autocomplete="current-password">${error?'<p role="alert">That code didn’t match. Try again.</p>':''}<button>Choose services</button></form></section>`)
 }
 function terms(){return settings.terms}
 const pair=(name,amount)=>'<div class="pair"><span>'+escape(name)+'</span><strong>'+money(amount)+'</strong></div>';
-function detail(q){
+function detail(q,paid=false){
  const card=q.discount?savingsHTML(q.percent,settings.months,money(q.monthly),money(q.standard),money(q.discount),money(q.discount*settings.months),escape(q.code)):'';
  const heading=q.lines.some(l=>l.name.endsWith(' · '+settings.labels.tech)||l.name.startsWith('Landing pages · ')||l.name==='CRM & Lead Routing')
   ?'<h2>'+escape(scopeTitle)+'</h2><p>'+escape(scopeIntro)+'</p>':'<h2>Monthly services</h2>';
- return card+'<section>'+heading+q.lines.map(l=>(l.amount?pair(l.name,l.amount):'<b>'+escape(l.name)+' · Included with CRM</b>')+'<p class="help">'+escape(l.work)+'</p>').join('')+
+ const breakdown='<section>'+heading+q.lines.map(l=>(l.amount?pair(l.name,l.amount):'<b>'+escape(l.name)+' · Included with CRM</b>')+'<p class="help">'+escape(l.work)+'</p>').join('')+
  (q.hosting?'<hr><b>If CRM management ends</b><p>'+escape(hostingText(q))+'</p>':'')+
  (q.exit.length?'<p class="alert">Exit plan needed for '+escape(q.exit.join(' and '))+'. Confirm migration before ending coverage.</p>':'')+
- (q.outside?.length?'<hr><b>Outside this payment</b><p>'+q.outside.map(escape).join(', ')+'</p>':'')+(q.note?'<hr><b>Requests for discussion</b><p>'+escape(q.note)+'</p>':'')+'</section><section class="amount"><h2>Payment schedule</h2>'+
+ (q.outside?.length?'<hr><b>Outside this payment</b><p>'+q.outside.map(escape).join(', ')+'</p>':'')+(q.note?'<hr><b>Requests for discussion</b><p>'+escape(q.note)+'</p>':'')+'</section>';
+ const schedule='<section class="amount"><h2>Monthly membership</h2>'+
  pair('Standard monthly rate',q.standard)+(q.discount?pair(q.code+' · '+q.percent+'% off',-q.discount)+pair('Months 1–'+settings.months+', per month',q.monthly)+pair('Month '+(settings.months+1)+' onward, per month',q.standard):'')+
- (q.setup?pair('One-time setup',q.setup):'')+'<hr>'+pair(q.cycle?'First payment · '+q.cycle.first:'First payment',q.monthly+q.setup)+(q.cycle?pair(q.cycle.renew+' · '+q.cycle.next,q.monthly)+'<p class="help">'+escape(billingText(q))+'</p>':'')+pair(settings.months+'-month minimum including setup',q.monthly*settings.months+q.setup)+(q.discount?'<p class="help">Discount applies only to monthly services over '+money(q.threshold)+' before discounts.</p>':'')+'</section>'
+ (q.setup?pair('One-time setup',q.setup):'')+'<hr>'+pair(q.cycle?(paid?'First payment':'Due today')+' · '+q.cycle.first:'First payment',q.monthly+q.setup)+(q.cycle?pair('Next payment · '+q.cycle.renew,q.monthly)+'<p class="help">'+escape(billingText(q))+'</p>':'')+pair(settings.months+'-month minimum'+(q.setup?' including setup':''),q.monthly*settings.months+q.setup)+(q.discount?'<p class="help">Discount applies only to monthly services over '+money(q.threshold)+' before discounts.</p>':'')+'</section>'
+ return card+schedule+breakdown
 }
 
 const orderLink=order=>home+'?order='+order;
@@ -181,16 +184,17 @@ function authorization(q){
 }
 function confirmForm(q,selection,order=''){
  return post(order?'pay':'start',order)+hidden('cycle',q.cycle?.anchor||'')+hidden('version',termsId)+hidden('selection',selection)+
- '<section><h2>Enroll in automatic payments</h2><label for="signer">Authorized representative’s full name</label><input id="signer" name="signer" required maxlength="100" autocomplete="name"><label for="billing">Billing email</label><input id="billing" name="billing" type="email" autocomplete="email" required maxlength="254"><small style="display:block;text-transform:none;letter-spacing:0;font-weight:400">Used for checkout and payment reminders.</small>'+
+ '<section><h2>Confirm your membership</h2><label for="signer">Authorized representative’s full name</label><input id="signer" name="signer" value="'+escape(q.person||'')+'" required maxlength="100" autocomplete="name"><label for="billing">Billing email</label><input id="billing" name="billing" type="email" autocomplete="email" required maxlength="254"><small style="display:block;text-transform:none;letter-spacing:0;font-weight:400">Used for checkout and payment reminders.</small>'+
  '<label class="consent"><input type="checkbox" name="accept" value="yes" required>'+escape(settings.agreement)+'</label>'+
  '<label class="consent"><input type="checkbox" name="renew" value="yes" required>'+authorization(q)+'</label>'+
- '<button>Continue to Stripe</button><p class="help">Confirm your first payment on Stripe with a card or Apple Pay on an eligible device. Your first month is charged today. The recurring plan starts on the next 21st.</p></section></form>'
+ '<p class="help">You’ll pay '+money(q.monthly+q.setup)+' on Stripe by card or Apple Pay on an eligible device. Your membership starts when payment succeeds.</p><button>Continue to secure payment</button></section></form>'
 }
 function viewOrder(r,admin=false){
  const title=r.paid?'Payment received':admin?'Pending payment':'Review and pay';
- const notice=r.paid?'<p>Your subscription has started. Keep a copy of this page for your records.</p>':'';
+ const notice=r.paid?'<p>Your first membership payment is confirmed. Sign in with your billing email to see payments, invoices and support.</p>'+link('/thumbprint/portal','Open member portal'):'';
  const proof=r.consent?'<section><h2>Payment authorization</h2><p>'+escape(r.consent.signer)+' · '+escape(r.consent.at)+'</p>'+escape(r.consent.statement)+'</section>':'';
- return page(title,notice+'<p>Order '+r.id.slice(0,8)+'</p>'+detail(r.q)+r.termsText+((admin||r.paid)?proof:confirmForm(r.q,'',r.id))+'<a href="/thumbprint">Back to services</a>')
+ const requests=admin&&r.requests?.length?'<section><h2>Member requests</h2>'+r.requests.map(v=>'<p><b>'+escape(v.kind)+' · '+escape(v.status)+'</b> '+escape(new Date(v.at).toISOString().slice(0,10))+'</p><p>'+escape(v.message)+'</p>').join('')+'</section>':'';
+ return page(title,notice+requests+'<p>Order '+r.id.slice(0,8)+'</p>'+detail(r.q,!!r.paid)+r.termsText+((admin||r.paid)?proof:confirmForm(r.q,'',r.id))+'<a href="/thumbprint">Back to services</a>')
 }
 const path='neil-private/tpr-orders-v1.json';
 async function orderStore(){
@@ -241,7 +245,7 @@ function clock(q,now=Date.now()){
 }
 function billingText(q){
  const t=q.cycle;
- return 'Your first payment covers '+t.first+'. Starting '+t.renew+', automatic payments on the 21st cover the following month. Your next payment covers '+t.next+'.'+(q.discount?' Standard pricing resumes '+t.standardDate+' for '+t.standardMonth+'.':'')
+ return 'Automatic payments on the 21st cover the following month. Your next payment covers '+t.next+'.'+(q.discount?' Standard pricing resumes '+t.standardDate+' for '+t.standardMonth+'.':'')
 }
 function checkoutData(r){
  const {product,coupon}=settings;
@@ -252,10 +256,10 @@ function checkoutData(r){
  if(q.setup)once('One-time landing page builds',q.setup);
  // Between billing dates, invoice the entire first service month now.
  // Delay only the recurring line. The product-limited coupon then covers renewals 2–6.
- if(schedule.prepaid)once(t.first+' services'+(q.discount?' · '+q.percent+'% off':''),q.monthly);
+ if(schedule.prepaid)once(t.first+' membership'+(q.discount?' · '+q.percent+'% off':''),q.monthly);
  return {mode:'subscription',customer_email:r.consent.billing,automatic_tax:{enabled:false},payment_method_types:['card'],expires_at:schedule.expires_at,line_items:lines,client_reference_id:r.id,metadata,subscription_data:{metadata,...schedule.delay},
   ...(q.discount?{discounts:[{coupon:schedule.prepaid?coupon+'_renewals':coupon}]}:{}),
-  custom_text:{submit:{message:'Pay '+money(q.monthly+q.setup)+' today for '+t.first+(q.setup?' including setup':'')+'. '+money(q.monthly)+' on '+t.renew+' for '+t.next+'. You authorize automatic monthly payments on the 21st in advance for six months, then month-to-month until canceled. '+(q.discount?money(q.standard)+'/month beginning '+t.standardDate+'. ':'')+'[Terms]('+home+'/terms)'}},
+  custom_text:{submit:{message:'Your membership starts with a payment of '+money(q.monthly+q.setup)+' today for '+t.first+(q.setup?' including setup':'')+'. '+money(q.monthly)+' on '+t.renew+' for '+t.next+'. You authorize automatic monthly payments on the 21st in advance for six months, then month-to-month until canceled. '+(q.discount?money(q.standard)+'/month beginning '+t.standardDate+'. ':'')+'[Terms]('+home+'/terms)'}},
   success_url:orderLink(r.id)+'&return=success',cancel_url:orderLink(r.id)}
 }
 function verifySession(s,r){
@@ -301,7 +305,7 @@ async function handler(req,res){
  res.setHeader('X-Robots-Tag','noindex, nofollow');
  res.setHeader('Referrer-Policy','same-origin');
  res.setHeader('X-Content-Type-Options','nosniff');
- res.setHeader('Content-Security-Policy',"default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://checkout.stripe.com");
+ res.setHeader('Content-Security-Policy',"default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://checkout.stripe.com https://billing.stripe.com");
  function send(html,code=200){res.statusCode=code;res.setHeader('Content-Type','text/html; charset=utf-8');res.end(req.method==='HEAD'?'':html)}
  function go(url){res.writeHead(303,{Location:url});res.end()}
  try{
@@ -311,6 +315,10 @@ async function handler(req,res){
   if(isPost)check([base,'https://www.neilcreative.com'].includes(req.headers.origin),'Please reopen the form on Neil Creative.',403);
   const body=isPost?(typeof req.body==='string'||Buffer.isBuffer(req.body)?Object.fromEntries(new URLSearchParams(String(req.body))):req.body||{}):{};
   const action=body.action||'',ref=isPost?body.order:q.order;
+  if(q.view==='portal'){
+   await initSession();
+   return await require('./members.cjs').member(req,res,{q,body,go,send,orderStore,refresh,client,lock,unlock,secret:sessionKey(),money,settings})
+  }
   if(!isPost&&q.view==='terms')return send(page('Service terms',terms()));
   if(q.view==='manage'&&!isPost){
    const core=require('./core.cjs');
@@ -333,13 +341,13 @@ async function handler(req,res){
   if(!isPost&&!ref)return send(present(openPage(key)));
   if(action==='review'||action==='start'){
    const quote=price(JSON.parse(text(body.selection,30000)),config(openPage(key)));
-   if(action==='review')return send(page('Review and pay',detail(quote)+terms()+confirmForm(quote,body.selection)+'<p><a href="/thumbprint" onclick="history.back();return false">Edit selections</a></p>'));
+   if(action==='review')return send(page('Review your membership',detail(quote)+terms()+confirmForm(quote,body.selection)+'<p><a href="/thumbprint" onclick="history.back();return false">Edit selections</a></p>'));
    check(body.version===termsId,'Please review the updated terms.',409);
    check(text(body.signer,100)&&body.accept==='yes'&&body.renew==='yes','Enter your name, accept the terms and authorize automatic payments.');
    check(Number(body.cycle)===quote.cycle.anchor,'Review your payment dates again.',409);
    const store=await orderStore(),fingerprint=hash(JSON.stringify(quote));
    let r=store.rows.find(v=>v.hash===fingerprint&&v.terms===termsId);
-   if(r?.paid)return go(orderLink(r.id));
+   if(r?.paid)return go('/thumbprint/portal');
    if(!r){
     r={id:id(),created:Date.now(),hash:fingerprint,q:quote,terms:termsId,termsText:terms()};
     store.rows.unshift(r)
