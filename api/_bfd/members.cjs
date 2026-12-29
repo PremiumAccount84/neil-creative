@@ -116,58 +116,96 @@ async function member(req,res,ctx){
  }
  const back=(tab='home')=>go(path+'?tab='+tab)
  const warning=t=>'<p role="alert" class="note">'+esc(t)+'</p>'
- const store=await orderStore()
+ const {destination=''}=ctx
+ const {production,viewer,guideEmail,directory}=require('./viewer.cjs')
+ const guide=destination==='allison'
+ const phase=guide&&/^phase-[123]$/.test(q.page||'')?'/'+q.page:''
+ const route=guide?'/allison'+phase+'?signin=email':destination?'/thumbprint?signin=owner':path
+ const target=guide?'/allison'+phase:'/thumbprint?preview=1'
+ if(destination&&!production())return send(view('Sign in','Email access is available on the live site.'),403)
+ const screen=(render,message)=>{
+  const html=render(message)
+  if(!destination)return html
+  return html.replaceAll('action="'+path+'"','action="'+route+'"').replace('href="'+path+'"','href="'+route+'"')
+    .replace('Use the billing email you entered at checkout.',guide?'Enter the email associated with this private guide.':'Enter your Neil Creative owner email to preview this portal.')
+    .replace('Billing email','Email address').replace('If this email matches a membership','If this address has access')
+    .replace('Member portal',guide?'Private brand guide':'View as Client')
+    .replace(link('/thumbprint','Choose a membership'),link(guide?'/allison':'/thumbprint','Use an access code'))
+    .replace(link('/thumbprint','Services'),link(guide?'/allison':'/thumbprint','Back'))
+ }
+ const signIn=message=>screen(login,message)
+ const challenge=message=>screen(verify,message)
+ const store=destination?{rows:[]}:await orderStore()
  const byEmail=a=>store.rows.filter(r=>a&&r.consent?.accepted&&email(r.consent.billing)===a)
  const codeKey=a=>'neil-private/member-auth/'+hash('email:'+a)+'.json'
+ if(action==='leaveGuide'){
+  res.setHeader('Set-Cookie',[set('guide',null,0),set('otp',null,0)]);return go('/allison')
+ }
  if(action==='logout'){
-  res.setHeader('Set-Cookie',[set('id',null,0),set('otp',null,0)]);return go(path)
+  res.setHeader('Set-Cookie',[set('id',null,0),set('otp',null,0),set('guide',null,0)]);return go(path)
  }
  if(action==='send'){
   const a=email(body.email),nonce=uid()
-  if(!/^[a-z0-9._%+'-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(a)||a.length>254)return send(login(warning('Enter a valid billing email.')),400)
-  if(byEmail(a).length||a===core.owner){
+  if(!/^[a-z0-9._%+'-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(a)||a.length>254)return send(signIn(warning('Enter a valid email address.')),400)
+  if(a===core.owner||(guide?await guideEmail(a):byEmail(a).length)){
    const k=codeKey(a),old=await read(k),recent=(old?.data.recent||[]).filter(t=>t>now-3600000)
    if(recent.length<5&&!(recent.at(-1)>now-60000)){
     const code=String(crypto.randomInt(100000,1000000))
     const state={digest:hash(nonce+code),recent:[...recent,now],nonce,until:now+600000,attempts:0}
     if(await save(k,state,old)){
      try{await mail(a,'Neil Creative sign-in code','Your Neil Creative sign-in code is '+code+'.\n\nIt expires in 10 minutes and works once. Enter it only on neilcreative.com. If you did not request it, you can ignore this email.')}
-     catch{return send(login(warning('Code delivery is unavailable. Please contact Neil Creative.')),503)}
+     catch{return send(signIn(warning('Code delivery is unavailable. Please contact Neil Creative.')),503)}
     }
-   }else if(get('otp').a===a)return send(verify(warning('Use your latest code or wait before requesting another.')))
+   }else if(get('otp').a===a)return send(challenge(warning('Use your latest code or wait before requesting another.')))
   }
-  res.setHeader('Set-Cookie',set('otp',{a,nonce},600))
-  return send(verify())
+  res.setHeader('Set-Cookie',set('otp',{a,nonce,destination},600))
+  return send(challenge())
  }
  if(action==='verify'){
-  const {a,nonce}=get('otp')
-  const fail=()=>send(verify(warning('That code is invalid or expired. Check the latest email.')),401)
-  if(!a||!nonce||!/^\d{6}$/.test(body.code))return fail()
+  const {a,nonce,destination:issuedFor=''}=get('otp')
+  const fail=()=>send(challenge(warning('That code is invalid or expired. Check the latest email.')),401)
+  if(issuedFor!==destination||!a||!nonce||!/^\d{6}$/.test(body.code))return fail()
   const k=codeKey(a),old=await read(k),v=old?.data
   if(!v||v.nonce!==nonce||v.until<=now||v.attempts>=5||v.used)return fail()
   v.attempts++
   const ok=crypto.timingSafeEqual(Buffer.from(v.digest),Buffer.from(hash(nonce+body.code)))
   if(ok){v.used=true;delete v.digest}
   if(!await save(k,v,old)||!ok)return fail()
-  res.setHeader('Set-Cookie',[set('otp',null,0),set('id',{a,at:now,token:uid()},28800)])
+  res.setHeader('Set-Cookie',[set('otp',null,0),set(guide&&a!==core.owner?'guide':'id',{a,at:now,token:uid()},28800)])
+  if(destination)return go(target)
+  if(a===core.owner)return go(directory)
   return back()
  }
- const user=get('id'),a=user.a
- if(!a)return send(login())
- const stripe=client(),orders=byEmail(a)
+ if(destination)return send(signIn())
+ const role=q.preview==='1'?await viewer(req,secret,unlock):null
+ if(q.preview==='1'&&!role)return send(signIn())
+ const preview=!!role
+ if(preview&&action)return send(warning('This preview is read-only.'),403)
+ const user=preview?{a:core.owner,at:now}:get('id'),a=user.a
+ if(!a)return send(signIn())
+ const stripe=client(),orders=preview?store.rows.filter(o=>o.paid&&o.consent?.accepted):byEmail(a)
  const owner=a===core.owner
- if(!orders.length&&!owner)return send(login())
+ if(!orders.length&&!owner)return send(signIn())
  const unverified=orders.filter(o=>!o.paid&&o.session).slice(0,3)
  let syncing=false
  for(const o of unverified){try{await refresh(o,store,stripe)}catch{syncing=true}}
  const paid=orders.filter(o=>o.paid)
  const selected=paid.find(o=>o.id===(body.id||q.order||user.order))
  const r=selected||paid[0]||orders[0]
- if(selected&&user.order!==selected.id&&!action)res.setHeader('Set-Cookie',set('id',{...user,order:selected.id},Math.max(1,Math.floor((user.exp-now)/1000))))
+ if(!preview&&selected&&user.order!==selected.id&&!action)res.setHeader('Set-Cookie',set('id',{...user,order:selected.id},Math.max(1,Math.floor((user.exp-now)/1000))))
  const tab=Object.hasOwn(titles,q.tab)?q.tab:'home'
  const {invoices,complete,plan}=await history(stripe,r)
  const title=settings.client
- const account=(content,name=titles[tab])=>send(view(name,content,tab,title))
+ const more=preview?'&preview=1'+(r?'&order='+encodeURIComponent(r.id):''):''
+ const menu=owner?'<section><h2>View as Client</h2>'+link('/allison?preview=1','Allison','btn alt')+link('/thumbprint?preview=1','Thumbprint services','btn alt')+(preview?'':link(directory,'Thumbprint membership','btn alt'))+'</section>':''
+ const account=(content,name=titles[tab])=>{
+  let html=view(name,(preview?'<p class="note">Client preview · Read only</p>':'')+(tab==='home'?menu:'')+content,tab,title)
+  if(preview){
+   html=html.replace(/(href="[^"]+\?tab=[a-z]+)"/g,'$1'+more+'"')
+   if(role==='admin')html=html.replace(form('logout','<button class="quiet">Sign out</button>'),link('/admin#clients','Back to admin'))
+  }
+  return send(html)
+ }
  const token=hash(user.token+':'+(r?.id||''))
  const button=(name,b)=>form(name,field('token',token)+field('id',r?.id||'')+b)
  const active=!!r?.paid&&(!plan||!['canceled','incomplete_expired'].includes(plan.status))
@@ -220,37 +258,38 @@ async function member(req,res,ctx){
  }catch{}
  const fallback=link(billing,'Open Stripe billing','btn alt')
  let capability=''
- if(owner&&!r&&tab==='billing'){
+ if(!preview&&owner&&!r&&tab==='billing'){
   const check=async fn=>{try{await fn();return 'Connected'}catch{return 'Unavailable'}}
   const [subs,inv,portal]=await Promise.all([check(()=>stripe.subscriptions.list({limit:1})),check(()=>stripe.invoices.list({limit:1})),check(()=>stripe.billingPortal.configurations.retrieve(configuration))])
   capability='<section><h2>Connection check</h2>'+entry('Subscriptions',subs)+entry('Invoices',inv)+entry('Billing portal API',portal)+entry('Email delivery',resendKey()?'Resend configured':'Gmail')+fallback+'</section>'
  }
- const empty=owner&&!r?'Owner preview. No client data is shown.':syncing?'Payment confirmation is pending.':'Your membership starts after your first payment.'
+ const empty=preview?'No paid membership yet.':owner&&!r?'Owner preview. No client data is shown.':syncing?'Payment confirmation is pending.':'Your membership starts after your first payment.'
  const status=!first?'Not enrolled':!active?'Ended':plan?.status==='past_due'?'Past due':plan?.pause_collection||plan?.status==='paused'?'Paused':stop||plan?.cancel_at_period_end?'Ending':plan?'Active':'Enrolled'
- const homeLink=link('/thumbprint','Return to services','btn')
+ const homeLink=link(preview?'/thumbprint?preview=1':'/thumbprint','Return to services','btn')
  if(tab==='home'){
   const part=(n,d,v)=>'<div class="line"><div><small>'+n+'</small><time>'+esc(d)+'</time></div><strong>'+esc(v)+'</strong></div>'
   const hero='<div class="hero">'+part(last||!first||complete?'Last payment':'Last verified payment',latest?when(latest):'No payments yet',latest?money(last?.amount_paid??first.amount):'—')+part(exact||!isDue?'Next payment':'Next scheduled payment',isDue?when(next):!first||!active||stop||plan?.cancel_at_period_end?'None scheduled':'Check Stripe billing',amount==null?'—':money(amount))+'</div>'
-  const options=paid.length>1?'<section><h2>Memberships</h2>'+paid.map(o=>link(path+'?order='+o.id,'Plan '+o.id.slice(0,8),'btn alt')).join('')+'</section>':''
+  const options=paid.length>1?'<section><h2>Memberships</h2>'+paid.map(o=>link(path+'?order='+o.id+(preview?'&preview=1':''),'Plan '+o.id.slice(0,8),'btn alt')).join('')+'</section>':''
   const heading='<h2 class="row">Monthly membership <span class="pill">'+status+'</span></h2>'
   const services=price?price.lines.map(l=>'<details><summary>'+esc(l.name)+'</summary><p>'+esc(l.work)+'</p></details>').join(''):''
-  const notice=(!first?warning(empty):!plan?'<p>Showing the original plan. '+link(billing,'Check current billing on Stripe')+'</p>':'')+(stop?warning('Automatic billing ends '+when(stop)+'. Coverage continues through the last paid service month.'):cancellation?warning('Your cancellation notice is on file. We’ll confirm your final service date.'):'')
+  const notice=(!first?warning(empty):!plan?'<p>Showing the original plan. '+(preview?'':link(billing,'Check current billing on Stripe'))+'</p>':'')+(stop?warning('Automatic billing ends '+when(stop)+'. Coverage continues through the last paid service month.'):cancellation?warning('Your cancellation notice is on file. We’ll confirm your final service date.'):'')
   const summary=price?'<p>Standard rate '+money(price.standard)+'/month.'+(price.discount&&price.cycle?' First six months at '+money(price.monthly)+'/month. Standard billing from '+esc(price.cycle.standardDate)+'.':'')+' Payments on the 21st cover the following month.</p>':''
   return account(hero+notice+options+'<section>'+heading+summary+services+'</section>'+(active?link(path+'?tab=support','Manage membership','btn'):!first?homeLink:'')+'<p>'+link('/thumbprint/terms','Membership terms')+'</p>','Your membership')
  }
  if(tab==='billing'){
-  const invoiceRows=invoices.map(i=>'<div class="line"><div>'+(safe(i.hosted_invoice_url)?link(safe(i.hosted_invoice_url),labelInv(i)):esc(labelInv(i)))+'<small>'+when(i.created)+' · '+esc(i.status)+'</small></div><span>'+money(i.total)+'</span></div>').join('')
+  const invoiceRows=invoices.map(i=>'<div class="line"><div>'+(!preview&&safe(i.hosted_invoice_url)?link(safe(i.hosted_invoice_url),labelInv(i)):esc(labelInv(i)))+'<small>'+when(i.created)+' · '+esc(i.status)+'</small></div><span>'+money(i.total)+'</span></div>').join('')
   const tx=paidInvoices.map(i=>entry('Payment received',money(i.amount_paid),when(i.status_transitions?.paid_at||i.created))).join('')||(first?entry('First payment',money(first.amount),when(first.at/1000)):'')
-  return account(capability+(first?'<section>'+card+'<p>Your card stays with Stripe. You may need to verify your billing email again.</p></section>':'')+'<section><h2>Transactions</h2>'+(tx||'<p>No payments yet.</p>')+'</section><section><h2>Invoices</h2>'+invoiceRows+(!complete&&first?'<p>View your full billing history securely on Stripe.</p>':!invoiceRows?'<p>No invoices yet.</p>':'')+(first?fallback:'')+'</section>')
+  return account(capability+(first&&!preview?'<section>'+card+'<p>Your card stays with Stripe. You may need to verify your billing email again.</p></section>':'')+'<section><h2>Transactions</h2>'+(tx||'<p>No payments yet.</p>')+'</section><section><h2>Invoices</h2>'+invoiceRows+(!complete&&first&&preview?'<p>Invoice history is incomplete.</p>':!complete&&first?'<p>View your full billing history securely on Stripe.</p>':!invoiceRows?'<p>No invoices yet.</p>':'')+(first&&!preview?fallback:'')+'</section>')
  }
  if(tab==='activity'){
   const events=actions.map(v=>[v.at,names[v.kind],v.status+(v.notified===false?' · Saved, but notification failed. Please contact support.':'')])
   if(first)events.push([first.at,'Membership payment received',money(first.amount)])
   if(r?.consent)events.push([Date.parse(r.consent.at),'Terms accepted','Automatic payments authorized'])
   for(const i of invoices)if(i.id!==paidInvoices.at(-1)?.id||i.status!=='paid')events.push([(i.status_transitions?.paid_at||i.created)*1000,labelInv(i),i.status+' · '+money(i.total)])
-  events.push([user.at,'Signed in','Email verified'])
+  if(!preview)events.push([user.at,'Signed in','Email verified'])
   return account('<section>'+events.sort((x,y)=>y[0]-x[0]).slice(0,30).map(([at,name,v])=>entry(name,'',when(at/1000)+' · '+v)).join('')+'</section>')
  }
+ if(preview)return account('<section><h2>Support</h2><p>Members can request service changes, ask for a pause or contact support. These actions are disabled in preview.</p></section>')
  const request=(kind,prompt,tip)=>'<details><summary>'+names[kind]+'</summary><p>'+tip+'</p>'+button('request',field('kind',kind)+'<label>'+prompt+'<textarea name="message" rows="3" required maxlength="1200"></textarea></label><button>Send request</button>')+'</details>'
  const cancel=stop||cancellation||plan?.cancel_at_period_end?'<p>Cancellation is on file. See Activity for details.</p>':'<details><summary>Cancel membership</summary><p>All six initial payments remain due. Billing ends '+(end?'on '+when(end):'after the minimum term or current paid period, whichever is later')+'. Your last paid month stays covered. This ends all services including hosting. Arrange migration before coverage ends.</p>'+button('request',field('kind','cancel')+'<label><input type="checkbox" name="confirm" value="yes" required style="width:20px;display:inline;vertical-align:middle;margin-right:8px">I want to end this membership.</label><button class="danger">Confirm cancellation</button>')+'</details>'
  return account((active?'<section><h2>Manage membership</h2>'+request('add','Which services would you like to add?','You’ll review and approve the new price before billing changes.')+request('pause','When would you like to pause and resume?','Billing continues until Neil Creative approves your request.')+cancel+'</section>':'')+'<section><h2>Contact Neil Creative</h2>'+(first?request('support','How can we help?','We’ll reply to your billing email. Please leave out payment details.'):'')+link('mailto:'+core.owner,'Email support','btn alt')+'</section>')

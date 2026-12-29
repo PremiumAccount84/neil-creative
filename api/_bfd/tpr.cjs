@@ -153,7 +153,7 @@ const hidden=(n,v)=>'<input type="hidden" name="'+n+'" value="'+escape(v)+'">';
 const post=(action,order='')=>'<form method="post" action="/thumbprint">'+hidden('action',action)+hidden('order',order);
 const link=(href,title)=>'<a class="button" href="'+escape(href)+'">'+escape(title)+'</a>';
 function gate(error=false,order=''){
- return page('Your membership',`<section><h2>Already a member?</h2><p>View your plan, payments and invoices or contact support.</p><a class="button" href="/thumbprint/portal">Sign in with email</a></section><section><h2>Set up your membership</h2><p>Use your access code to select services and review your monthly price before paying.</p>${post('unlock',order)}<label for="pin">Access code</label><input type="password" name="code" id="pin" required inputmode="numeric" maxlength="10" autocomplete="current-password">${error?'<p role="alert">That code didn’t match. Try again.</p>':''}<button>Choose services</button></form></section>`)
+ return page('Your membership',`<section><h2>Already a member?</h2><p>View your plan, payments and invoices or contact support.</p><a class="button" href="/thumbprint/portal">Sign in with email</a></section><section><h2>Set up your membership</h2><p>Use your access code to select services and review your monthly price before paying.</p>${post('unlock',order)}<label for="pin">Access code</label><input type="password" name="code" id="pin" required inputmode="numeric" maxlength="10" autocomplete="current-password">${error?'<p role="alert">That code didn’t match. Try again.</p>':''}<button>Choose services</button></form></section><p style="text-align:center"><a href="/thumbprint?preview=1">View as Client</a></p>`)
 }
 function terms(){return settings.terms}
 const pair=(name,amount)=>'<div class="pair"><span>'+escape(name)+'</span><strong>'+money(amount)+'</strong></div>';
@@ -300,7 +300,12 @@ async function pay(r,store,stripe,body){
  check(session.status==='open'&&new URL(session.url).origin==='https://checkout.stripe.com','Payment unavailable. Refresh the request before trying again.',503);
  return session.url
 }
-async function handler(req,res){
+async function guideViewer(req){
+ if(process.env.VERCEL_ENV!=='production'||!/(?:^|; *)__Host-(?:bfd|ncmid|ncmguide)=/.test(req.headers.cookie||''))return null
+ await initSession()
+ return require('./viewer.cjs').viewer(req,sessionKey(),unlock,true)
+}
+async function handler(req,res,guide=false){
  res.setHeader('Cache-Control','private, no-store, max-age=0');
  res.setHeader('X-Robots-Tag','noindex, nofollow');
  res.setHeader('Referrer-Policy','same-origin');
@@ -309,15 +314,16 @@ async function handler(req,res){
  function send(html,code=200){res.statusCode=code;res.setHeader('Content-Type','text/html; charset=utf-8');res.end(req.method==='HEAD'?'':html)}
  function go(url){res.writeHead(303,{Location:url});res.end()}
  try{
-  await loadSettings();
+  if(guide!==true)await loadSettings();
   const q={...Object.fromEntries(new URL(req.url||'/',base).searchParams),...req.query},isPost=req.method==='POST';
   check(isPost||['GET','HEAD'].includes(req.method),'Unsupported method.',405);
   if(isPost)check([base,'https://www.neilcreative.com'].includes(req.headers.origin),'Please reopen the form on Neil Creative.',403);
   const body=isPost?(typeof req.body==='string'||Buffer.isBuffer(req.body)?Object.fromEntries(new URLSearchParams(String(req.body))):req.body||{}):{};
   const action=body.action||'',ref=isPost?body.order:q.order;
-  if(q.view==='portal'){
+  const destination=guide===true?'allison':q.signin==='owner'?'thumbprint':''
+  if(q.view==='portal'||destination){
    await initSession();
-   return await require('./members.cjs').member(req,res,{q,body,go,send,orderStore,refresh,client,lock,unlock,secret:sessionKey(),money,settings})
+   return await require('./members.cjs').member(req,res,{q,body,go,send,orderStore,refresh,client,lock,unlock,secret:sessionKey(),money,settings,destination})
   }
   if(!isPost&&q.view==='terms')return send(page('Service terms',terms()));
   if(q.view==='manage'&&!isPost){
@@ -331,6 +337,19 @@ async function handler(req,res){
    return send(viewOrder(r,true))
   }
   await Promise.all([loadPage(),initSession()]);
+  if(q.preview==='1'){
+   const {viewer,strip,directory}=require('./viewer.cjs')
+   const role=await viewer(req,sessionKey(),unlock)
+   if(!role)return go('/thumbprint?signin=owner')
+   const key=Buffer.from(process.env.NC_THUMBPRINT_PREVIEW_KEY||'','base64url')
+   check(key.length===32,'The preview is unavailable. Check the production preview key.',503)
+   const html=openPage(key)
+   const ribbon=strip(role,directory,'Membership')
+   if(!isPost)return send(present(html).replace('<!--TOOLS-->',ribbon).replace("'Review & pay'","'Review terms'").replace("form.action='/thumbprint'","form.action='/thumbprint?preview=1'"))
+   check(action==='review','Checkout is disabled in client preview.',403)
+   const quote=price(JSON.parse(text(body.selection,30000)),config(html))
+   return send(page('Membership preview',ribbon+detail(quote)+terms()+'<p>Payments are disabled in client preview.</p>'+link('/thumbprint?preview=1','Return to services')))
+  }
   if(action==='unlock'){
    const key=await access(body.code);
    if(!key)return send(gate(true,validId(ref)?ref:''),401);
@@ -365,4 +384,4 @@ async function handler(req,res){
   return send(page('Please review', '<p role="alert">'+escape(e.public?e.message:'We couldn’t finish this step. Please refresh or contact Neil Creative before trying again.')+'</p><a href="/thumbprint">Return to services</a>'),e.public?e.status:503)
  }
 }
-module.exports={present,handler,price,config,openPage,checkoutData,terms,verifySession,loadSettings,get termsId(){return termsId}}
+module.exports={guideViewer,present,handler,price,config,openPage,checkoutData,terms,verifySession,loadSettings,get termsId(){return termsId}}
