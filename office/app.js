@@ -37,7 +37,7 @@ async function load(){
  try{
   const result=await call('/api/office');
   db=result;db.map=new Map(db.clients.map(p=>[p.ref,p]));
-  db.clients.sort((a,b)=>(b.activity[0]?.at||0)-(a.activity[0]?.at||0)||a.name.localeCompare(b.name));
+  db.clients.sort((a,b)=>Number(!!b.portal)-Number(!!a.portal)||(b.activity[0]?.at||0)-(a.activity[0]?.at||0)||a.name.localeCompare(b.name));
   render(false)
  }catch(e){if(!$('#login')){db=null;nav.hidden=true;main.innerHTML='<section class="intro"><h2>Couldn’t load records</h2><p>'+esc(e.message)+'</p>'+btn('Try again','refresh')+'</section>'}}
  finally{loading=false}
@@ -56,16 +56,16 @@ function render(scroll=true){
  if(db.issues.length)main.insertAdjacentHTML('beforeend','<div class="notice warn"><b>Some records may be missing</b><p>'+esc(db.issues.join(' '))+'</p><a href="https://dashboard.stripe.com/payments" target="_blank" rel="noopener">Open Stripe</a></div>');
  if(scroll){window.scrollTo(0,0);main.focus({preventScroll:true})}
 }
-const clientKey=p=>p.local||p.customers?.[0]||p.orders[0]?.id||db.ledger.find(x=>x.ref===p.ref)?.id||p.services[0]?.sub||p.due[0]?.id||'contact-'+db.clients.indexOf(p);
+const clientKey=p=>p.portal?.key||p.local||p.customers?.[0]||p.orders[0]?.id||db.ledger.find(x=>x.ref===p.ref)?.id||p.services[0]?.sub||p.due[0]?.id||'contact-'+db.clients.indexOf(p);
 const detailPath=p=>'clients/'+clientKey(p);
 const metric=(t,n,f)=>'<button class="metric" data-act="filter" data-key="'+f+'"><small>'+t+'</small><strong>'+n+'</strong></button>';
 function listScreen(view){
  const clients=view==='clients',products=view==='plans';
  const title=clients?'Clients':products?'Products & plans':'Transactions';
  const action=clients?btn(icon('plus')+'Add client','new','','btn primary'):products?btn(icon('plus')+'Add product','product','','btn primary'):link('https://dashboard.stripe.com/payments','Stripe ↗');
- const options=clients?['All clients','Payment due','Active plans','Prospects']:products?['All products','Monthly','One-time','Archived']:['All payments','Paid','Pending','Failed','Refunded'];
+ const options=clients?['All clients','Client portals','Payment due','Active plans','Prospects']:products?['All products','Monthly','One-time','Archived']:['All payments','Paid','Pending','Failed','Refunded'];
  if(!options.includes(filter))filter=options[0];
- const counts=clients?'<div class="metrics">'+metric('Clients',db.clients.length,'All clients')+metric('With plans',db.clients.filter(p=>p.services.some(s=>s.sub)).length,'Active plans')+metric('Payment due',db.clients.filter(p=>p.due.length).length,'Payment due')+'</div>':'';
+ const counts=clients?'<div class="metrics">'+metric('Clients',db.clients.length,'All clients')+metric('Portals',db.clients.filter(p=>p.portal).length,'Client portals')+metric('Payment due',db.clients.filter(p=>p.due.length).length,'Payment due')+'</div>':'';
  main.innerHTML='<div class="split"><h1>'+title+'</h1>'+action+'</div>'+counts+'<p class="sub">'+(clients?'Open a client to see their services, activity and payments.':products?'Manage booking offers. Existing subscriptions keep their agreed pricing.':'Payment history from Stripe and verified service orders.')+'</p>'+
  (db.issues.length&&view!=='plans'?'<a class="quiet" href="#more">Some Stripe records are unavailable. View connection details.</a>':'')+
  '<div class="field"><input type="search" aria-label="Search" placeholder="Search '+(clients?'clients':products?'products':'transactions')+'" value="'+esc(query)+'"><select aria-label="Filter">'+options.map(x=>'<option '+(filter===x?'selected':'')+'>'+x+'</option>').join('')+'</select></div><section class="panel" id="rows"></section>';
@@ -79,10 +79,10 @@ function rows(view){
  let out='';
  if(view==='clients'){
   for(const p of db.clients){
-   if(!match(p.name,p.email,p.company,p.phone,...p.services.map(x=>x.name)))continue;
-   if(filter==='Payment due'&&!p.due.length||filter==='Active plans'&&!p.services.some(s=>s.sub)||filter==='Prospects'&&(p.services.length||p.due.length))continue;
-   const state=p.due.length?tag('Payment due','warn'):p.services.length?tag(p.services.some(s=>s.sub)?'Plan':'Paid','good'):tag(p.stage||'Contact');
-   out+='<button type="button" class="row" data-act="client" data-key="'+esc(p.ref)+'"><span class="avatar">'+initials(p)+'</span><span class="grow"><b>'+esc(p.name)+'</b><small>'+esc(p.company||p.email||p.activity[0]?.text||'')+'</small></span><span class="last">'+state+'<small class="desktop">'+date(p.activity[0]?.at)+'</small></span>'+icon('right')+'</button>'
+   if(!match(p.name,p.email,p.company,p.portal?.title,p.portal?.area,p.phone,...p.services.map(x=>x.name)))continue;
+   if(filter==='Client portals'&&!p.portal||filter==='Payment due'&&!p.due.length||filter==='Active plans'&&!p.services.some(s=>s.sub)||filter==='Prospects'&&(p.portal||p.stage==='Active'||p.services.length||p.due.length))continue;
+   const state=p.due.length?tag('Payment due','warn'):p.portal?tag('Client portal','good'):p.services.length?tag(p.services.some(s=>s.sub)?'Plan':'Paid','good'):tag(p.stage||'Contact');
+   out+='<button type="button" class="row" data-act="client" data-key="'+esc(p.ref)+'"><span class="avatar">'+initials(p)+'</span><span class="grow"><b>'+esc(p.name)+'</b><small>'+esc(p.portal?[p.portal.title!==p.name.split(' ')[0]?p.portal.title:'',p.company].filter(Boolean).join(' · '):p.company||p.email||p.activity[0]?.text||'')+'</small></span><span class="last">'+state+'<small class="desktop">'+date(p.activity[0]?.at)+'</small></span>'+icon('right')+'</button>'
   }
  }else if(view==='payments'){
   out=db.ledger.filter(t=>match(db.map.get(t.ref)?.name,db.map.get(t.ref)?.email,t.label,t.id,t.status,money(t.amount,t.currency))&&(filter==='All payments'||filter===t.status||filter==='Refunded'&&t.refund)).map(t=>tx(t,true)).join('')
@@ -101,11 +101,12 @@ function tx(t,showName=false){
 }
 function profile(p){
  person=p;
+ const portal=p.portal?'<section class="panel"><div class="split"><h2>Client portal</h2>'+tag('Code required','good')+'</div><div class="stack"><div><b>'+esc(p.portal.title)+'</b><small>'+esc(p.portal.area)+'</small></div><small>'+esc(location.host+p.portal.url)+'</small><div class="links"><a class="btn primary" target="_blank" rel="noopener noreferrer" href="'+esc(p.portal.url)+'">Open portal ↗</a>'+btn('Copy link','copyPortal')+'</div></div></section>':'';
  const contact='<section class="panel"><div class="split"><h2>Contact</h2>'+btn('Edit','contact','','quiet')+'</div><dl class="stack">'+pair('Email',p.email?'<a href="mailto:'+esc(encodeURIComponent(p.email).replace('%40','@'))+'">'+esc(p.email)+'</a>':'Unavailable')+pair('Phone',p.phone?'<a href="tel:'+esc(p.phone.replace(/[^+0-9]/g,''))+'">'+esc(p.phone)+'</a>':'—')+pair('Company',esc(p.company||'—'))+(p.site?pair('Website',esc(p.site)):'')+(p.stage?pair('Stage',esc(p.stage)):'')+(p.notes?pair('Notes',esc(p.notes)):'')+'</dl></section>';
  const due=p.due.map((d,k)=>'<div class="pad"><div class="split"><b>'+esc(d.label)+'</b>'+tag(esc(fee(d)),'warn')+'</div><small>'+esc(d.email||'Missing billing email')+(d.due?' · Due '+date(d.due):'')+'</small>'+(d.last?'<small>Last reminder attempt '+date(d.last,true)+'</small>':'')+'<div class="links">'+(d.disabled?'<small>Awaiting automatic collection or an invoice link.</small>':!d.email?'<small>Contact the billing owner to confirm the email.</small>':d.last&&Date.now()-d.last<86400000?'<small>Reminders are limited to once every 24 hours.</small>':btn('Send payment reminder','reminder',k,'btn primary'))+(d.type==='invoice'?link('https://dashboard.stripe.com/invoices/'+encodeURIComponent(d.id),'Invoice ↗'):'')+'</div></div>').join('');
  const plans=p.services.map(s=>'<div class="pad"><h3>'+esc(s.name)+'</h3><p>'+esc(fee(s))+' · '+esc(s.status)+'</p>'+(s.until?'<small>'+(s.ending?'Ends ':'Current period ends ')+date(s.until)+'</small>':'')+(s.sub?'<div class="links">'+link('https://dashboard.stripe.com/subscriptions/'+encodeURIComponent(s.sub),'Manage subscription ↗')+'</div>':'')+'</div>').join('');
  const orders=p.orders.map(o=>'<details><summary>Service order · '+date(o.at)+' · '+(o.paid?'Paid':'Pending')+'</summary>'+o.lines.map(l=>'<div class="row"><span class="grow"><b>'+esc(l.name)+'</b><small>'+esc(l.work)+'</small></span><b>'+money(l.amount)+'</b></div>').join('')+'<p>Months 1–6 · '+money(o.monthly)+'/mo<br>Month 7 onward · '+money(o.standard)+'/mo<br>One-time setup · '+money(o.setup)+'</p>'+link('/thumbprint/manage?order='+encodeURIComponent(o.id),'Review order')+'</details>').join('');
- main.innerHTML=btn(icon('back')+'Clients','back','','quiet')+'<div class="split"><h1>'+esc(p.name)+'</h1>'+(p.customers?.length?link('https://dashboard.stripe.com/customers/'+encodeURIComponent(p.customers[0]),'Stripe ↗'):'')+'</div><div class="grid"><div>'+contact+'<section class="panel"><h2>Recent activity</h2><ol class="timeline">'+p.activity.slice(0,12).map(x=>'<li>'+esc(x.text)+'<small>'+date(x.at,true)+'</small></li>').join('')+'</ol></section></div><div><section class="panel"><h2>Payments due</h2>'+(due||empty(db.issues.length?'No verified balance available.':'No open payments.'))+'</section><section class="panel"><h2>Plans & services</h2>'+(plans||orders?plans+orders:empty('No services recorded.'))+'</section><section class="panel"><h2>Transaction history</h2>'+(db.ledger.filter(t=>t.ref===p.ref).map(t=>tx(t)).join('')||empty('No transactions recorded.'))+'</section></div></div>'
+ main.innerHTML=btn(icon('back')+'Clients','back','','quiet')+'<div class="split"><h1>'+esc(p.name)+'</h1>'+(p.customers?.length?link('https://dashboard.stripe.com/customers/'+encodeURIComponent(p.customers[0]),'Stripe ↗'):'')+'</div><div class="grid"><div>'+portal+contact+'<section class="panel"><h2>Recent activity</h2><ol class="timeline">'+(p.activity.length?p.activity.slice(0,12).map(x=>'<li>'+esc(x.text)+'<small>'+date(x.at,true)+'</small></li>').join(''):'<li>No activity recorded yet.</li>')+'</ol></section></div><div><section class="panel"><h2>Payments due</h2>'+(due||empty(db.issues.length?'No verified balance available.':'No open payments.'))+'</section><section class="panel"><h2>Plans & services</h2>'+(plans||orders?plans+orders:empty('No services recorded.'))+'</section><section class="panel"><h2>Transaction history</h2>'+(db.ledger.filter(t=>t.ref===p.ref).map(t=>tx(t)).join('')||empty('No transactions recorded.'))+'</section></div></div>'
 }
 function more(){
  main.innerHTML='<h1>More</h1><section class="panel"><div class="pad"><h2>Bookings & requests</h2><p>Manage your calendar, approvals and account connections.</p><div class="links">'+link('/brand-for-demand/admin','Booking admin ↗')+link('/thumbprint/manage','Service orders ↗')+'</div></div><div class="pad"><h2>Stripe</h2><p>Review all charges and invoices or update an existing subscription.</p><div class="links">'+link('https://dashboard.stripe.com/payments','Payments ↗')+link('https://dashboard.stripe.com/invoices','Invoices ↗')+link('https://dashboard.stripe.com/subscriptions','Subscriptions ↗')+'</div></div><div class="pad"><h2>Account</h2><p>Last updated '+date(db.at,true)+'.</p><div class="links">'+btn('Refresh','refresh')+btn('Sign out','exit')+'</div></div></section>'
@@ -135,6 +136,12 @@ function act(a,k){
  if(a==='back')return navigate('clients');
  if(a==='filter'){filter=k;query='';return render(false)}
  if(a==='client'){modal.close();return navigate(detailPath(db.map.get(k)))}
+ if(a==='copyPortal'&&person?.portal){
+  const url=location.origin+person.portal.url;
+  const fallback=()=>dialog('Client portal link','<input aria-label="Portal link" readonly value="'+esc(url)+'">');
+  if(!navigator.clipboard)return fallback();
+  return navigator.clipboard.writeText(url).then(()=>toast('Portal link copied')).catch(fallback)
+ }
  if(a==='new'){
   const choices=Object.fromEntries(db.products.filter(p=>p.active).map(p=>[p.id,p.name]));
   if(!Object.keys(choices).length)return toast('Create or restore a product first.');

@@ -10,6 +10,13 @@ const when=x=>x?x*1000:null;
 const fmt=(amount,currency='usd')=>(amount/100).toLocaleString('en-US',{style:'currency',currency});
 const validEmail=x=>typeof x==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)&&x.length<=254;
 const safeLink=(url,host)=>{try{return new URL(url).origin==='https://'+host?url:null}catch{return null}};
+async function readPortals(){
+ const file=await get('neil-private/office-portals-v1.json',{access:'private',useCache:false});
+ guard(file?.statusCode===200,'Portal directory unavailable.',503);
+ const rows=await new Response(file.stream).json();
+ guard(Array.isArray(rows)&&rows.every(x=>validEmail(x.email)&&/^[a-z][a-z0-9-]{0,47}$/.test(x.key)&&x.url==='/'+x.key),'Invalid client directory.',503);
+ return rows
+}
 async function readOrders(){
  const file=await get('neil-private/tpr-orders-v1.json',{access:'private',useCache:false});
  if(!file)return [];
@@ -51,10 +58,16 @@ function build(db,orders,sources,issues){
  const remember=(p,x)=>{if(id(x.customer))byCustomer.set(id(x.customer),p)};
  const locate=x=>byOrder.get(x.metadata?.nc_scope)||byRequest.get(x.metadata?.bfd_request)||byCustomer.get(id(x.customer))||getPerson(x.customer_email||x.customer_details?.email||x.billing_details?.email||x.receipt_email,x.customer_name||x.customer_details?.name||x.billing_details?.name,id(x.customer)||x.id,x.customer_phone||x.customer_details?.phone||x.billing_details?.phone);
  const txSession=new Map(sessions.map(s=>[s.id,s]));
- const pending=[];
+ const pending=[],portalOwners=new Map();
+ for(const row of sources.portals||[]){
+  const p=getPerson(row.email,row.name,row.key);
+  p.portal={key:row.key,url:row.url,title:row.title,area:row.area};
+  p.company=row.company;p.stage='Active';
+  portalOwners.set(row.key,p)
+ }
  for(const person of db.people){
   const p=getPerson(person.email,person.name||[person.firstName,person.lastName].join(' '),person.id);
-  p.local=person.id;p.stage=person.stage;p.firstName=person.firstName;p.lastName=person.lastName;
+  p.local=person.id;p.stage=p.portal?'Active':person.stage;p.firstName=person.firstName;p.lastName=person.lastName;
   p.notes=person.notes||'';p.follow=person.follow||'';
   for(const r of person.items){
    if(r.id)byRequest.set(r.id,p);
@@ -80,25 +93,26 @@ function build(db,orders,sources,issues){
  }
  for(const r of orders){
   const session=txSession.get(r.session),who=session?.customer_details;
-  const p=byCustomer.get(id(session?.customer))||getPerson(who?.email||session?.customer_email||r.consent?.billing,who?.name||r.consent?.signer||r.q.person,'order-'+r.id,who?.phone);
-  byOrder.set(r.id,p);if(session)remember(p,session);
+  const p=portalOwners.get('thumbprint')||byCustomer.get(id(session?.customer))||getPerson(who?.email||session?.customer_email||r.consent?.billing,who?.name||r.consent?.signer||r.q.person,'order-'+r.id,who?.phone);
+  byOrder.set(r.id,p);if(session&&!byCustomer.has(id(session.customer)))remember(p,session);
   const paid=!!r.paid||session?.payment_status==='paid',sub=r.paid?.subscription||id(session?.subscription);
   const order={id:r.id,at:r.created,paid,sub,signer:r.consent?.signer,lines:r.q.lines.map(({name,amount,work})=>({name,amount,work})),monthly:r.q.monthly,standard:r.q.standard,setup:r.q.setup};
   p.orders.push(order);
   event(p,paid?'Service order placed':'Checkout started',r.created);
   if(paid&&(!sub||!plans.some(x=>x.id===sub)))p.services.push({name:'Custom service plan',amount:r.q.monthly,interval:'month',sub,status:'Subscription recorded'});
   if(r.paid&&!session)pending.push([p,{id:r.session,at:r.paid.at,amount:r.paid.amount,currency:'usd',status:'Paid',label:'Custom service plan'}]);
-  if(!paid&&r.consent?.billing&&address(r.consent.billing)===p.email&&session?.payment_status==='unpaid'&&session.status!=='complete'&&validEmail(p.email))p.due.push({type:'order',id:r.id,amount:r.q.monthly+r.q.setup,label:'Service order',email:p.email,currency:'usd'})
+  const billing=address(session?.customer_details?.email||session?.customer_email||r.consent?.billing);
+  if(!paid&&validEmail(billing)&&address(r.consent?.billing)===billing&&session?.payment_status==='unpaid'&&session.status!=='complete')p.due.push({type:'order',id:r.id,amount:r.q.monthly+r.q.setup,label:'Service order',email:billing,currency:'usd'})
  }
  for(const s of sessions){
   if(!s.metadata?.nc_scope&&!s.metadata?.bfd_request&&s.status!=='complete')continue;
-  const p=locate(s);remember(p,s);
+  const p=locate(s);if(!byCustomer.has(id(s.customer)))remember(p,s);
   if(s.payment_status!=='paid')continue;
   const label=s.metadata?.nc_scope?'Custom service plan':s.metadata?.bfd_request?'Booking':'Stripe checkout';
   pending.push([p,{id:s.id,intent:id(s.payment_intent),invoice:id(s.invoice),amount:s.amount_total,currency:s.currency,status:'Paid',at:when(s.created),label}])
  }
  for(const s of plans){
-  const p=locate(s);remember(p,s);
+  const p=locate(s);if(!byCustomer.has(id(s.customer)))remember(p,s);
   const closed=['canceled','incomplete_expired'].includes(s.status);
   for(const i of s.items.data){
    const name=productNames.get(id(i.price?.product))||i.price?.nickname||'Subscription';
@@ -149,7 +163,8 @@ function build(db,orders,sources,issues){
 async function snapshot(db,stripe){
  const issues=new Set();
  if(!stripe)issues.add('Stripe is disconnected. Only local records are shown.');
- const [orders,customers,charges,invoices,plans,sessions,products]=await Promise.all([
+ const [portals,orders,customers,charges,invoices,plans,sessions,products]=await Promise.all([
+  readPortals().catch(()=>{issues.add('Client portal directory unavailable.');return []}),
   readOrders().catch(()=>{issues.add('Service orders are unavailable.');return []}),
   collect(stripe?.customers,{},issues,'Customers'),collect(stripe?.charges,{},issues,'Payments'),
   collect(stripe?.invoices,{expand:['data.payments']},issues,'Invoices'),
@@ -164,7 +179,7 @@ async function snapshot(db,stripe){
    try{sessions.push(await stripe.checkout.sessions.retrieve(key))}catch{issues.add('Some checkouts could not be verified.')}
   }))
  }
- return build(db,orders,{customers,charges,invoices,plans,sessions,products},issues)
+ return build(db,orders,{portals,customers,charges,invoices,plans,sessions,products},issues)
 }
 async function remind(store,stripe,auth,b){
  const {db,commit}=store;
