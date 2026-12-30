@@ -34,7 +34,12 @@ async function draft(store,r,b){
  for(const key of ['firstName','lastName','city','state',...fields.map(q=>q.key)]){
   if(key==='email'||key==='name'||!Object.hasOwn(input,key))continue;
   const v=input[key];
-  guard(key==='funding'?Array.isArray(v)&&v.length<=3&&v.every(x=>typeof x==='string'&&x.length<=40):typeof v==='string'&&v.length<=500);
+  const field=fields.find(q=>q.key===key);
+  // Keep earlier text answers in a resumed draft until the applicant selects categories.
+  const legacy=key==='offering'&&typeof v==='string'&&v===a.draft.offering;
+  if(field?.type==='multi'&&!legacy){
+   guard(Array.isArray(v)&&v.length<=3&&new Set(v).size===v.length&&v.every(x=>field.limit.includes(x)));
+  }else guard(typeof v==='string'&&v.length<=500);
   data[key]=v;
  }
  guard(schema.choices.includes(data.support)&&typeof data.mobile==='string'&&data.mobile.length<=24);
@@ -54,7 +59,7 @@ async function draft(store,r,b){
  const person=db.people.find(p=>p.email===r.email&&p.items.includes(r));
  guard(person);
  // Keep the original waitlist copy and submission ID for delivery retries.
- const entry={...answers,...who,phone:answers.mobile,company:company.name,profileAt:now,
+ const entry={...answers,...who,offering:answers.offering.join(', '),phone:answers.mobile,company:company.name,profileAt:now,
   id:submission.id,created:now,type:'application',product:{name:answers.support},leadId:r.id,attribution:r.attribution,
   application:{companyId:company.id,preference:answers.support,state:'pending',at:now,data:answers}};
  delete r.application;

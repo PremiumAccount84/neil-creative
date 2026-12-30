@@ -28,7 +28,7 @@
   'Retail','Sports & recreation','Staffing & recruiting','Technology & software',
   'Transportation & logistics','Wholesale & distribution','Other'
 ]],
-  ['offering','What you sell','What do you sell?','long',350],
+  ['offering','What you sell','What do you sell?','multi',['Product','Service','Education'],'Select all that apply.'],
   ['years','Time in business','How long have you been in business?','choice',['Not open yet','Less than 1 year','1–2 years','3–5 years','6–10 years','11–20 years','21+ years']],
   ['team','Team size','How many people are on your team?','count',9,'Include yourself.'],
   ['zip','Business location','What’s your business ZIP code?','zip',5,'We’ll fill in the city and state. You can correct either one.'],
@@ -62,7 +62,7 @@
    let v=d[q.key];
    if(q.type==='zip')v=d.city+', '+d.state+' '+d.zip;
    if(q.type==='name')v=d.firstName+' '+d.lastName;
-   if(q.type==='multi')v=Array.isArray(v)?v.join(', '):'';
+   if(q.type==='multi'&&Array.isArray(v))v=v.join(', ');
    if(q.type==='dollars'&&v)v='$'+Number(v).toLocaleString('en-US');
    return [q.label,v||'Skipped',q.key];
   });
@@ -79,8 +79,9 @@
    const k=q.key;
    if(q.type==='name'){d.firstName=read('firstName',100);d.lastName=read('lastName',100);continue}
    if(q.type==='multi'){
-    const f=input.funding;
-    check(Array.isArray(f)&&f.length>0&&f.length<=3&&new Set(f).size===f.length&&f.every(x=>q.limit.includes(x))&&(f.length===1||f.every(x=>Object.values(fundingTypes).includes(x))),k);
+    const f=input[k];
+    check(Array.isArray(f)&&f.length>0&&f.length<=3&&new Set(f).size===f.length&&f.every(x=>q.limit.includes(x)),k);
+    if(k==='funding'&&f.length>1)check(f.every(x=>Object.values(fundingTypes).includes(x)),k);
     d[k]=f;continue
    }
    if(Array.isArray(q.limit)){check(q.limit.includes(input[k]),k);d[k]=input[k];continue}

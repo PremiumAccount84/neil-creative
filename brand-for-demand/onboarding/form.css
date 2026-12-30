@@ -54,6 +54,9 @@ textarea{resize:vertical;min-height:145px}
 .choice input{margin:0;width:20px;height:20px;padding:0;accent-color:var(--accent);flex-shrink:0}
 .choice input[type=radio]{appearance:none;-webkit-appearance:none;border:1.5px solid #757871;border-radius:50%;background:transparent}
 .choice input[type=radio]:checked{border-color:var(--accent);background:var(--accent);box-shadow:inset 0 0 0 4px #1c2015}
+.choice input[name=offering]{appearance:none;-webkit-appearance:none;display:grid;place-items:center;border:1.5px solid #858781;border-radius:6px;background:transparent}
+.choice input[name=offering]:checked{background:var(--accent);border-color:var(--accent)}
+.choice input[name=offering]:checked::before{content:"";width:5px;height:10px;border:solid var(--bg);border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
 .choice:has(:checked){border-color:var(--accent);background:#1c2015}
 .choice:has([name=support]){min-height:68px}
 .choice .service{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:9px;row-gap:2px;font-weight:600}
@@ -89,7 +92,11 @@ button:disabled{opacity:.6;cursor:progress}
   #question>small{margin-bottom:10px}
 }
 @media(max-width:360px){#next{padding-inline:12px}#back{padding-inline:4px}}
-@media(forced-colors:active){.choice input[type=radio]{appearance:auto}.choice:has(:checked){border-color:Highlight}}
+@media(forced-colors:active){
+  .choice input[type=radio],.choice input[name=offering]{appearance:auto}
+  .choice input[name=offering]:checked::before{content:none}
+  .choice:has(:checked){border-color:Highlight}
+}
 #saved{font-size:13px;color:var(--muted);text-align:right;min-height:18px;margin-bottom:7px}
 #saved:empty{display:none}
 footer:has(#saved:not(:empty)){padding-top:8px}

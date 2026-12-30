@@ -43,7 +43,10 @@
   const snapshot={...data};
   const fields=new FormData(form);
   for(const [k,v] of fields)snapshot[k]=v;
-  if(key==='funding')snapshot.funding=fields.getAll('funding');
+  if(current()?.type==='multi'){
+   const selected=fields.getAll(key);
+   if(selected.length||typeof data[key]!=='string')snapshot[key]=selected;
+  }
   if(key==='zip'&&!fields.has('city')){delete snapshot.city;delete snapshot.state}
   return snapshot;
  }
@@ -122,7 +125,8 @@
   const k=q.key,v=data[k],attrs='aria-labelledby="title" ';
   if(q.type==='choice'||q.type==='multi'){
    const multi=q.type==='multi';
-   return q.limit.map(x=>'<label class="choice"><input type="'+(multi?'checkbox':'radio')+'" name="'+k+'" value="'+esc(x)+'" '+((multi?v?.includes(x):v===x)?'checked':'')+'>'+choiceLabel(k,x)+'</label>').join('');
+   const previous=k==='offering'&&typeof v==='string'&&v.trim()?'<small>Your earlier answer was “'+esc(v)+'”. Choose the categories that fit.</small>':'';
+   return previous+q.limit.map(x=>'<label class="choice"><input type="'+(multi?'checkbox':'radio')+'" name="'+k+'" value="'+esc(x)+'" '+((multi?Array.isArray(v)&&v.includes(x):v===x)?'checked':'')+'>'+choiceLabel(k,x)+'</label>').join('');
   }
   if(q.type==='select')return '<select name="'+k+'" '+attrs+'required>'+options(q.limit,v)+'</select>';
   if(q.type==='long')return '<textarea name="'+k+'" '+attrs+'maxlength="'+q.limit+'" required>'+esc(v)+'</textarea>';
@@ -210,7 +214,7 @@
   if(q){
    const values=new FormData(form);
    const patch=Object.fromEntries([...values].map(([k,v])=>[k,v.trim()]));
-   if(q.type==='multi')patch.funding=values.getAll('funding');
+   if(q.type==='multi')patch[q.key]=values.getAll(q.key);
    if(q.key==='zip'&&!patch.city)return error.textContent='Please check your ZIP code, city and state.';
    if(q.key==='name'&&(!patch.firstName||!patch.lastName))return error.textContent='Enter your first and last name.';
    if(q.type!=='name'&&q.type!=='dollars'&&q.key!=='site'&&!patch[q.key]?.length)return error.textContent='Please enter or choose an answer.';
