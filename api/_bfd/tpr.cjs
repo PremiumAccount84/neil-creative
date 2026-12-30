@@ -1,5 +1,6 @@
 'use strict';
 const c=require('node:crypto'),z=require('node:zlib');
+const portal=require('./portal.cjs');
 const base='https://neilcreative.com',home=base+'/thumbprint';
 let settings,termsId;
 async function loadSettings(){
@@ -247,7 +248,7 @@ function billingText(q){
  const t=q.cycle;
  return 'Automatic payments on the 21st cover the following month. Your next payment covers '+t.next+'.'+(q.discount?' Standard pricing resumes '+t.standardDate+' for '+t.standardMonth+'.':'')
 }
-function checkoutData(r){
+function checkoutData(r,origin=base){
  const {product,coupon}=settings;
  const q=r.q, schedule=clock(q,Date.parse(r.consent.at)), t=q.cycle;
  const metadata={nc_scope:r.id,nc_revision:r.terms,consent:r.consent.at,scope_hash:r.hash,automatic_payments:'yes',minimum_months:String(settings.months),first_month:t.first,next_payment:t.renew,cycle:'21st in advance'};
@@ -260,7 +261,7 @@ function checkoutData(r){
  return {mode:'subscription',customer_email:r.consent.billing,automatic_tax:{enabled:false},payment_method_types:['card'],expires_at:schedule.expires_at,line_items:lines,client_reference_id:r.id,metadata,subscription_data:{metadata,...schedule.delay},
   ...(q.discount?{discounts:[{coupon:schedule.prepaid?coupon+'_renewals':coupon}]}:{}),
   custom_text:{submit:{message:'Your membership starts with a payment of '+money(q.monthly+q.setup)+' today for '+t.first+(q.setup?' including setup':'')+'. '+money(q.monthly)+' on '+t.renew+' for '+t.next+'. You authorize automatic monthly payments on the 21st in advance for six months, then month-to-month until canceled. '+(q.discount?money(q.standard)+'/month beginning '+t.standardDate+'. ':'')+'[Terms]('+home+'/terms)'}},
-  success_url:orderLink(r.id)+'&return=success',cancel_url:orderLink(r.id)}
+  success_url:origin+'/thumbprint?order='+r.id+'&return=success',cancel_url:origin+'/thumbprint?order='+r.id}
 }
 function verifySession(s,r){
  const prepaid=r.q.cycle&&eastern(Date.parse(r.consent.at)).day!==21;
@@ -275,7 +276,7 @@ async function refresh(r,store,stripe){
  }
  return s
 }
-async function pay(r,store,stripe,body){
+async function pay(r,store,stripe,body,origin=base){
  check(!r.paid&&body.version===termsId&&r.terms===termsId&&r.hash===hash(JSON.stringify(r.q)), 'Open the current scope before checking out.',409);
  check(Number(body.cycle)===r.q.cycle?.anchor,'Review the new payment dates before continuing.',409);
  clock(r.q);
@@ -283,7 +284,7 @@ async function pay(r,store,stripe,body){
  check(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(billing),'Enter a valid billing email.');
  check(signer&&body.accept==='yes'&&body.renew==='yes','Enter your name, accept the terms and authorize automatic payments.');
  let session=await refresh(r,store,stripe);
- if(session?.status==='complete')return orderLink(r.id);
+ if(session?.status==='complete')return '/thumbprint?order='+r.id;
  if(r.consent&&session?.status!=='expired')check(r.consent.signer===signer&&(!r.consent.billing||r.consent.billing===billing),'Another representative has already started this checkout. Contact Neil Creative before starting a new one.',409);
  if(!session||session.status==='expired'){
   const stale=r.consent&&Date.now()-Date.parse(r.consent.at)>45000;
@@ -293,7 +294,7 @@ async function pay(r,store,stripe,body){
    r.attempt=attempt;r.session=null;r.consent={at:new Date().toISOString(),signer,billing,termsId,hash:r.hash,automatic:true,accepted:true,minMonths:settings.months,statement:authorization(r.q)};
    await store.save()
   }
-  session=await stripe.checkout.sessions.create(checkoutData(r),{idempotencyKey:'tpr-'+r.id+'-'+attempt});
+  session=await stripe.checkout.sessions.create(checkoutData(r,origin),{idempotencyKey:'tpr-'+r.id+'-'+attempt});
   verifySession(session,r);
   r.session=session.id;await store.save()
  }
@@ -314,13 +315,14 @@ async function handler(req,res,guide=false){
  function send(html,code=200){res.statusCode=code;res.setHeader('Content-Type','text/html; charset=utf-8');res.end(req.method==='HEAD'?'':html)}
  function go(url){res.writeHead(303,{Location:url});res.end()}
  try{
-  if(guide!==true)await loadSettings();
+  const origin=portal.origin(req);
   const q={...Object.fromEntries(new URL(req.url||'/',base).searchParams),...req.query},isPost=req.method==='POST';
   check(isPost||['GET','HEAD'].includes(req.method),'Unsupported method.',405);
-  if(isPost)check([base,'https://www.neilcreative.com'].includes(req.headers.origin),'Please reopen the form on Neil Creative.',403);
+  if(isPost)check(req.headers.origin===origin,'Please reopen the form on Neil Creative.',403);
   const body=isPost?(typeof req.body==='string'||Buffer.isBuffer(req.body)?Object.fromEntries(new URLSearchParams(String(req.body))):req.body||{}):{};
   const action=body.action||'',ref=isPost?body.order:q.order;
-  const destination=guide===true?'allison':q.signin==='owner'?'thumbprint':''
+  const destination=guide===true?'allison':q.view==='login'?'hub':q.signin==='owner'?'thumbprint':''
+  if(guide!==true&&destination!=='hub')await loadSettings();
   if(q.view==='portal'||destination){
    await initSession();
    return await require('./members.cjs').member(req,res,{q,body,go,send,orderStore,refresh,client,lock,unlock,secret:sessionKey(),money,settings,destination})
@@ -353,7 +355,7 @@ async function handler(req,res,guide=false){
   if(action==='unlock'){
    const key=await access(body.code);
    if(!key)return send(gate(true,validId(ref)?ref:''),401);
-   setSession(res,key);return go(validId(ref)?orderLink(ref):home)
+   setSession(res,key);return go(validId(ref)?'/thumbprint?order='+ref:'/thumbprint')
   }
   let key=session(req);
   if(!key&&require('./viewer.cjs').thumbprintMember(req,sessionKey(),unlock)){
@@ -375,11 +377,11 @@ async function handler(req,res,guide=false){
     r={id:id(),created:Date.now(),hash:fingerprint,q:quote,terms:termsId,termsText:terms()};
     store.rows.unshift(r)
    }
-   return go(await pay(r,store,client(),body))
+   return go(await pay(r,store,client(),body,origin))
   }
   check(validId(ref),'Request not found.',404);
   const store=await orderStore(),r=store.rows.find(v=>v.id===ref);check(r,'Request not found.',404);
-  if(action==='pay')return go(await pay(r,store,client(),body));
+  if(action==='pay')return go(await pay(r,store,client(),body,origin));
   check(!isPost,'Unsupported action.');
   if(r.session&&!r.paid){const latest=await refresh(r,store,client());if(latest?.status==='complete'&&!r.paid)return send(page('Payment processing','<p>Refresh this page for confirmation. Please do not submit another payment.</p>'))}
   return send(viewOrder(r))

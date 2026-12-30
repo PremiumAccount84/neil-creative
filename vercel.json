@@ -1,6 +1,20 @@
 {
   "rewrites": [
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "app.neilcreative.com"
+        }
+      ],
+      "destination": "/api/tpr?view=login"
+    },
+    {
+      "source": "/login",
+      "destination": "/api/tpr?view=login"
+    },
+    {
       "source": "/thumbprint",
       "destination": "/api/tpr"
     },
@@ -69,6 +83,17 @@
   ],
   "redirects": [
     {
+      "source": "/admin",
+      "has": [
+        {
+          "type": "host",
+          "value": "app.neilcreative.com"
+        }
+      ],
+      "destination": "https://neilcreative.com/admin",
+      "permanent": false
+    },
+    {
       "source": "/Home.dc.html",
       "destination": "/",
       "permanent": true
@@ -126,6 +151,25 @@
         {
           "key": "X-Robots-Tag",
           "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "app.neilcreative.com"
+        }
+      ],
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "same-origin"
         }
       ]
     }

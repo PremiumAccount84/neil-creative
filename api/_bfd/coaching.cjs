@@ -3,7 +3,7 @@ const core=require('./core.cjs')
 const {guideRecord}=require('./viewer.cjs')
 const {guard}=core
 const priceId='price_1UsA8wEaQg9tvSSUH1u0wb51',product='prod_Vty55A28r5vzMd'
-const portal='bpc_1UsA9REaQg9tvSSU0wzArYcB',back=core.site+'/allison?tab=billing'
+const portal='bpc_1UsA9REaQg9tvSSU0wzArYcB'
 const id=x=>typeof x==='string'?x:x?.id
 const addr=v=>String(v||'').toLowerCase().trim()
 const money=n=>(n/100).toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:0})
@@ -36,7 +36,7 @@ async function settle(store,s){
  r.payments.unshift({id:r.first,at:Date.now(),amount:r.amount,channel:'Stripe',label:'Phase III · First month'})
  await store.commit()
 }
-async function begin(store,email,api){
+async function begin(store,email,api,back){
  const now=Date.now()
  let r=current(store.db,email)
  guard(!r.paid,'Phase III has already been paid.',409)
@@ -74,7 +74,8 @@ async function begin(store,email,api){
  r.session=s.id;await store.commit()
  return s.url
 }
-async function pay(action,body){
+async function pay(action,body,origin=core.site){
+ const back=origin+'/allison?tab=billing'
  const row=await guideRecord()
  guard(row?.email,'Sign in again.',403)
  const store=await core.storage(),r=current(store.db,row.email),api=stripe()
@@ -85,7 +86,7 @@ async function pay(action,body){
   return p.url
  }
  guard(action==='enroll'&&body.accept==='monthly-v1','Confirm your monthly payment authorization.')
- const url=await begin(store,row.email,api)
+ const url=await begin(store,row.email,api,back)
  guard(url===back||new URL(url).origin==='https://checkout.stripe.com','Unable to start checkout.',503)
  return url
 }

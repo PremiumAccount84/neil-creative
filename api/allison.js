@@ -1,6 +1,7 @@
 // Password-protected brand story for Allison.
 // The legacy code and verified email are independent. Only the owner can preview.
 const crypto = require('crypto');
+const portal = require('./_bfd/portal.cjs');
 
 
 
@@ -113,9 +114,9 @@ async function servePortal(res, page, role, reader=false, tab='home') {
 
 module.exports = async (req, res) => {
   const secret = process.env.ALLISON_PASSWORD || '';
+  if(req.method==='POST'&&req.headers.origin!==portal.origin(req))return send(res,403,'Please reopen your guide.')
   if(req.method==='POST'&&req.query?.logout==='1'){
-    if(req.headers.origin!==require('./_bfd/core.cjs').site)return send(res,403,'Please reopen your guide.')
-    res.setHeader('Set-Cookie',[COOKIE,'__Host-ncmguide','__Host-ncmotp'].map(n=>n+'=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0'))
+    res.setHeader('Set-Cookie',[COOKIE,'__Host-ncmguide','__Host-ncmotp','__Host-ncmid','__Host-nctpr'].map(n=>n+'=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0'))
     res.setHeader('Cache-Control','no-store')
     res.setHeader('Location','/allison')
     return res.status(303).end()
@@ -126,9 +127,9 @@ module.exports = async (req, res) => {
   if(req.method==='POST'&&req.query?.coach){
     const tabs=require('./_bfd/guide-tabs.cjs')
     try{
-      if(req.headers.origin!==require('./_bfd/core.cjs').site||await require('./_bfd/tpr.cjs').guideViewer(req)!=='reader')return send(res,403,'Please sign in with your verified client email.')
+      if(await require('./_bfd/tpr.cjs').guideViewer(req)!=='reader')return send(res,403,'Please sign in with your verified client email.')
       const body=typeof req.body==='string'||Buffer.isBuffer(req.body)?Object.fromEntries(new URLSearchParams(String(req.body))):req.body||{}
-      const url=await require('./_bfd/coaching.cjs').pay(req.query.coach,body)
+      const url=await require('./_bfd/coaching.cjs').pay(req.query.coach,body,portal.origin(req))
       res.setHeader('Cache-Control','private, no-store')
       res.setHeader('Location',url)
       return res.status(303).end()

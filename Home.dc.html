@@ -20,6 +20,10 @@ a:hover{color:inherit}
 input,select,button{font:inherit}
 :focus-visible{outline:3px solid #CCFF00;outline-offset:2px}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+header .nc-login{display:inline-flex;min-height:44px;align-items:center;padding:0 12px;white-space:nowrap;font-size:14px;font-weight:550}
+header .nc-login:hover{text-decoration:underline;text-underline-offset:4px}
+@media(max-width:510px){header>div{gap:4px!important}header .nc-login{padding:0 6px;font-size:13px}header nav>button{font-size:13px!important;padding:0 10px!important;margin-left:4px!important}header>div>button{font-size:12px!important;letter-spacing:.06em!important}}
+@media(max-width:395px){header{padding-left:12px!important;padding-right:12px!important}header>div>button{font-size:11px!important;letter-spacing:0!important;gap:2px!important}header .nc-login,header nav>button{font-size:12px!important;padding:0 6px!important}header nav>button{margin-left:0!important}}
 </style>
 </helmet>
 <div style="position:relative;height:100dvh;font-family:'Inter',system-ui,sans-serif;">
@@ -32,6 +36,7 @@ input,select,button{font:inherit}
           <a href="/writing" style="min-height:44px;padding:0 14px;display:flex;align-items:center;font-size:15px;font-weight:500;opacity:0.8;" style-hover="opacity:1;">Writing</a>
           <a href="/card" style="min-height:44px;padding:0 14px;display:flex;align-items:center;font-size:15px;font-weight:500;opacity:0.8;" style-hover="opacity:1;">Card</a>
         </sc-if>
+        <a class="nc-login" href="/login">Client Login</a>
         <button type="button" onClick="{{ openQ }}" style="height:40px;padding:0 16px;margin-left:8px;border:0;border-radius:36px;background:{{ hdr.btnBg }};color:{{ hdr.btnFg }};font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap">Get connected</button>
       </nav>
     </div>

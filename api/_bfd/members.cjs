@@ -2,6 +2,7 @@
 const crypto=require('node:crypto')
 const blob=require('@vercel/blob')
 const core=require('./core.cjs')
+const portal=require('./portal.cjs')
 const path='/thumbprint/portal'
 const billing='https://billing.stripe.com/p/login/7sYdR9bVAbI3crY3LWeEo00',configuration='bpc_1Us9AqEaQg9tvSSUDkcar4xS'
 const esc=x=>String(x??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]))
@@ -118,6 +119,7 @@ async function member(req,res,ctx){
  const warning=t=>'<p role="alert" class="note">'+esc(t)+'</p>'
  const {destination=''}=ctx
  const {production,viewer,guideEmail,directory}=require('./viewer.cjs')
+ const hub=destination==='hub'
  const guide=destination==='allison'
  const phase=guide&&/^phase-[123]$/.test(q.page||'')?'/'+q.page:''
  const route=guide?'/allison'+phase+'?signin=email':destination?'/thumbprint?signin=owner':path
@@ -132,19 +134,28 @@ async function member(req,res,ctx){
     .replace(link('/thumbprint','Choose a membership'),link(guide?'/allison':'/thumbprint','Use an access code'))
     .replace(link('/thumbprint','Services'),link(guide?'/allison':'/thumbprint','Back'))
  }
- const signIn=message=>screen(login,message)
- const challenge=message=>screen(verify,message)
- const store=destination?{rows:[]}:await orderStore()
+ const signIn=message=>hub?portal.screen('email',message):screen(login,message)
+ const challenge=message=>hub?portal.screen('verify',message):screen(verify,message)
+ const store=destination&&!hub?{rows:[]}:await orderStore()
  const team=require('./viewer.cjs').thumbprintEmails()
  const shared=a=>!destination&&team.has(a)
  const byEmail=a=>store.rows.filter(r=>a&&r.consent?.accepted&&email(r.consent.billing)===a)
  const codeKey=a=>'neil-private/member-auth/'+hash('email:'+a)+'.json'
- const eligible=a=>a===core.owner||(guide?guideEmail(a):shared(a)||byEmail(a).length>0)
+ const workspaces=async a=>{
+  if(!a)return []
+  if(a===core.owner)return [['/admin','Admin dashboard'],['/allison?preview=1','Allison · Preview'],[directory,'Thumbprint · Preview']]
+  const list=[]
+  if(await guideEmail(a))list.push(['/allison','Brand guide'])
+  if(team.has(a)||byEmail(a).length)list.push([path,'Thumbprint Realty'])
+  return list
+ }
+ const enter=list=>list.length===1?go(list[0][0]):list.length?send(portal.screen('choose','',list)):send(signIn())
+ const eligible=async a=>hub?(await workspaces(a)).length>0:a===core.owner||(guide?guideEmail(a):shared(a)||byEmail(a).length>0)
  if(action==='leaveGuide'){
   res.setHeader('Set-Cookie',[set('guide',null,0),set('otp',null,0)]);return go('/allison')
  }
  if(action==='logout'){
-  res.setHeader('Set-Cookie',[set('id',null,0),set('otp',null,0),set('guide',null,0)]);return go(path)
+  res.setHeader('Set-Cookie',[set('id',null,0),set('otp',null,0),set('guide',null,0),'__Host-nctpr=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0','allison_access=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0']);return go(hub?'/login':path)
  }
  if(action==='send'){
   const a=email(body.email),nonce=uid()
@@ -155,7 +166,7 @@ async function member(req,res,ctx){
     const code=String(crypto.randomInt(100000,1000000))
     const state={digest:hash(nonce+code),recent:[...recent,now],nonce,until:now+600000,attempts:0}
     if(await save(k,state,old)){
-     try{await mail(a,'Neil Creative sign-in code','Your Neil Creative sign-in code is '+code+'.\n\nIt expires in 10 minutes and works once. Enter it only on neilcreative.com. If you did not request it, you can ignore this email.')}
+     try{await mail(a,'Neil Creative sign-in code','Your Neil Creative sign-in code is '+code+'.\n\nIt expires in 10 minutes and works once. Enter it only on '+new URL(portal.origin(req)).hostname+'. If you did not request it, you can ignore this email.')}
      catch{return send(signIn(warning('Code delivery is unavailable. Please contact Neil Creative.')),503)}
     }
    }else if(get('otp').a===a)return send(challenge(warning('Use your latest code or wait before requesting another.')))
@@ -173,10 +184,27 @@ async function member(req,res,ctx){
   const ok=crypto.timingSafeEqual(Buffer.from(v.digest),Buffer.from(hash(nonce+body.code)))
   if(ok){v.used=true;delete v.digest}
   if(!await save(k,v,old)||!ok)return fail()
+  if(hub){
+   const list=await workspaces(a)
+   if(!list.length)return fail()
+   const identity={a,at:now,token:uid()}
+   const has=path=>list.some(([href])=>href===path)
+   res.setHeader('Set-Cookie',[set('otp',null,0),set('guide',has('/allison')?identity:null,has('/allison')?28800:0),
+    set('id',has(path)||a===core.owner?identity:null,has(path)||a===core.owner?28800:0),
+    '__Host-nctpr=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0','allison_access=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0'])
+   return enter(list)
+  }
   res.setHeader('Set-Cookie',[set('otp',null,0),set(guide&&a!==core.owner?'guide':'id',{a,at:now,token:uid()},28800)])
   if(destination)return go(target)
   if(a===core.owner)return go(directory)
   return back()
+ }
+ if(hub){
+  const idUser=get('id'),guideUser=get('guide')
+  const a=idUser.a||guideUser.a
+  if(!a)return send(signIn())
+  const list=await workspaces(a)
+  return enter(list.filter(([url])=>url==='/allison'?guideUser.a===a:idUser.a===a))
  }
  if(destination)return send(signIn())
  const role=q.preview==='1'?await viewer(req,secret,unlock):null
@@ -223,7 +251,7 @@ async function member(req,res,ctx){
   if(action==='card'){
    if(plan?.customer){
     try{
-     const s=await stripe.billingPortal.sessions.create({customer:id(plan.customer),configuration,return_url:core.site+path+'?tab=billing',flow_data:{type:'payment_method_update',after_completion:{type:'redirect',redirect:{return_url:core.site+path+'?tab=billing'}}}})
+     const s=await stripe.billingPortal.sessions.create({customer:id(plan.customer),configuration,return_url:portal.origin(req)+path+'?tab=billing',flow_data:{type:'payment_method_update',after_completion:{type:'redirect',redirect:{return_url:portal.origin(req)+path+'?tab=billing'}}}})
      if(safe(s.url)&&new URL(s.url).hostname==='billing.stripe.com')return go(s.url)
     }catch{}
    }
