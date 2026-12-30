@@ -102,15 +102,22 @@ function cutoff(plan,r){
  if(Math.abs(minimum-Date.parse(r.q.cycle.standardDate+' 14:00 UTC')/1000)>86400)return 0
  return Math.max(period,minimum)
 }
+function sessionCookie(lock,key,name,value,ttl){
+  const raw=value?lock(Buffer.from(JSON.stringify({...value,exp:Date.now()+ttl*1000})),key).toString('base64url'):''
+  return '__Host-ncm'+name+'='+raw+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+ttl
+ }
+function switchAccount(res,lock,secret,a){
+ const key=crypto.createHmac('sha256',secret).update('member:sessions').digest()
+ const identity={a,at:Date.now(),token:uid(),from:'/workspace'}
+ const set=(name,value,ttl)=>sessionCookie(lock,key,name,value,ttl)
+ res.setHeader('Set-Cookie',[set('otp',null,0),set('guide',null,0),set('id',identity,28800)])
+}
 async function member(req,res,ctx){
  const {q,body,send,go,orderStore,refresh,client,lock,unlock,secret,money,settings}=ctx
  const action=body.action||'',now=Date.now(),sec=Math.floor(now/1000)
  const hash=v=>crypto.createHmac('sha256',secret).update('member:'+v).digest('hex')
  const key=Buffer.from(hash('sessions'),'hex')
- function set(name,value,ttl){
-  const raw=value?lock(Buffer.from(JSON.stringify({...value,exp:Date.now()+ttl*1000})),key).toString('base64url'):''
-  return '__Host-ncm'+name+'='+raw+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+ttl
- }
+ const set=(name,value,ttl)=>sessionCookie(lock,key,name,value,ttl)
  function get(name){
   try{const v=JSON.parse(unlock(Buffer.from(core.cookie(req,'ncm'+name),'base64url'),key));if(v.exp>now)return v}catch{}
   return {}
@@ -343,4 +350,4 @@ async function member(req,res,ctx){
  const cancel=stop||cancellation||plan?.cancel_at_period_end?'<p>Cancellation is on file. See Activity for details.</p>':'<details><summary>Cancel membership</summary><p>All six initial payments remain due. Billing ends '+(end?'on '+when(end):'after the minimum term or current paid period, whichever is later')+'. Your last paid month stays covered. This ends all services including hosting. Arrange migration before coverage ends.</p>'+button('request',field('kind','cancel')+'<label><input type="checkbox" name="confirm" value="yes" required style="width:20px;display:inline;vertical-align:middle;margin-right:8px">I want to end this membership.</label><button class="danger">Confirm cancellation</button>')+'</details>'
  return account((active?'<section><h2>Manage membership</h2>'+request('add','Which services would you like to add?','You’ll review and approve the new price before billing changes.')+request('pause','When would you like to pause and resume?','Billing continues until Neil Creative approves your request.')+cancel+'</section>':'')+'<section><h2>Contact Neil Creative</h2>'+(first?request('support','How can we help?','We’ll reply to your billing email. Please leave out payment details.'):'')+link('mailto:'+core.owner,'Email support','btn alt')+'</section>')
 }
-module.exports={member,cutoff,history,configuration,mail}
+module.exports={member,cutoff,history,configuration,mail,read,save,switchAccount}

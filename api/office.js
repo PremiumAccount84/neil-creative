@@ -59,7 +59,7 @@ function build(db,orders,sources,issues){
  const remember=(p,x)=>{if(id(x.customer))byCustomer.set(id(x.customer),p)};
  const locate=x=>byOrder.get(x.metadata?.nc_scope)||byRequest.get(x.metadata?.bfd_request)||byCustomer.get(id(x.customer))||getPerson(x.customer_email||x.customer_details?.email||x.billing_details?.email||x.receipt_email,x.customer_name||x.customer_details?.name||x.billing_details?.name,id(x.customer)||x.id,x.customer_phone||x.customer_details?.phone||x.billing_details?.phone);
  const txSession=new Map(sessions.map(s=>[s.id,s]));
- const pending=[],portalOwners=new Map();
+ const pending=[],portalOwners=new Map(),verifiedBilling=new Map();
  for(const row of sources.portals||[]){
   const p=getPerson(row.email,row.name,row.key);
   p.portal={key:row.key,url:row.url,title:row.title,area:row.area};
@@ -75,6 +75,7 @@ function build(db,orders,sources,issues){
   for(const r of person.items){
    if(r.id)byRequest.set(r.id,p);
    if(r.payment&&r.id&&r.email===person.email){
+    if(r.billingEmail&&r.payment.customer)verifiedBilling.set(r.payment.customer,p);
     (p.deliverables??=[]).push({id:r.id,name:r.product.name,resource:r.resource||'',at:r.created});
    }
    if(r.id&&r.email===person.email&&(r.application||r.inquiry||['audit','advisory'].includes(r.type))&&!r.sample)p.workspace=true;
@@ -96,7 +97,7 @@ function build(db,orders,sources,issues){
   }
  }
  for(const s of customers){
-  const p=getPerson(s.email,s.name,s.id,s.phone);
+  const p=verifiedBilling.get(s.id)||getPerson(s.email,s.name,s.id,s.phone);
   byCustomer.set(s.id,p);p.customers=[...(p.customers||[]),s.id];
   event(p,'Stripe customer created',when(s.created))
  }

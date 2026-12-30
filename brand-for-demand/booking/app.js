@@ -531,7 +531,13 @@ function requestsPage(){
   const lastUpdate=r=>r.cancelledAt||r.withdrawnAt||r.approvedAt||r.declinedAt||r.created;
   const history=itemsWhere(r=>r.type==='audit'&&r.requestedStart&&r.status&&r.status!=='pending').sort((a,b)=>lastUpdate(b.item)-lastUpdate(a.item));
   return `<section class="admin client-admin requests-screen">
-    <div class="adminhead"><div>${title('Pipeline')}<p>${db.published?'Bookings open':'Waitlist on'} · <a class="link" href="/brand-for-demand/onboarding?review=1">Preview application</a> · <a class="link" href="/workspace?review=application">Preview dashboard</a> · <a class="link" href="/admin/contacts">Leads &amp; waitlist</a> · <a class="link" href="/admin#companies">Companies</a></p></div>${btn('Refresh','reload','app-preview')}</div>
+    <div class="adminhead"><div>${title('Pipeline')}<p>${db.published?'Bookings open':'Waitlist on'} · <a class="link" href="/brand-for-demand/onboarding?review=1">Preview application</a> · <a class="link" href="/admin/contacts">Leads &amp; waitlist</a> · <a class="link" href="/admin#companies">Companies</a></p></div>${btn('Refresh','reload','app-preview')}</div>
+    <details class="adv-closed"><summary>Preview dashboard</summary>
+     <p><a class="link" href="/workspace?review=application">Under review</a></p>
+     <p><a class="link" href="/workspace?review=application&amp;stage=approved">Brand Audit approved</a></p>
+     <p><a class="link" href="/workspace?review=application&amp;stage=enroll">Executive Advisory approved</a></p>
+     <p><a class="link" href="/workspace?review=application&amp;stage=approved&amp;step=paid">After payment</a></p>
+    </details>
     ${copyAlert()}
     ${intakeList()}
     ${privateRequests()}

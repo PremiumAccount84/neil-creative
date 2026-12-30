@@ -330,7 +330,7 @@ async function handler(req,res,guide=false){
   if(q.view==='workspace'&&guide!==true){
    check(process.env.VERCEL_ENV==='production','Please use the live portal.',403)
    await initSession()
-   return await require('./workspace.cjs').open(req,res,{send,go,q,body,client,secret:sessionKey(),unlock})
+   return await require('./workspace.cjs').open(req,res,{send,go,q,body,client,secret:sessionKey(),unlock,lock,orderStore})
   }
   if(guide!==true&&destination!=='hub')await loadSettings();
   if(q.view==='portal'||destination){
