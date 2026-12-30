@@ -100,10 +100,11 @@ async function perform(req,res){
  }
  if(req.method==='GET'&&q.has('admin')){
   if(!auth)return send({login:true,configured:credentials()},401);
+  if(q.get('since')===String(db.version))return send({unchanged:true});
   const g=await google(db).catch(()=>null);
   const [connected,payments,report]=await Promise.all([g?g.grid().catch(()=>null):null,paymentReady(store),submissions.status(db,g)]);
 
-  return send({now:Date.now(),grid:connected,settings:db.settings,schedules:schedules(db),clientMeetings:db.clientMeetings||[],products:db.products,people:db.people,version:db.version,published:db.published,connected:!!connected,gmail:!!g?.gmail,payments,...report});
+  return send({pipeline:require('./_bfd/pipeline.cjs').pipeline(db),now:Date.now(),grid:connected,settings:db.settings,schedules:schedules(db),clientMeetings:db.clientMeetings||[],products:db.products,people:db.people,version:db.version,published:db.published,connected:!!connected,gmail:!!g?.gmail,payments,...report});
  }
  if(req.method==='GET'){
   const review=q.has('review')&&!!auth;

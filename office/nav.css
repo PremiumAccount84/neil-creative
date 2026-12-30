@@ -110,3 +110,21 @@ html.nc .requests-screen .inbox-empty p{color:var(--secondary)}
 [data-portal=office] a.btn{padding-inline:15px}
 [data-portal=office] .ncrow{padding-inline:0}
 [data-portal=office] .hubcards strong.long-total{font-size:clamp(15px,13cqw,38px)}
+html.nc .pipeline-grid{display:grid;align-items:start;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+html.nc .pipeline-grid .inbox-heading+article,html.nc .pipeline-grid .inbox-heading+details{border-top:none}
+html.nc .pipeline-grid :is(.adv-meta,.adv-controls){flex-wrap:wrap}
+html.nc .pipeline-grid .adv-meta .badge{font-size:13px;line-height:1.3}
+html.nc .pipeline-grid .adv-who small{color:var(--secondary);line-height:1.45}
+html.nc .pipeline-grid .adv-closed{padding:4px 0}
+html.nc .pipeline-grid .adv-closed summary{font-size:14px;gap:8px;min-height:46px;line-height:1.3}
+html.nc .pipeline-grid .adv-row:last-child{padding-bottom:15px}
+html.nc .session-alert{padding:15px 16px;border-radius:16px;font-size:14px;background:var(--tint);color:var(--positive);text-decoration:none}
+html.nc .agenda-screen .products{padding:18px;margin:14px 0}
+html.nc .requests-screen .previews{margin-bottom:10px}
+[data-portal=office] main.wrap[tabindex="-1"]:focus{outline:none}
+@media(max-width:760px){html.nc .pipeline-grid{grid-template-columns:minmax(0,1fr);gap:12px}}
+[data-portal=office] .sync-issue{margin:16px 0;padding:0 16px;font-size:14px}
+[data-portal=office] .sync-issue summary{padding:14px 0;font-weight:600;cursor:pointer;min-height:46px}
+[data-portal=office] .sync-issue .links{padding:0 0 16px}
+[data-portal=office] .sync-issue .btn{color:var(--text)}
+[data-portal=office][data-theme=dark] .sync-issue{background:#332815;color:#ffdb99}

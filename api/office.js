@@ -1,6 +1,7 @@
 'use strict';
 const core=require('./_bfd/core.cjs');
 const {guard}=core;
+const {pipeline,stage}=require('./_bfd/pipeline.cjs');
 const crm=require('./_bfd/companies.cjs');
 const {get}=require('@vercel/blob');
 const Stripe=require('stripe');
@@ -34,7 +35,12 @@ async function collect(resource,params,issues,label){
    if(!batch.has_more)return data
   }
   issues.add(label+' limited to the latest 1,000 records. Open Stripe for earlier history.')
- }catch(e){issues.add(label+' unavailable. Check Stripe read access or retry.')}
+ }catch(e){
+  // Report the category only. Raw processor errors can include sensitive details.
+  const denied=e.statusCode===403||e.type==='StripePermissionError';
+  const issue=denied?'Stripe denied read access to ':e.statusCode===401?'Stripe could not authenticate access to ':'Unable to load ';
+  issues.add(issue+label.toLowerCase()+'.')
+ }
  return data
 }
 function build(db,orders,sources,issues){
@@ -68,6 +74,7 @@ function build(db,orders,sources,issues){
  }
  for(const person of db.people){
   const p=getPerson(person.email,person.name||[person.firstName,person.lastName].join(' '),person.id);
+  p.hasApplication=person.items.some(r=>!!stage(r));
   p.local=person.id;p.stage=p.portal?'Active':person.stage;p.firstName=person.firstName;p.lastName=person.lastName;
   p.notes=person.notes||'';p.follow=person.follow||'';
   // A new public form must not reassign an established contact.
@@ -179,6 +186,10 @@ function build(db,orders,sources,issues){
  const paidRefs=new Set(ledger.filter(t=>t.status==='Paid').map(t=>t.ref));
  for(const p of clients.values()){
   p.paidHistory=paidRefs.has(p.ref);
+  // Preserve existing clients during an upgrade. Unpaid applicants remain
+  // accessible via Prospects, Payment due and their direct contact link.
+  p.prospectOnly=!!(p.hasApplication&&!p.portal&&!p.paidHistory&&!p.services.length&&!p.orders.length&&p.stage!=='Active');
+  delete p.hasApplication;
   p.canSchedule=!!core.sessionAccess(db,p.email);
 
   const extra=(db.officeContacts||[]).find(x=>x.ref===p.ref);
@@ -187,8 +198,7 @@ function build(db,orders,sources,issues){
   for(const d of p.due)d.last=(db.officeReminders||[]).find(h=>h.id===d.id)?.at;
   p.activity.sort((a,b)=>b.at-a.at)
  }
- const requests=core.items(db).filter(r=>r.product?.id==='audit'&&r.status==='approved'&&r.payment?.status==='paid'&&r.end<=Date.now()&&!r.cancelled&&!r.sample&&!r.auditCompletedAt).length+(db.clientMeetings||[]).filter(m=>m.status==='pending'||m.delivery==='pending').length+core.items(db).filter(r=>!r.cancelled&&!r.deniedAt&&!r.payment&&
-    (r.application?.state==='pending'||r.status==='pending'||['applied','interviewed'].includes(r.phase)||r.phase==='scheduled'&&r.interview?.end<=Date.now())).length;
+ const {requests}=pipeline(db);
  const upcoming=core.items(db).concat(db.clientMeetings||[]).filter(r=>!r.cancelled&&!r.deniedAt).map(r=>({at:r.interview?.start||r.start,label:r.interview?'Interview':r.product?.name,name:r.name})).filter(x=>x.at>Date.now()).sort((a,b)=>a.at-b.at).slice(0,3);
  return {...crm.directory(db,[...clients.values()]),requests,upcoming,published:!!db.published,clients:[...clients.values()],ledger:ledger.sort((a,b)=>b.at-a.at),products:db.products.map(({id,name,amount,flow,interval,revision,active,product})=>({id,name,amount,flow,interval,revision,active,product})),version:db.version,issues:[...issues],at:Date.now()}
 }
@@ -210,6 +220,11 @@ async function snapshot(db,stripe){
   for(let k=0;k<Math.min(refs.length,40);k+=5)await Promise.all(refs.slice(k,k+5).map(async key=>{
    try{sessions.push(await stripe.checkout.sessions.retrieve(key))}catch{issues.add('Some checkouts could not be verified.')}
   }))
+ }
+ const denied=[...issues].filter(t=>t.startsWith('Stripe denied read access to '));
+ if(denied.length){
+  for(const t of denied)issues.delete(t);
+  issues.add('Stripe denied read access to '+denied.map(t=>t.slice('Stripe denied read access to '.length,-1)).sort().join(', ')+'.')
  }
  const data=build(db,orders,{portals,customers,charges,invoices,plans,sessions,products},issues)
  const guide=data.clients.find(p=>p.portal?.key==='allison')

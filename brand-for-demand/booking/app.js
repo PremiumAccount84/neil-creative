@@ -10,8 +10,8 @@
  function landing(heading,message,link=home,cta='Back to Brand for Demand'){
    base.innerHTML=`<section class="guest-area"><div class="guest-card"><span class="adv-kicker">Brand for Demand</span><h2>${heading}</h2><p>${message}</p><a class="primary adv-link" href="${link}">${cta}</a></div></section>`;
  }
- async function api(data){
-   const response=await fetch(endpoint+(!data?(admin?'?admin=1':reviewMode?'?review=1':''):''),{cache:'no-store',...(data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});
+ async function api(data,since=null){
+   const response=await fetch(endpoint+(!data?(admin?'?admin=1'+(since===null?'':'&since='+encodeURIComponent(since)):reviewMode?'?review=1':''):''),{cache:'no-store',...(data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});
    const result=await response.json();
    if(!response.ok&&!result.login)throw new Error(result.error||'Please refresh and try again.');
    return result;
@@ -237,10 +237,6 @@ function requestOf(requestId){
   }
   return null;
 }
-function pendingAudits(){
-  return db.people.flatMap(person=>person.items.filter(r=>r.type==='audit'&&r.requestedStart&&r.status==='pending').map(item=>({person,item})))
-    .sort((a,b)=>a.item.requestedStart-b.item.requestedStart||a.item.created-b.item.created);
-}
 function collectBookings(){
   return (db.clientMeetings||[]).filter(r=>r.status==='approved').concat(db.people.flatMap(p=>p.items).flatMap(r=>{
     if(r.type==='audit'&&r.status==='approved'&&r.start&&r.end&&!r.cancelled)return [r];
@@ -248,11 +244,7 @@ function collectBookings(){
     return [];
   }));
 }
-function reviewQueue(){
-  const requests=pendingAudits();
-  const empty=`<div class="inbox-empty"><p>No audit requests are waiting for approval.</p>
-</div>`;
-  const rows=requests.map(({person,item:r})=>{
+function auditRequest({person,item:r}){
     const who=esc(r.name||person.name),when=esc(dateTime(r.requestedStart,S.zone));
     const open=r.length===db.settings.length&&slots.includes(r.requestedStart);
     const attrs=`data-id="${esc(r.id)}"`;
@@ -264,11 +256,6 @@ function reviewQueue(){
       <div class="audit-choices">${btn('Decline','queue-decline','secondary',attrs)}
         ${btn(ico('check')+'Approve','queue-approve','primary',attrs+(open?'':' disabled'))}</div>
     </article>`;
-  }).join('');
-  return `<section class="box inbox" aria-labelledby="approvals-title">
-    <div class="inbox-heading"><span>${ico('clock')}</span><h2 id="approvals-title" tabindex="-1">Pending approvals</h2><b>${requests.length}</b></div>
-    ${rows||empty}
-  </section>`;
 }
 function queueAction(id,act){
   if(view!=='requests'||modal.open)return;
@@ -348,7 +335,6 @@ Object.assign(paths,{
 
 const advLabel={applied:'New application',invited:'Interview invited',scheduled:'Interview booked',interviewed:'Final decision',payment:'Awaiting payment',paid:'Paid',accepted:'Accepted',screenedOut:'Interview denied',declined:'Not accepted'};
 const advShort={applied:'Applied',invited:'Invited',scheduled:'Interview',interviewed:'Decision',payment:'Awaiting payment',paid:'Paid',accepted:'Accepted',screenedOut:'Denied',declined:'Denied'};
-const advRank={applied:0,interviewed:0,scheduled:1,invited:2,payment:2,paid:3,accepted:3,screenedOut:4,declined:4};
 const interviewMinutes=30;
 let applicationId='',linkRoute='',slotDay='',slotChoice=0,payMethod='',confirmDeny='';
 const applicationItems=()=>itemsWhere(r=>r.type==='advisory'&&r.id&&Object.hasOwn(advLabel,r.phase));
@@ -356,7 +342,7 @@ function application(id){
   return applicationItems().find(({item:r})=>r.id===id);
 }
 const privateQueue=()=> (db.clientMeetings||[]).filter(r=>r.status==='pending'||r.delivery==='pending');
-const decisionsDue=()=>itemsWhere(r=>r.application?.state==='pending'||needsCompletion(r)).length+privateQueue().length+pendingAudits().length+applicationItems().filter(({item:r})=>advRank[r.phase]===0).length;
+const decisionsDue=()=>db.pipeline.requests;
 const applicantName=({person:p,item:r})=>r.name||p.name;
 const applicantEmail=({person:p,item:r})=>r.email||p.email;
 const applicantFirst=({person:p,item:r})=>r.firstName||p.firstName||p.name.split(' ')[0];
@@ -394,19 +380,12 @@ function advisoryCard(pair){
     <div class="adv-who"><b>${esc(applicantName(pair))}</b><small>${esc(r.product.name)+' · '+esc(advisoryLine(r))}</small></div>
     ${controls?`<div class="adv-controls">${controls}</div>`:''}</article>`;
 }
-function advisoryList(list){
-  const active=list.filter(({item:r})=>advRank[r.phase]<3);
-  const closed=list.filter(({item:r})=>advRank[r.phase]>=3);
-  return `<article class="box application-list"><div class="inbox-heading"><span>${ico('file')}</span><h3>Advisory applications</h3><b>${active.length}</b></div>
-    ${active.map(advisoryCard).join('')||'<p class="no-items">No open applications.</p>'}
-    ${closed.length?`<details class="adv-closed"><summary>Past applications (${closed.length})</summary>${closed.map(advisoryCard).join('')}</details>`:''}
-  </article>`;
-}
 function applicationSummary(pair){
   const {item:r}=pair;
   return `<div class="request-review adv-review">
     <div class="review-who"><b>${esc(applicantName(pair))}</b><span>${esc(applicantEmail(pair))}</span></div>
     <div class="requested-slot">${ico('file')}<div><b>${advLabel[r.phase]}</b><small>${esc(r.product.name)+' · '+esc(advisoryLine(r))}</small></div></div>
+    ${r.applicationId?btn('View application','intake-review','review-link',reviewAttrs({id:r.applicationId})):''}
     ${summary([['Interview',r.interview&&dateTime(r.interview.start,S.zone)],['Business',r.company],...intakeRows(r),['Decision',r.goal]])}
     ${advisoryControls(r)?`<div class="adv-controls decision-bar">${advisoryControls(r)}</div>`:''}
   </div>`;
@@ -451,18 +430,10 @@ function chrome(){
 }
 function pendingLink(){
   const count=decisionsDue();
-  return `<button type="button" class="approval-link" data-view="requests">${ico('inbox')}Pending approvals <b>${count}</b>${ico('next')}</button>`;
+  return `<button type="button" class="approval-link" data-view="requests">${ico('inbox')}Needs review <b>${count}</b>${ico('next')}</button>`;
 }
 function itemsWhere(test){
   return db.people.flatMap(p=>p.items.filter(test).map(r=>({person:p,item:r})));
-}
-function inboxPerson({person:p,item:r}){
-  const name=r.name||p.name,advisory=r.type==='advisory';
-  const status=advisory?p.stage:r.payment?'Paid':r.delivery==='pending'?'Retry delivery':r.status==='approved'?'Awaiting payment':auditLabels[r.status];
-  const info=advisory?[r.company||r.industry||'Executive Advisory',fmt(r.created,{month:'short',day:'numeric'},S.zone)].join(' · '):dateTime(r.requestedStart,S.zone);
-  return `<button class="inbox-person" type="button" data-client="${esc(p.id)}" data-entry="${esc(r.id||'')}">
-    <span class="avatar">${esc(initials(name))}</span>
-    <span class="person-info"><b>${esc(name)}</b><small>${esc(info)}</small></span>${badge(status)}${ico('next')}</button>`;
 }
 function copyAlert(){
   return db.pendingCopies?`<article class="box products"><div class="product-head"><h3>Submission delivery</h3>${btn('Retry next','sync-copies','secondary')}</div><small>${db.pendingCopies} saved submission(s) still need an email, spreadsheet or waitlist copy. Refresh before retrying.</small></article>`:'';
@@ -498,23 +469,52 @@ const stagesLabel={draft:'Not submitted',pending:'Under review',held:'Waitlisted
 function intakeButton(r,key){
  return btn(decisions[key],'intake-pick',['audit','advisory','complete'].includes(key)?'primary':'secondary',reviewAttrs(r)+' data-choice="'+key+'"');
 }
-function intakeList(){
- const all=itemsWhere(x=>x.application).map(x=>x.item).sort((a,b)=>b.application.at-a.application.at);
- const reports=itemsWhere(r=>r.type==='audit'&&r.auditCompletedAt&&r.payment?.status==='paid'&&!r.cancelled&&!r.deniedAt&&!r.sample).map(x=>x.item).sort((a,b)=>b.end-a.end);
- const ready=all.filter(r=>r.application.state==='pending');
- const leads=all.filter(r=>r.application.state==='draft');
- const other=all.filter(r=>!ready.includes(r)&&!leads.includes(r));
- const audits=itemsWhere(x=>x.status==='authorized'||needsCompletion(x)||x.type==='audit'&&x.delivery==='pending'&&x.payment).map(x=>x.item);
- const row=r=>{
-  const a=r.application;
-  const label=(r.followupAuditId&&a.preference===window.BFDQuestions.choices[1]?'Upgrade request · ':'')+(a.state==='draft'&&a.revision?'In progress':stagesLabel[a.state]);
-  return '<article class="adv-row"><div class="adv-meta">'+badge(label)+btn('Review','intake-review','review-link',reviewAttrs(r))+'</div><div class="adv-who"><b>'+esc(r.name)+'</b><small>'+esc([r.company,a.preference].filter(Boolean).join(' · '))+'</small></div></article>';
+function pipelineCards(){
+ const groups=db.pipeline;
+ const records=new Map(itemsWhere(r=>r.id).map(pair=>[pair.item.id,pair]));
+ const get=key=>groups[key].map(id=>records.get(id)).filter(Boolean);
+ const details=(key,label,rows,draw)=>rows.length?`<details class="adv-closed" data-fold="${key}"><summary>${label} (${rows.length})</summary>${rows.map(draw).join('')}</details>`:'';
+ const original=r=>{
+   const parent=records.get(r.applicationId)?.item;
+   return parent?.application?btn('View application','intake-review','review-link',reviewAttrs(parent)):'';
  };
- const group=(title,rows)=>rows.length?'<details class="adv-closed"><summary>'+title+' ('+rows.length+')</summary>'+rows.map(row).join('')+'</details>':'';
- return '<article class="box application-list"><div class="inbox-heading"><span>'+ico('file')+'</span><h3>Applications</h3><b>'+ready.length+'</b></div>'+
-  (ready.map(row).join('')||'<p class="no-items">No new applications.</p>')+group('Leads · not submitted',leads)+group('Reviewed',other)+'</article>'+
-  (reports.length?'<article class="box application-list"><h3>Audit results</h3>'+reports.map(r=>'<div class="adv-row"><div class="adv-who"><b>'+esc(r.name)+'</b><small>'+esc(dateTime(r.start,S.zone))+' · '+(r.reportDraft?(r.report?'Unpublished changes':'Draft'):r.report?'Published':'Not published')+'</small></div>'+btn(r.report||r.reportDraft?'Edit results':'Add results','intake-report','secondary',reviewAttrs(r))+'</div>').join('')+'</article>':'')+
-  (audits.length?'<article class="box application-list"><h3>Approved audits</h3>'+audits.map(r=>'<div class="adv-row"><div class="adv-who"><b>'+esc(r.name)+'</b><small>'+(needsCompletion(r)?'Paid · confirm completion':r.payment?'Paid · '+(r.start?'calendar delivery pending':'awaiting scheduling'):'Awaiting payment')+'</small></div><div class="adv-controls">'+(r.delivery==='pending'?intakeButton(r,'retry'):'')+(needsCompletion(r)?intakeButton(r,'complete'):'')+'</div></div>').join('')+'</article>':'');
+ function applicationRow(pair){
+   const {item:r}=pair,a=r.application;
+   if(!a)return advisoryCard(pair);
+   const label=(r.followupAuditId&&a.preference===window.BFDQuestions.choices[1]?'Upgrade request · ':'')+(a.state==='draft'&&a.revision?'In progress':stagesLabel[a.state]);
+   return `<article class="adv-row"><div class="adv-meta">${badge(label)}${btn(a.state==='draft'?'Details':'Review','intake-review','review-link',reviewAttrs(r))}</div>
+    <div class="adv-who"><b>${esc(applicantName(pair))}</b><small>${esc([r.company,a.preference].filter(Boolean).join(' · '))}</small></div></article>`;
+ }
+ function auditRow(pair){
+   const {item:r,person}=pair;
+   if(r.status==='pending'&&!r.cancelled&&!r.deniedAt)return auditRequest(pair);
+   const complete=needsCompletion(r),paid=r.payment?.status==='paid';
+   const status=r.cancelled?'Cancelled':r.deniedAt?'Declined':r.auditCompletedAt?'Completed':
+     !['authorized','approved'].includes(r.status)?auditLabels[r.status]:
+     !paid?'Awaiting payment':complete?'Confirm completion':r.start?'Scheduled':'Paid · awaiting scheduling';
+   const info=[r.company,r.start?dateTime(r.start,S.zone):''].filter(Boolean).join(' · ');
+   const actions=(r.delivery==='pending'?intakeButton(r,'retry'):'')+(complete?intakeButton(r,'complete'):'')+
+     (r.auditCompletedAt&&paid&&!r.cancelled&&!r.deniedAt?btn(r.report||r.reportDraft?'Edit results':'Add results','intake-report','secondary',reviewAttrs(r)):'');
+   return `<article class="adv-row"><div class="adv-meta">${badge(status)}${original(r)||btn('Details','contact','review-link',`data-client="${esc(person.id)}" data-entry="${esc(r.id)}"`)}</div>
+    <div class="adv-who"><b>${esc(applicantName(pair))}</b><small>${esc(info)}</small></div>
+    ${r.auditCompletedAt?'<small>'+(r.reportDraft?(r.report?'Unpublished changes':'Draft'):r.report?'Results published':'Results pending')+'</small>':''}
+    ${actions?'<div class="adv-controls">'+actions+'</div>':''}</article>`;
+ }
+ function card(key,name,icon,empty,draw,extra=''){
+   const rows=get(key);
+   return `<section class="box application-list" data-stage="${key}" aria-label="${key==='leads'?'Leads · not submitted':name}">
+     <div class="inbox-heading"><span>${ico(icon)}</span><h3>${name}</h3><b>${rows.length}</b></div>
+     ${rows.length?rows.slice(0,4).map(draw).join('')+details(key+'-more','Show more',rows.slice(4),draw):'<p class="no-items">'+empty+'</p>'}
+     ${extra}</section>`;
+ }
+ return '<div class="pipeline-grid">'+
+   card('leads','Leads','people','No unfinished applications.',applicationRow)+
+   card('applications','Applications','file','No applications awaiting review.',applicationRow,
+     details('reviewed','Waitlisted, recommended or declined',get('reviewed'),applicationRow))+
+   card('audits','Brand Audits','calendar','No audits in progress.',auditRow,
+     details('reports','Completed audits & results',get('results'),auditRow)+details('past-audits','Past requests',get('pastAudits'),auditRow))+
+   card('advisory','Executive Advisory','card','No interviews or enrollments in progress.',advisoryCard,
+     details('past-advisory','Past applications',get('pastAdvisory'),advisoryCard))+'</div>';
 }
 function reviewIntake(r){
  const a=r.application;
@@ -529,15 +529,15 @@ function reviewIntake(r){
   (preview?'<p>'+preview+'</p>':'')+summary(rows)+'<div class="adv-controls" style="flex-wrap:wrap">'+choices.map(k=>intakeButton(r,k)).join('')+'</div></div>');
 }
 function requestsPage(){
-  const applications=applicationItems().sort((a,b)=>advRank[a.item.phase]-advRank[b.item.phase]||b.item.created-a.item.created);
-  const lastUpdate=r=>r.cancelledAt||r.withdrawnAt||r.approvedAt||r.declinedAt||r.created;
-  const history=itemsWhere(r=>r.type==='audit'&&r.requestedStart&&r.status&&r.status!=='pending').sort((a,b)=>lastUpdate(b.item)-lastUpdate(a.item));
   return `<section class="admin client-admin requests-screen">
-    <div class="adminhead"><div>${title('Pipeline')}<p class="pipeline-state">${db.published?'Bookings open':'Waitlist on'}</p></div>${btn('Refresh','reload','app-preview')}</div>
+    <div class="adminhead"><div>${title('Pipeline')}<p class="pipeline-state">${db.published?'Applications open':'Waitlist on'}</p></div>${btn('Refresh','reload','app-preview')}</div>
     <div class="pipeline-links">
-     <a href="/admin/contacts">Leads &amp; waitlist</a><a href="/admin#companies">Companies</a>
+     <a href="/admin/contacts">All contacts</a><a href="/admin#companies">Companies</a>
     </div>
-    <details class="adv-closed previews"><summary>Preview dashboard</summary>
+    ${copyAlert()}
+    ${privateQueue().length?'<a class="session-alert" href="/admin/calendar">Client sessions to review ('+privateQueue().length+') →</a>':''}
+    ${pipelineCards()}
+    <details class="adv-closed previews" data-fold="preview"><summary>Preview dashboard</summary>
      <p><a class="link" href="/brand-for-demand/onboarding?review=1">Preview application</a></p>
      <p><a class="link" href="/workspace?review=application">Under review</a></p>
      <p><a class="link" href="/workspace?review=application&amp;stage=approved">Brand Audit approved</a></p>
@@ -545,14 +545,6 @@ function requestsPage(){
      <p><a class="link" href="/workspace?review=application&amp;stage=approved&amp;step=paid">After payment</a></p>
      <p><a class="link" href="/workspace?review=application&amp;stage=approved&amp;step=completed">Completed audit</a></p>
     </details>
-    ${copyAlert()}
-    ${intakeList()}
-    ${privateRequests()}
-    <div class="request-columns">
-      ${reviewQueue()}
-      ${advisoryList(applications)}
-      ${history.length?`<article class="box request-history"><div class="inbox-heading"><span>${ico('clock')}</span><h3>Audit history</h3></div>${history.map(inboxPerson).join('')}</article>`:''}
-    </div>
   </section>`;
 }
 
@@ -601,6 +593,7 @@ function calendarPage(){
   return `<section class="admin agenda-screen">
     <div class="adminhead"><div>${title('Calendar')}<p>All bookings · Eastern time</p></div>
       <button type="button" data-view="settings" class="secondary settings-shortcut">${ico('admin')}Edit hours</button></div>
+    ${privateRequests()}
     <small class="nc-caption">Show openings for</small>${schedulePicker()}
     <div class="agenda-layout">
       <article class="box planner"><div class="planner-head">
@@ -1227,7 +1220,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button,a[data-act]');if(!b||b.disabled)return;
   const d=b.dataset,act=d.act;
   if(busy)return;
-  if(admin&&act?.startsWith('intake-')&&view==='requests'){
+  if(admin&&act?.startsWith('intake-')&&canReview()){
    const r=itemsWhere(x=>x.id===d.id)[0]?.item;
    if(!r)return;
    if(act==='intake-report'&&r.auditCompletedAt){
@@ -1358,6 +1351,34 @@ else{
  view=p?.flow||'audit';if(p)chosenProducts[view]=p.id;
 }
 refresh();render(false);
+// Poll only while Pipeline is visible. Do not interrupt a review or use a
+// response that predates an approval. Calendar end times can change the queue
+// even if no one writes to the database.
+if(admin&&window.setInterval){
+ let checking=false;
+ const paused=()=>document.hidden||busy||changed||modal.open||view!=='requests';
+ async function syncPipeline(){
+  if(checking||paused())return;
+  checking=true;
+  const current=db;
+  try{
+   const due=db.pipeline.nextChange&&db.pipeline.nextChange<=Date.now();
+   const update=await api(null,due?null:db.version);
+   if(current!==db||paused())return;
+   if(update.login)return location.reload();
+   if(update.unchanged&&!due)return;
+   const folds=[...main.querySelectorAll('details[open]')].map(x=>x.dataset.fold);
+   const y=main.scrollTop;
+   db=update;REVIEW.grid=db.grid;REVIEW.now=db.now;
+   refresh();render(false);
+   for(const el of main.querySelectorAll('details'))el.open=folds.includes(el.dataset.fold);
+   main.scrollTop=y;
+  }catch{if(!paused())toast('Unable to refresh Pipeline. Retrying shortly.')}
+  finally{checking=false}
+ }
+ window.setInterval(syncPipeline,30000);
+ document.addEventListener('visibilitychange',syncPipeline);
+}
 window.addEventListener('beforeunload',e=>{if(admin&&changed){e.preventDefault();e.returnValue=''}});
 window.addEventListener('pageshow',e=>{if(e.persisted&&admin)location.reload()});
 })().catch(()=>{document.querySelector('#main').innerHTML='<div class="guest-card">Please refresh to reconnect. <a href="/brand-for-demand">Return to Neil Creative</a></div>'});

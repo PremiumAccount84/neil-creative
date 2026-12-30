@@ -59,7 +59,12 @@ function render(scroll=true){
  else if(view==='more')more();
  else listScreen(view);
  if(view==='payments')main.querySelector('.split').insertAdjacentHTML('afterend','<div class="links"><a class="btn" href="#plans">Products & plans</a></div>');
- if(db.issues.length)main.insertAdjacentHTML('beforeend','<div class="notice warn"><b>Some records may be missing</b><p>'+esc(db.issues.join(' '))+'</p><a href="https://dashboard.stripe.com/payments" target="_blank" rel="noopener">Open Stripe</a></div>');
+ if(db.issues.length){
+  const notice='<details class="notice warn sync-issue"'+(view==='more'?' open':'')+'><summary>Some records may be missing</summary><p>'+esc(db.issues.join(' '))+'</p><div class="links">'+btn('Retry','refresh')+link('https://dashboard.stripe.com/payments','Open Stripe ↗')+'</div></details>';
+  const field=main.querySelector?.('.field');
+  if(field)field.insertAdjacentHTML('beforebegin',notice);
+  else main.insertAdjacentHTML('beforeend',notice);
+ }
  if(scroll){window.scrollTo(0,0);main.focus({preventScroll:true})}
 }
 const clientKey=p=>p.portal?.key||p.local||p.customers?.[0]||p.orders[0]?.id||db.ledger.find(x=>x.ref===p.ref)?.id||p.services[0]?.sub||p.due[0]?.id||'contact-'+db.clients.indexOf(p);
@@ -71,9 +76,8 @@ function listScreen(view){
  const action=clients?btn(icon('plus')+'Add client','new','','btn primary'):products?btn(icon('plus')+'Add product','product','','btn primary'):link('https://dashboard.stripe.com/payments','Stripe ↗');
  const options=clients?['All clients','Client portals','Payment due','Active plans','Prospects']:products?['All products','Monthly','One-time','Archived']:['All payments','Paid','Pending','Failed','Refunded'];
  if(!options.includes(filter))filter=options[0];
- const counts=clients?'<div class="metrics">'+metric('Clients',db.clients.length,'All clients')+metric('Portals',db.clients.filter(p=>p.portal||p.workspace).length,'Client portals')+metric('Payment due',db.clients.filter(p=>p.due.length).length,'Payment due')+'</div>':'';
+ const counts=clients?'<div class="metrics">'+metric('Clients',db.clients.filter(p=>!p.prospectOnly).length,'All clients')+metric('Portals',db.clients.filter(p=>p.portal||p.workspace).length,'Client portals')+metric('Payment due',db.clients.filter(p=>p.due.length).length,'Payment due')+'</div>':'';
  main.innerHTML='<div class="split"><h1>'+title+'</h1>'+action+'</div>'+(clients?switcher(false):'')+counts+'<p class="sub">'+(clients?'Open a client to see their services, activity and payments.':products?'Manage booking offers. Existing subscriptions keep their agreed pricing.':'Payment history from Stripe and verified service orders.')+'</p>'+
- (db.issues.length&&view!=='plans'?'<a class="quiet" href="#more">Some Stripe records are unavailable. View connection details.</a>':'')+
  '<div class="field"><input type="search" aria-label="Search" placeholder="Search '+(clients?'clients':products?'products':'transactions')+'" value="'+esc(query)+'"><select aria-label="Filter">'+options.map(x=>'<option '+(filter===x?'selected':'')+'>'+x+'</option>').join('')+'</select></div><section class="panel" id="rows"></section>';
  $('input[type=search]').oninput=e=>{query=e.target.value;rows(view)};
  $('.field select').onchange=e=>{filter=e.target.value;rows(view)};
@@ -86,7 +90,7 @@ function rows(view){
  if(view==='clients'){
   for(const p of db.clients){
    if(!match(p.name,p.email,p.company,p.autoStage,p.firstTouch?.channel,sourceLine(p.firstTouch),p.portal?.title,p.portal?.area,p.phone,...p.services.map(x=>x.name)))continue;
-   if(filter==='Client portals'&&!p.portal&&!p.workspace||filter==='Payment due'&&!p.due.length||filter==='Active plans'&&!p.services.some(s=>s.sub)||filter==='Prospects'&&(p.portal||p.stage==='Active'||p.services.length||p.due.length))continue;
+   if(filter==='All clients'&&p.prospectOnly||filter==='Client portals'&&!p.portal&&!p.workspace||filter==='Payment due'&&!p.due.length||filter==='Active plans'&&!p.services.some(s=>s.sub)||filter==='Prospects'&&!p.prospectOnly&&(p.portal||p.stage==='Active'||p.services.length||p.due.length))continue;
    const state=p.due.length?tag('Payment due','warn'):p.portal?tag('Client portal','good'):p.services.length?tag(p.services.some(s=>s.sub)?'Plan':'Paid','good'):tag(p.stage||'Contact');
    out+='<button type="button" class="row" data-act="client" data-key="'+esc(p.ref)+'"><span class="avatar">'+initials(p)+'</span><span class="grow"><b>'+esc(p.name)+'</b><small>'+esc(p.portal?[p.portal.title!==p.name.split(' ')[0]?p.portal.title:'',p.company].filter(Boolean).join(' · '):p.company||p.email||p.activity[0]?.text||'')+'</small></span><span class="last">'+state+'<small class="desktop">'+date(p.activity[0]?.at)+'</small></span>'+icon('right')+'</button>'
   }
@@ -99,7 +103,7 @@ function rows(view){
   }
   if(filter==='All products'&&!query)out+='<div class="pad"><h3>Custom service plans</h3><p>Monthly pricing follows the client’s selected scope. Open an order to see its services and rates.</p><div class="links">'+link('/thumbprint/manage','Service orders')+link('https://dashboard.stripe.com/products','Stripe catalog ↗')+'</div></div>'
  }
- $('#rows').innerHTML=out||empty(query?'No matches. Try another search.':'No records in this view.')
+ $('#rows').innerHTML=out||empty(query?'No matches. Try another search.':view==='payments'&&db.issues.length?'No matching payments in the available records.':'No records in this view.')
 }
 function tx(t,showName=false){
  const title=showName?db.map.get(t.ref)?.name:t.label;
@@ -122,7 +126,7 @@ function overview(){
  const pending=db.clients.filter(p=>p.due.length);
  const row=(url,title,caption)=>'<a class="ncrow" href="'+esc(url)+'"><span>'+esc(title)+(caption?'<small>'+esc(caption)+'</small>':'')+'</span>'+'<span aria-hidden="true">›</span>'+'</a>';
  main.innerHTML='<div class="split"><h1>Overview</h1><a class="btn" href="/admin/settings">Settings</a></div>'+
- '<div class="hubcards"><a href="#payments"><span>Paid · last 30 days</span><strong class="'+(money(sums).length>7?'long-total':'')+'">'+money(sums)+'</strong><span>USD payments</span></a>'+
+ '<div class="hubcards"><a href="#payments"><span>Paid · last 30 days</span><strong class="'+(money(sums).length>7?'long-total':'')+'">'+money(sums)+'</strong><span>'+(db.issues.length?'Partial records':'USD payments')+'</span></a>'+
  '<a href="/admin/pipeline"><span>Needs review</span><strong>'+(db.requests||0)+'</strong><span>Open pipeline</span></a></div>'+
  '<div class="hubgrid"><div><section class="panel"><h2>Up next</h2>'+((db.upcoming||[]).map(r=>row('/admin/calendar',r.name,r.label+' · '+date(r.at,true))).join('')||row('/admin/calendar','No upcoming bookings','View calendar'))+'</section>'+
  '<section class="panel"><h2>Payments due</h2>'+(pending.slice(0,4).map(p=>row('#'+detailPath(p),p.name,p.due.map(x=>fee(x)).join(' · '))).join('')||'<div class="pad">You’re all caught up.</div>')+'</section></div>'+
