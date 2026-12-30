@@ -10,15 +10,69 @@
  }
  const draft=preview?'':params.get('draft');
  const data={support:schema.choices[['audit','advisory','consultation'].indexOf(params.get('service'))]};
- let revision=0;
- async function request(action,step){
-  const response=await fetch('/workspace',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,request:draft,revision,data,step}),signal:AbortSignal.timeout(35000)});
+ const link=$('#accountLink'),saved=$('#saved');
+ let revision=0,signedIn=false,ready=false;
+ async function request(action,step,answers=data,mode={}){
+  const response=await fetch('/workspace',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,request:draft,revision,data:answers,step,...mode}),keepalive:action==='saveDraft',signal:AbortSignal.timeout(35000)});
   if(response.redirected||!response.headers.get('Content-Type')?.includes('application/json'))throw new Error('Please log in again to continue.');
   const result=await response.json();
   if(!response.ok)throw new Error(result.error||'Please try again.');
   return result;
  }
+ // Serialize saves so an autosave can never overwrite a later Continue or Submit.
+ let writing=null,timer,dirty=false,changes=0;
+ function remember(answers,step){
+  clearTimeout(timer);
+  const version=++changes;
+  const mode={editing,advisoryEdit};
+  const write=async()=>{
+   const result=await request('saveDraft',step,answers,mode);
+   revision=result.revision;
+   if(changes===version){
+    dirty=false;saved.textContent='Draft saved';
+   }
+  };
+  saved.textContent='Saving…';
+  const task=writing?writing.then(write,write):write();
+  writing=task;
+  const clear=()=>{if(writing===task)writing=null};
+  task.then(clear,clear);
+  return task;
+ }
+ function partial(){
+  const snapshot={...data};
+  const fields=new FormData(form);
+  for(const [k,v] of fields)snapshot[k]=v;
+  if(key==='funding')snapshot.funding=fields.getAll('funding');
+  if(key==='zip'&&!fields.has('city')){delete snapshot.city;delete snapshot.state}
+  return snapshot;
+ }
+ function saveError(err){
+  saved.textContent='';
+  error.textContent=err.name==='Error'?err.message:'Unable to save. Check your connection.';
+ }
+ function autosave(){
+  if(!dirty||!ready||busy||done)return;
+  dirty=false;
+  const version=changes+1;
+  remember(partial(),key).catch(err=>{
+   if(changes===version){dirty=true;saveError(err)}
+  });
+ }
+ async function exitDraft(e){
+  e.preventDefault();
+  if(!ready||busy||done)return;
+  busy=next.disabled=back.disabled=true;
+  try{
+   await remember(partial(),key);
+   location.assign('/workspace');
+  }catch(err){
+   saveError(err);
+   busy=next.disabled=back.disabled=false;
+  }
+ }
  function register(){
+  link.hidden=true;
   const login=document.createElement('form');
   login.method='post';login.action='/login';
   const fields={action:'send',registration:'bfd',firstName:data.firstName,lastName:data.lastName,mobile:data.mobile,email:data.email,support:data.support};
@@ -29,7 +83,7 @@
   document.body.append(login);login.submit();
  }
  const recommendation='We recommend starting with the $500 Brand Audit.';
- const credit='Pay for and complete your audit, then enroll in Executive Advisory with the same email to get $500 off your first month. That’s $2,000 for month one, then $2,500 a month. Separate approval is required.';
+ const credit='After you pay for and complete a Brand Audit, get <b>$500 off your first month</b> of Executive Advisory. If approved, enroll with the same email to pay $2,000 the first month, then $2,500 a month.';
  function guidance(value){
   return (value===schema.choices[2]?'<strong>'+recommendation+'</strong> ':'')+credit;
  }
@@ -39,7 +93,7 @@
  const currentQuestion=()=>schema.fields(data).find(q=>q.key===key);
  const registration=()=>!draft&&!editing&&['support','account'].includes(key);
  const accountFields=()=>account.map(k=>fields(schema.fields(data).find(q=>q.key===k))).join('');
- const accountNote=()=>preview?'Preview only. No account or email will be created.':'Join the waitlist for free. We’ll email a code so you can sign in, start your application and track its status.';
+ const accountNote=()=>preview?'Preview only. No account or email will be created.':'We’ll email you a code to verify your account. You can save your progress and return anytime.';
  const current=currentQuestion;
  const options=(values,selected)=>'<option value="">Select</option>'+values.map(v=>'<option '+(v===selected?'selected':'')+'>'+esc(v)+'</option>').join('');
  function postal(zip){
@@ -59,11 +113,16 @@
   return '<small>'+(d.city?'Check the city and state below.':'Please enter the city and state.')+'</small><div class="place"><label>City<input name="city" maxlength="100" value="'+esc(d.city)+'" required autocomplete="address-level2"></label><label>State<select name="state" autocomplete="address-level1" required>'+options(schema.states,d.state)+'</select></label></div>';
  }
  const input=(name,max,attrs='')=>'<input name="'+name+'" maxlength="'+max+'" value="'+esc(data[name])+'" '+attrs+'>';
+ function choiceLabel(key,value){
+  if(key!=='support')return '<span>'+esc(value)+'</span>';
+  const [service,price]=value.split(' · ');
+  return '<span class="service">'+esc(service)+(price?' <small>'+esc(price)+'</small>':'')+'</span>';
+ }
  function fields(q){
   const k=q.key,v=data[k],attrs='aria-labelledby="title" ';
   if(q.type==='choice'||q.type==='multi'){
    const multi=q.type==='multi';
-   return q.limit.map(x=>'<label class="choice"><input type="'+(multi?'checkbox':'radio')+'" name="'+k+'" value="'+esc(x)+'" '+((multi?v?.includes(x):v===x)?'checked':'')+'><span>'+esc(x)+'</span></label>').join('');
+   return q.limit.map(x=>'<label class="choice"><input type="'+(multi?'checkbox':'radio')+'" name="'+k+'" value="'+esc(x)+'" '+((multi?v?.includes(x):v===x)?'checked':'')+'>'+choiceLabel(k,x)+'</label>').join('');
   }
   if(q.type==='select')return '<select name="'+k+'" '+attrs+'required>'+options(q.limit,v)+'</select>';
   if(q.type==='long')return '<textarea name="'+k+'" '+attrs+'maxlength="'+q.limit+'" required>'+esc(v)+'</textarea>';
@@ -80,14 +139,20 @@
   const list=questions(),i=list.findIndex(q=>q.key===key),q=current();
   back.hidden=i===0&&!editing;
   back.textContent=editing?'Cancel':'Back';
-  if(key==='account'){
-   panel.innerHTML='<small>'+esc(data.support)+'</small><h1 id="title" tabindex="-1">Create an account to apply</h1><p>'+accountNote()+'</p><div class="fields">'+accountFields()+'</div><p>Already have an account? <a href="/login">Log in</a></p>';
-   next.textContent=preview?'Preview application':'Email me a code';
+  if(preview){
+   link.hidden=false;link.textContent='Exit preview';link.href='/admin/pipeline';
+  }else if(!draft)link.hidden=key==='account'||signedIn;
+  if(preview&&key==='verify'){
+   panel.innerHTML='<small>Application preview</small><h1 id="title" tabindex="-1">Verify your email</h1><p>Applicants must enter the six-digit code sent to their email. It expires in 10 minutes.</p><div class="fields"><label>Email code<input disabled placeholder="••••••" aria-label="Preview code"></label></div><p>Preview only. No code was sent.</p>';
+   next.textContent='Preview application';
+  }else if(key==='account'){
+   panel.innerHTML='<small>'+esc(data.support)+'</small><h1 id="title" tabindex="-1">Create an account to apply</h1><p>'+accountNote()+'</p><div class="fields">'+accountFields()+'</div>'+(!preview&&!signedIn?'<p class="returning">Already started? <a href="/workspace">Resume application</a></p>':'');
+   next.textContent=preview?'Preview verification':'Email me a code';
   }else if(q){
-   panel.innerHTML=(registration()?'<small>Brand for Demand · '+(preview?'Preview':'Apply')+'</small>':editing?'<small>Edit answer</small>':'<div class="progress"><span>Application · '+i+' of '+(list.length-1)+'</span><progress aria-label="Progress" value="'+i+'" max="'+(list.length-1)+'"></progress></div>')+'<h1 id="title" tabindex="-1">'+esc(q.title)+'</h1>'+
-    (q.hint?'<p>'+esc(q.hint)+'</p>':'')+(i===0?'<p>'+(preview?'Preview only. No application will be sent.':'Choose a service to join the waitlist. Applying is free. We review every application before inviting you to pay or book.')+'</p>':'')+
+   panel.innerHTML=(registration()?'<small>'+(preview?'Application preview':'Application')+'</small>':editing?'<small>Edit answer</small>':'<div class="progress"><span>Application · '+i+' of '+(list.length-1)+'</span><progress aria-label="Progress" value="'+i+'" max="'+(list.length-1)+'"></progress></div>')+'<h1 id="title" tabindex="-1">'+esc(q.title)+'</h1>'+
+    (q.hint?'<p>'+esc(q.hint)+'</p>':'')+(i===0?'<p>'+(preview?'Preview only. No application will be sent.':'Join the waitlist for free. Payment and scheduling open after approval.')+'</p>':'')+
     '<div class="fields">'+fields(q)+'</div>'+(q.key==='support'?'<p class="credit" id="credit" role="status">'+(data.support?guidance(data.support):'')+'</p>':'');
-   next.textContent=editing?'Save answer':q.key==='source'?'Review answers':registration()?'Continue to signup':'Continue';
+   next.textContent=editing?'Save answer':q.key==='source'?'Review answers':'Continue';
   }else{
    panel.innerHTML='<h1 id="title" tabindex="-1">Review your answers</h1><p>Tap Edit to change an answer. '+(preview?'Preview only. Nothing will be sent.':'Your application will be reviewed. No booking or payment will be made.')+'</p><p class="credit">'+guidance(data.support)+'</p><div class="fields">'+schema.rows(data).map(([label,v,k])=>k==='email'?'<div class="row"><span><small>Verified email</small>'+esc(v)+'</span></div>':'<button type="button" class="row" data-edit="'+k+'"><span><small>'+esc(label)+'</small>'+esc(v)+'</span><b>Edit</b></button>').join('')+'</div>';
    next.textContent=preview?'Finish preview':'Submit application';
@@ -100,6 +165,10 @@
  });
  form.addEventListener('input',e=>{
   const el=e.target;error.textContent='';
+  if(draft&&ready&&!busy){
+   dirty=true;changes++;saved.textContent='Editing…';
+   clearTimeout(timer);timer=setTimeout(autosave,1000);
+  }
   if(el.name==='support')$('#credit').innerHTML=guidance(el.value);
   if(el.name==='zip'){
    const zip=el.value.replace(/\D/g,'').slice(0,5);el.value=zip;
@@ -114,21 +183,29 @@
   if(busy)return;
   const list=questions(),i=list.findIndex(q=>q.key===key);
   if(key==='account'){key='support';render();return}
-  if(!editing&&key==='company'&&!draft){key='account';render();return}
+  if(preview&&key==='verify'){key='account';render();return}
+  if(!editing&&key==='company'&&!draft){key='verify';render();return}
+  if(draft){
+   clearTimeout(timer);
+   if(!editing)Object.assign(data,partial());
+   dirty=false;changes++;saved.textContent='';
+  }
   if(advisoryEdit&&key==='commitment'){key='support';advisoryEdit=false;editing=true;render();return}
   key=editing?'review':list[i===-1?list.length-1:Math.max(0,i-1)].key;
   editing=false;render();
+  if(draft)remember({...data},key).catch(saveError);
  };
  form.onsubmit=async e=>{
   e.preventDefault();if(busy||done)return;
   const q=current();
+  if(preview&&key==='verify'){key='company';render();return}
   if(key==='account'){
    const info=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,v.trim()]));
    if(!info.firstName||!info.lastName||!info.email)return error.textContent='Enter your name and email.';
    if(!schema.validMobile(info.mobile))return error.textContent='Enter a valid mobile number.';
    Object.assign(data,info);
-   if(preview){key='company';render();return}
-   busy=true;next.disabled=true;next.textContent='Sending…';register();return;
+   if(preview){key='verify';render();return}
+   busy=true;next.disabled=back.disabled=true;next.textContent='Sending…';panel.innerHTML='<h1>Check your email</h1><p>Sending your verification code…</p>';register();return;
   }
   if(q){
    const values=new FormData(form);
@@ -157,10 +234,10 @@
    else{key=editing?'review':following?.key||'review';editing=false}
    if(draft){
     busy=true;next.disabled=back.disabled=true;next.textContent='Saving…';
-    try{revision=(await request('saveDraft',key)).revision}
+    try{await remember({...data},key)}
     catch(err){
      key=prior.key;editing=prior.editing;advisoryEdit=prior.advisoryEdit;
-     error.textContent=err.name==='Error'?err.message:'Unable to save. Check your connection.';
+     dirty=true;saveError(err);
      next.textContent='Try again';return;
     }finally{busy=false;next.disabled=back.disabled=false}
    }
@@ -173,8 +250,10 @@
   if(preview){form.innerHTML='<h1>Preview complete</h1><p>Nothing was saved or sent.</p><a class="finish" href="/admin/pipeline">Back to pipeline</a>';return}
   busy=true;back.disabled=next.disabled=true;next.textContent='Saving…';error.textContent='';
   try{
+   clearTimeout(timer);
+   if(writing)await writing;
    await request('apply');
-   done=true;
+   done=true;link.hidden=true;
    form.innerHTML='<h1 id="title" tabindex="-1">Application received.</h1><p>We’ll email you when there’s an update. You can also check your status in the portal.</p><a class="finish" href="/workspace">Track application status</a>';
    $('#title').focus();window.scrollTo(0,0);
   }catch(err){
@@ -183,12 +262,28 @@
   }finally{busy=false}
  };
  if(draft){
-  const link=$('#accountLink');link.href='/workspace';link.textContent='My portal';
+  window.addEventListener('pagehide',autosave);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)autosave()});
   next.disabled=back.disabled=busy=true;
   request('readDraft').then(r=>{
    Object.assign(data,r.data);revision=r.revision;key=r.step||'company';
+   editing=!!r.editing;advisoryEdit=!!r.advisoryEdit;
+   saved.textContent=revision?'Draft saved':'Saves automatically';
+   ready=true;link.hidden=false;link.href='/workspace';link.textContent='Save & exit';
+   link.addEventListener('click',exitDraft);
    busy=next.disabled=back.disabled=false;render();
   }).catch(()=>{form.innerHTML='<h1>Open your application</h1><p>Log in to resume your draft or check its status.</p><a class="finish" href="/workspace">Go to my portal</a>'});
- }else render();
+ }else{
+  render();
+  if(!preview){
+   fetch('/workspace?application=check',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(session=>{
+    if(busy)return;
+    signedIn=!!session?.signedIn;
+    if(session?.enrolled){location.replace('/workspace');return}
+    link.hidden=signedIn||key==='account';
+    if(signedIn)panel.querySelector('.returning')?.remove();
+   }).catch(()=>{if(!busy&&key==='support')link.hidden=false});
+  }
+ }
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 })();

@@ -5,13 +5,13 @@ function origin(req){
  return req.headers.host==='app.neilcreative.com'?app:site
 }
 const codeNotice='If you have an account, we sent a six-digit code to the email address on file. It expires in 10 minutes.'
-function screen(step,message=''){
+function screen(step,message='',signup=false){
  const verify=step==='verify'
- const title=verify?'Check your email':'Welcome back'
- const note=verify?codeNotice:'Enter the email address associated with your account.'
+ const title=signup?'Verify your email':verify?'Check your email':'Welcome back'
+ const note=signup?'Enter the six-digit code we sent to your email to open your application. It expires in 10 minutes.':verify?codeNotice:'Enter the email address associated with your account.'
  const fields=verify?'<label for="code">Sign-in code</label><input id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" maxlength="6" required autofocus>':'<label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="you@company.com" required>'
- const content='<form method="post" action="/login"><input type="hidden" name="action" value="'+(verify?'verify':'send')+'">'+fields+'<button class="primary">'+(verify?'Sign in':'Email me a code')+'<span aria-hidden="true">→</span></button></form>'
- return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f6f7f3"><title>${title} · Neil Creative</title>
+ const content='<form method="post" action="/login"><input type="hidden" name="action" value="'+(verify?'verify':'send')+'">'+fields+'<button class="primary">'+(signup?'Verify and continue':verify?'Sign in':'Email me a code')+'<span aria-hidden="true">→</span></button></form>'
+ return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="${signup?'#090a09':'#f6f7f3'}" ><title>${title} · Neil Creative</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font:16px/1.48 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#161b14;background:#f6f7f3}
 header{display:flex;align-items:center;justify-content:space-between;max-width:1080px;padding:16px 0;margin:0 auto;border-bottom:1px solid #d9ded5}
@@ -22,6 +22,11 @@ h1{font-size:clamp(32px,6vw,43px);line-height:1.1;letter-spacing:-.054em;margin:
 input,button{font:inherit;color:inherit}input,.primary{width:100%;border-radius:14px;padding:16px;min-height:56px}input{border:1px solid #c9cec6;background:white}#code{letter-spacing:.34em;font-size:22px;text-align:center}
 .primary{display:flex;justify-content:space-between;align-items:center;border:0;background:#c1fa58;color:#151a10;font-weight:650;text-decoration:none;cursor:pointer;margin-top:14px}
 .primary:hover{background:#b5ef49}.primary span{font-size:22px;line-height:1}.text{display:inline-flex;align-items:center;justify-content:center;min-height:44px;cursor:pointer;background:none;border:0;text-decoration:underline;text-underline-offset:3px;font-size:14px}main .text{margin-top:14px;width:100%}p[role]{color:#95340f;margin:0 0 16px}*:focus-visible{outline:3px solid #476121;outline-offset:3px}
-</style></head><body><header><a href="${site}">Neil Creative</a></header><main><small>Client portal</small><h1>${title}</h1><p>${note}</p>${message}${content}${verify?'<a class="text" href="/login">Use another email or request a new code</a>':''}</main></body></html>`
+${signup?`
+:root{color-scheme:dark}body{background:#090a09;color:#fafaf7}header{border-color:#323431}header a:after{background:#e4fc55}
+small,p{color:#b4b6b0}h1{font-weight:650}input{background:#161715;border-color:#42453f}
+.primary,.primary:hover{background:#e4fc55;color:#090a09}p[role]{color:#ffaea5}:focus-visible{outline-color:#e4fc55}
+`:''}
+</style></head><body><header><a href="${site}">Neil Creative</a></header><main><small>${signup?'Brand for Demand':'Client portal'}</small><h1>${title}</h1><p>${note}</p>${message}${content}${verify?'<a class="text" href="/login">Use another email or request a new code</a>':''}</main></body></html>`
 }
 module.exports={origin,screen,app,site,codeNotice}

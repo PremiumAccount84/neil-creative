@@ -39,10 +39,39 @@ nav a{display:grid;flex:1;justify-items:center;align-content:center;gap:3px;font
 nav a[aria-current]{background:#c0fa5d;color:#161a14}svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
 :focus-visible{outline:3px solid #699931;outline-offset:3px}@media(max-width:380px){main{padding-inline:14px}section,.hero{padding:17px}}
 `
-function page(tab,body,preview='',heading=tabs[tab]){
- const nav=Object.entries(tabs).map(([key,name])=>'<a href="/workspace?tab='+key+(preview?'&amp;preview='+esc(preview):'')+'" '+(key===tab?'aria-current="page"':'')+'><svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[key]+'"/></svg>'+name+'</a>').join('')
+const applicantCSS=`
+:root{color-scheme:dark;--lime:#e4fc55}
+body{background:#090a09;color:#fafaf7;-webkit-font-smoothing:antialiased}
+main{max-width:624px;padding-inline:clamp(18px,5.4vw,28px)}
+header{border-color:#282a27;margin-bottom:clamp(32px,7vh,64px)}
+header strong{font-size:17px;letter-spacing:-.04em}
+header strong:after{display:none}
+header .text{text-decoration:none;font-weight:550}
+h1{font-size:clamp(32px,8.7vw,50px);font-weight:650;line-height:1.075;letter-spacing:-.05em;text-wrap:balance}
+section,.hero{border:1px solid #323431;background:#161715;padding:clamp(19px,5.5vw,30px)}
+small,.hero small,p,.hero p,.line span{color:#b4b6b0}
+.line{border-color:#323431;font-size:14px}
+.line b{font-weight:500}
+.hero h2{font-size:clamp(25px,5vw,32px);letter-spacing:-.04em}
+.hero .top{align-items:center;margin-bottom:18px}
+.top small{margin:0}
+.pill{color:var(--lime);background:#282d1b;padding:6px 11px}
+.btn{background:var(--lime);color:#090a09;border-radius:60px;font-weight:650;margin-top:22px}
+nav{background:#1d1e1c;border:1px solid #323431;width:min(78%,320px);border-radius:32px;padding:5px;box-shadow:0 6px 28px #0005}
+nav a{display:flex;gap:8px;align-items:center;justify-content:center;border-radius:30px;font-size:14px}
+nav a[aria-current]{color:#fafaf7;background:#363833}
+nav a[aria-current] svg{stroke:var(--lime)}
+svg{width:19px;height:19px}
+progress{display:block;appearance:none;width:100%;height:5px;margin:10px 0 22px;border:0;border-radius:10px;overflow:hidden;background:#3c3e39;accent-color:var(--lime)}
+progress::-webkit-progress-bar{background:#3c3e39}
+progress::-webkit-progress-value{background:var(--lime);border-radius:10px}
+progress::-moz-progress-bar{background:var(--lime)}
+:focus-visible{outline:2px solid var(--lime)}
+`
+function page(tab,body,preview='',heading=tabs[tab],applicant=false){
+ const nav=Object.entries(applicant?{home:'Home',profile:'Profile'}:tabs).map(([key,name])=>'<a href="/workspace?tab='+key+(preview?'&amp;preview='+esc(preview):'')+'" '+(key===tab?'aria-current="page"':'')+'><svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[key]+'"/></svg>'+name+'</a>').join('')
  const exit=preview?href('/admin#clients','Exit preview','text'):'<form action="/login" method="post">'+hidden('action','logout')+'<button class="text">Sign out</button></form>'
- return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>'+esc(heading)+' · Neil Creative</title><style>'+css+'</style></head><body><main><header><strong>Neil Creative</strong>'+exit+'</header><small>'+(preview?'Read-only preview':'Client portal')+'</small><h1>'+esc(heading)+'</h1>'+body+'</main><nav aria-label="Client">'+nav+'</nav></body></html>'
+ return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="'+(applicant?'#090a09':'#f5f6f3')+'"><title>'+esc(heading)+' · Neil Creative</title><style>'+css+(applicant?applicantCSS:'')+'</style></head><body><main><header><strong>'+(applicant?'Brand for Demand':'Neil Creative')+'</strong>'+exit+'</header><small>'+(preview?'Read-only preview':applicant?'Applicant portal':'Client portal')+'</small><h1>'+esc(heading)+'</h1>'+body+'</main><nav aria-label="Client">'+nav+'</nav></body></html>'
 }
 const failure=message=>page('home','<section><p>'+esc(message)+'</p>'+href('/workspace','Return to home')+help+'</section>','','Please review')
 // Contact edits must never transfer access to a different email.
@@ -87,10 +116,19 @@ async function hydrate(r,stripe){
  }catch{r.partial=true}
 }
 function applicationCard(r,preview,tab){
- const a=r.application
- const note=({draft:'You’re on the waitlist. Your progress is saved each time you continue.',pending:'We’ll email you when there’s a decision. Check back here anytime.',held:'We’ll contact you when a spot opens.',declined:'Thank you for applying. We’re unable to move forward at this time.',recommendAudit:'We recommend the $500 Brand Audit. Contact us to discuss the next step.',recommendAdvisory:'We recommend Executive Advisory. Contact us to discuss the next step.'})[a.state]
- const action=a.state==='draft'&&!preview?href('/brand-for-demand/onboarding?draft='+r.id,a.revision?'Continue application':'Start application'):a.state.startsWith('recommend')?help:''
- return '<section class="'+(tab==='home'?'hero':'')+'"><small>Application status</small><h2>'+esc(state(r))+'</h2><p>'+esc(a.preference)+'</p><p>'+esc(note)+'</p>'+line(a.state==='draft'?'Last saved':'Submitted',date(a.at))+action+'</section>'
+ const a=r.application,draft=a.state==='draft'
+ const note=({draft:'Your answers save automatically. Return anytime with the same email.',pending:'We’ll email you when there’s a decision.',held:'We’ll contact you when a spot opens.',declined:'Thank you for applying. We’re unable to move forward at this time.',recommendAudit:'We recommend the $500 Brand Audit. Contact us to discuss the next step.',recommendAdvisory:'We recommend Executive Advisory. Contact us to discuss the next step.'})[a.state]
+ const action=draft&&!preview?href('/brand-for-demand/onboarding?draft='+r.id,a.revision?'Continue application':'Start application'):a.state.startsWith('recommend')?help:''
+ let meter=''
+ if(draft){
+  const questions=require('../../brand-for-demand/onboarding/questions.js').fields(a.draft).filter(q=>!['support','name','mobile','email'].includes(q.key))
+  const step=questions.findIndex(q=>q.key===a.step)
+  const review=a.step==='review'||a.editing||a.advisoryEdit
+  const current=review?questions.length:Math.max(0,step)
+  meter='<p>'+(review?'Review your answers':'Question '+(current+1)+' of '+questions.length)+'</p><progress aria-label="Application progress" max="'+questions.length+'" value="'+current+'"></progress>'
+ }
+ const service=a.preference.split(' · ')[0]
+ return '<section class="'+(tab==='home'?'hero':'')+'"><div class="top"><small>Application status</small><span class="pill">'+esc(state(r))+'</span></div><h2>'+esc(service==='I’m not sure yet'?'Brand for Demand':service)+'</h2>'+meter+'<p>'+esc(note)+'</p>'+line(draft?'Last saved':'Submitted',date(a.at,true))+action+'</section>'
 }
 function card(r,preview,tab){
  if(r.application)return applicationCard(r,preview,tab)
@@ -189,6 +227,12 @@ async function open(req,res,{send,go,q,body,client,secret,unlock}){
  res.setHeader('Referrer-Policy','no-referrer')
  const session=viewer.identity(req,secret,unlock)||viewer.identity(req,secret,unlock,'guide')
  if(!preview&&portal.origin(req)!==portal.app)return go(portal.app+'/workspace')
+ if(!preview&&!postRequest&&q.application==='check'){
+  const enrolled=!!session&&records((await core.storage()).db,session.a).some(r=>r.application)
+  res.setHeader('Content-Type','application/json; charset=utf-8')
+  res.statusCode=200
+  return res.end(JSON.stringify({signedIn:!!session,enrolled}))
+ }
  if(!preview&&!session)return go('/login')
  const store=await core.storage(),{db}=store
  let email=session?.a
@@ -242,7 +286,8 @@ async function open(req,res,{send,go,q,body,client,secret,unlock}){
   guard(body.action==='schedule','Unknown action.')
  }
  if(!preview&&(q.interview||postRequest))return interview(store,item,postRequest?body:{},send,go)
- const tab=Object.hasOwn(tabs,q.tab)?q.tab:'home'
+ const applicant=rows.length>0&&rows.every(r=>r.application)&&!meetings.length&&!access
+ const tab=Object.hasOwn(tabs,q.tab)&&(!applicant||q.tab==='profile')?q.tab:'home'
  const p=db.people.find(p=>p.email===email)||access||meetings[0]
  let output=''
  if(tab==='profile'){
@@ -283,6 +328,6 @@ async function open(req,res,{send,go,q,body,client,secret,unlock}){
   if(tab==='services'&&!preview&&!applications.length)output+=href(sheet,'Explore services','btn soft')
   if(tab==='billing')output+=help
  }
- return send(page(tab,output,preview,tab==='home'?'Welcome'+(p.firstName?', '+p.firstName:''):tabs[tab]))
+ return send(page(tab,output,preview,tab==='home'?'Welcome'+(p.firstName?', '+p.firstName:''):tabs[tab],applicant))
 }
 module.exports={records,open,failure,state,due}

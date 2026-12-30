@@ -135,7 +135,8 @@ async function member(req,res,ctx){
     .replace(link('/thumbprint','Services'),link(guide?'/allison':'/thumbprint','Back'))
  }
  const signIn=message=>hub?portal.screen('email',message):screen(login,message)
- const challenge=message=>hub?portal.screen('verify',message):screen(verify,message)
+ const signup=hub&&portal.origin(req)===portal.app&&(action==='send'?body.registration==='bfd':action==='verify'&&get('otp').signup===true)
+ const challenge=message=>hub?portal.screen('verify',message,signup):screen(verify,message)
  const store=destination&&!hub?{rows:[]}:await orderStore()
  const team=require('./viewer.cjs').thumbprintEmails()
  const shared=a=>!destination&&team.has(a)
@@ -161,7 +162,7 @@ async function member(req,res,ctx){
  if(action==='send'){
   const a=email(body.email),nonce=uid()
   if(!/^[a-z0-9._%+'-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(a)||a.length>254)return send(signIn(warning('Enter a valid email address.')),400)
-  if(hub&&body.registration==='bfd'&&portal.origin(req)===portal.app){
+  if(signup){
    try{
     await require('./onboarding.cjs').register({...body,email:a},req.headers['x-vercel-forwarded-for']||req.headers['x-real-ip']||'unknown')
    }catch(e){
@@ -180,7 +181,7 @@ async function member(req,res,ctx){
     }
    }else if(get('otp').a===a&&get('otp').destination===destination)return send(challenge())
   }
-  res.setHeader('Set-Cookie',set('otp',{a,nonce,destination},600))
+  res.setHeader('Set-Cookie',set('otp',{a,nonce,destination,signup},600))
   return send(challenge())
  }
  if(action==='verify'){
@@ -203,6 +204,12 @@ async function member(req,res,ctx){
      const db=(await core.storage()).db
      if(require('./workspace.cjs').records(db,a).length||core.sessionAccess(db,a))next='/workspace'
     }catch{}
+   }
+   // Only the code-verified identity can select a saved application.
+   if(signup&&next==='/workspace'){
+    const db=(await core.storage()).db
+    const lead=require('./workspace.cjs').records(db,a).find(r=>r.application?.state==='draft')
+    if(lead)next='/brand-for-demand/onboarding?draft='+encodeURIComponent(lead.id)
    }
    // Set only the verified identity here. Each area checks its own access list.
    res.setHeader('Set-Cookie',[set('otp',null,0),set('guide',isGuide?identity:null,isGuide?28800:0),

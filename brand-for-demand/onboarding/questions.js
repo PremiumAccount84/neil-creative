@@ -62,7 +62,7 @@
    let v=d[q.key];
    if(q.type==='zip')v=d.city+', '+d.state+' '+d.zip;
    if(q.type==='name')v=d.firstName+' '+d.lastName;
-   if(q.type==='multi')v=v.join(', ');
+   if(q.type==='multi')v=Array.isArray(v)?v.join(', '):'';
    if(q.type==='dollars'&&v)v='$'+Number(v).toLocaleString('en-US');
    return [q.label,v||'Skipped',q.key];
   });

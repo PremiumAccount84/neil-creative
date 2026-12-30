@@ -25,7 +25,7 @@ async function register(b,ip){
 async function draft(store,r,b){
  const a=r.application;
  guard(a?.state==='draft','This application has already been submitted.',409);
- if(b.action==='readDraft')return {data:a.draft,step:a.step,revision:a.revision};
+ if(b.action==='readDraft')return {data:a.draft,step:a.step,revision:a.revision,editing:!!a.editing,advisoryEdit:!!a.advisoryEdit};
  guard(b.revision===a.revision,'Your draft has changed. Reload to see the latest version.',409);
  const input=b.data;
  guard(input&&typeof input==='object'&&JSON.stringify(input).length<=16000);
@@ -37,10 +37,10 @@ async function draft(store,r,b){
   guard(key==='funding'?Array.isArray(v)&&v.length<=3&&v.every(x=>typeof x==='string'&&x.length<=40):typeof v==='string'&&v.length<=500);
   data[key]=v;
  }
- guard(schema.choices.includes(data.support)&&schema.validMobile(data.mobile));
+ guard(schema.choices.includes(data.support)&&typeof data.mobile==='string'&&data.mobile.length<=24);
  if(b.action==='saveDraft'){
-  guard(b.step==='review'||fields.some(q=>q.key===b.step));
-  Object.assign(a,{draft:data,step:b.step,revision:a.revision+1,at:Date.now(),preference:data.support});
+  guard(b.step==='review'||fields.some(q=>q.key===b.step&&q.key!=='email'));
+  Object.assign(a,{draft:data,step:b.step,editing:b.editing===true,advisoryEdit:b.advisoryEdit===true,revision:a.revision+1,at:Date.now(),preference:data.support});
   await store.commit();
   return {revision:a.revision};
  }
