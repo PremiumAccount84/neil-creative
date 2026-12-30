@@ -8,15 +8,14 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&
 const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:n%100?2:0}).format(n/100)
 const date=(ms,time=false)=>new Date(ms).toLocaleString('en-US',{timeZone:S.zone,month:'short',day:'numeric',year:'numeric',...(time?{hour:'numeric',minute:'2-digit',timeZoneName:'short'}:{})})
 const id=o=>typeof o==='string'?o:o?.id
-const tabs={home:'Home',services:'Services',billing:'Billing',profile:'Profile'}
-const icons={home:'M3 10 12 3l9 7v11h-6v-7H9v7H3z',services:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',billing:'M2 5h20v14H2zM2 10h20M6 15h4',profile:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a8 5 0 0 1 16 0v2'}
+const tabs={home:'Dashboard',billing:'Transactions',services:'Files',profile:'Settings'}
+const icons={home:'M3 10 12 3l9 7v11h-6v-7H9v7H3z',services:'M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v10H3z',billing:'M2 5h20v14H2zM2 10h20M6 15h4',profile:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a8 5 0 0 1 16 0v2'}
 const href=(url,title,cls='btn')=>'<a class="'+esc(cls)+'" href="'+esc(url)+'">'+esc(title)+'</a>'
 const help=href('mailto:'+core.owner,'Contact Neil Creative','text')
 const safe=(url,host)=>{try{return new URL(url).origin==='https://'+host?url:null}catch{return null}}
 const line=(text,value)=>'<div class="line"><span>'+esc(text)+'</span><b>'+esc(value)+'</b></div>'
 const hidden=(name,value)=>'<input type="hidden" name="'+name+'" value="'+esc(value)+'">'
 const post=(action,r,contents)=>'<form method="post" action="/workspace">'+hidden('action',action)+hidden('request',r.id)+contents+'</form>'
-const sheet='https://neilcreative.com/brand-for-demand#services'
 const css=`
 .responses{margin-top:16px;border-top:1px solid #83877e50}
 .responses summary{cursor:pointer;min-height:48px;padding-top:16px;font-weight:600}
@@ -87,7 +86,7 @@ function page(tab,body,preview='',heading=tabs[tab],applicant=false,demo='',bran
  const navQuery=demo?'&amp;review=application&amp;service='+esc(demo):preview?'&amp;preview='+esc(preview):''
  const nav=Object.entries(applicant?{home:'Home',profile:'Profile'}:tabs).map(([key,name])=>'<a href="/workspace?tab='+key+navQuery+'" '+(key===tab?'aria-current="page"':'')+'><svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[key]+'"/></svg>'+name+'</a>').join('')
  const exit=demo||preview?href(demo||applicant?'/admin/pipeline':'/admin#clients','Exit preview','text'):'<form action="/login" method="post">'+hidden('action','logout')+'<button class="text">Sign out</button></form>'
- return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="'+(branded?'#090a09':'#f5f6f3')+'"><title>'+esc(heading)+' · Neil Creative</title><style>'+css+(branded?applicantCSS:'')+(branded&&!applicant?'nav{width:min(94%,470px);border-radius:24px}nav a{flex-direction:column;font-size:12px;gap:4px;border-radius:18px}':'')+'</style></head><body><main><header><strong>'+(branded?'Brand for Demand':'Neil Creative')+'</strong>'+exit+'</header><small>'+(demo?'Dashboard preview · Sample data':preview?'Read-only preview':applicant?'Applicant portal':'Client portal')+'</small><h1>'+esc(heading)+'</h1>'+body+'</main><nav aria-label="Client">'+nav+'</nav></body></html>'
+ return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="'+(branded?'#090a09':'#f5f6f3')+'"><title>'+esc(heading)+' · Neil Creative</title><style>'+css+(branded?applicantCSS:'')+(branded&&!applicant?'nav{width:min(94%,470px);border-radius:24px}nav a{flex-direction:column;font-size:clamp(10px,2.9vw,12px);padding-inline:1px;gap:4px;border-radius:18px}':'')+'</style></head><body><main><header><strong>'+(branded?'Brand for Demand':'Neil Creative')+'</strong>'+exit+'</header><small>'+(demo?'Dashboard preview · Sample data':preview?'Read-only preview':applicant?'Applicant portal':'Client portal')+'</small><h1>'+esc(heading)+'</h1>'+body+'</main><nav aria-label="Client">'+nav+'</nav></body></html>'
 }
 const failure=message=>page('home','<section><p>'+esc(message)+'</p>'+href('/workspace','Return to home')+help+'</section>','','Please review')
 // Contact edits must never transfer access to a different email.
@@ -174,7 +173,7 @@ function dashboardDemo(q){
  const data={...p,support:preference,mobile:'(617) 555-0142',company:'Studio North',industry:'Architecture & design',offering:['Service'],years:'3–5 years',team:'4',city:'Boston',state:'MA',zip:'02110',site:'https://example.com/',linkedin:'',social:'',revenue:'$100,000–$249,999',funding:['None'],volumeMetric:'Customers',volumePeriod:'Monthly',volume:'12',acquisition:'Referrals',goal:'Attract more customers',obstacle:'We don’t get enough leads',priority:'Brand and messaging',role:'Founder or owner',source:'Referral',commitment:'Yes',authority:'I do',budget:'Yes'}
  const application={state:'pending',at:Math.floor(Date.now()/3600000)*3600000,preference,data}
  const rows=[{id:'example',application,phone:data.mobile}]
- const step=['approved','enroll'].includes(stage)&&['pay','paid','book'].includes(q.step)?q.step:''
+ const step=stage==='approved'&&q.step==='completed'?'completed':['approved','enroll'].includes(stage)&&['pay','paid','book'].includes(q.step)?q.step:''
  const demo=service+'&stage='+stage+(step?'&step='+step:'')
  let access
  if(stage!=='review'){
@@ -185,14 +184,23 @@ function dashboardDemo(q){
   else child.phase=stage==='interview'?'invited':'payment'
   if(stage==='enroll')child.approvedBy=core.owner
   if(step)child.onboardingAt=Date.now()
-  if(step==='paid'||step==='book'){
+  if(step==='paid'||step==='book'||step==='completed'){
    child.payment={status:'paid',amount:child.product.amount,at:Date.now()}
+   if(step==='completed'){
+    const end=Date.now()-86400000
+    Object.assign(child,{status:'approved',start:end-3600000,end,auditCompletedAt:end,email:p.email,report:{text:'Sample results\n\nYour offer is clear. Make your ideal customer just as easy to identify.\n\nNext step\nName that customer in your homepage headline and track qualified inquiries over the next 30 days.'}})
+    Object.assign(child.payment,{currency:'usd',sessionId:'sample'})
+   }
    if(service==='advisory'){
     child.phase='paid';child.payment.subscription='preview';child.plan={status:'active',current_period_end:Math.floor(Date.now()/1000)+30*86400}
     access={email:p.email}
    }
   }
   rows.unshift(child)
+ }
+ if(step==='completed'&&['audit','advisory'].includes(q.choice)){
+  const title=q.choice==='audit'?'Request another audit':'Apply for an upgrade'
+  return page('home','<section><h2>'+title+'</h2><p>Preview only. Clients '+(q.choice==='audit'?'review their saved answers':'answer three advisory questions and review their saved answers')+' before submitting for approval.</p>'+href(demoURL(demo,'completed'),'Back to dashboard')+'</section>',true,'Next step',false,demo)
  }
  if(step==='book')return page('home','<section><h2>'+esc(rows[0].product.name)+'</h2><p>Preview only. Real appointments use live availability.</p>'+line('Sample time','Tuesday · 10 AM ET')+href(demoURL(demo,'paid'),'Back to dashboard')+'</section>',true,'Choose a time',false,demo.replace('step=book','step=paid'))
  return dashboard({q,p,rows,meetings:[],preview:true,demo,access})
@@ -250,7 +258,6 @@ function card(r,preview,tab){
  let html='<div class="top"><h2>'+title+'</h2><span class="pill">'+status+'</span></div><p>'+price+'</p>'
  if(r.credit)html+='<p><b>$500 Brand Audit credit · $2,000 for the first month, then $2,500 monthly.</b></p>'
  if(r.status==='authorized'&&tab!=='home')html+='<p>Audit approved. '+(r.payment?'Your payment is confirmed. Choose your audit time.':'After payment, choose an available audit time here.')+'</p>'
- if(r.auditCompletedAt&&!preview&&r.offerUpgrade)html+='<p>Interested in Executive Advisory? Your completed audit qualifies for a $500 credit toward your first month, subject to approval.</p>'+help
  const meeting=r.interview||r,at=meeting.start||r.requestedStart
  if(status==='Not accepted')html+='<p>Thank you for applying. We’re unable to move forward at this time.</p>'
  if(status!=='Closed'&&status!=='Not accepted'&&at)html+=line(r.interview?'Interview':r.status==='approved'?'Session':'Requested',date(at,true))
@@ -281,7 +288,6 @@ function card(r,preview,tab){
    if(!preview&&plan&&r.payment.customer&&['active','past_due','trialing'].includes(plan.status))html+=post('card',r,'<button>Update payment method</button>')+href('mailto:'+core.owner+'?subject='+encodeURIComponent('Cancel '+r.product.name),'Request cancellation','text')
   }
  }
- if(tab==='services'&&r.payment&&(!monthly||status==='Active')&&/^https:\/\//.test(r.resource||'')&&!preview)html+=href(r.resource,'Open resources')
  return '<section id="r'+r.id+'">'+html+'</section>'
 }
 function sessionCard(row){
@@ -335,6 +341,58 @@ async function interview(store,r,body,send,go,access=null,applicant=false){
  if(audit)return send(page('home','<section><h2>Brand Audit</h2><p>'+cfg.length+' min · Eastern time · Google Meet</p>'+(slots.length?post('schedule',r,hidden('length',cfg.length)+choices+'<button>Confirm audit</button>'):'<p>No times available. Contact us to arrange a time.</p>'+help)+'</section>','','Choose a time'))
  return send(page('home','<section><h2>'+esc(r.product.name)+'</h2><p>Free 30-minute interview · Eastern time</p>'+(slots.length?post('schedule',r,choices+'<button>Confirm interview</button>'):'<p>No times available. Contact us to arrange a time.</p>'+help)+'</section>','','Choose a time',applicant))
 }
+// Only a verified, completed audit can start a follow-up. Reuse answers,
+// never the original approval, checkout, or scheduled appointment.
+function options(rows,products){
+ const audit=rows.filter(stripeOps.completed).sort((a,b)=>b.end-a.end)[0]
+ if(!audit||rows.some(r=>['draft','pending','held','recommendAudit','recommendAdvisory'].includes(r.application?.state)||
+   r.type==='audit'&&!r.deniedAt&&!r.cancelled&&!r.auditCompletedAt&&['authorized','approved','pending'].includes(r.status)||
+   r.type==='advisory'&&!r.deniedAt&&!r.cancelled&&!['declined','screenedOut'].includes(r.phase)))return
+ const parent=rows.find(r=>r.id===audit.applicationId&&r.application?.data)
+ if(!parent)return
+ const available=stripeOps.catalog.filter(c=>products.some(p=>p.active&&p.id===c.id&&p.price===c.price&&p.amount===c.amount))
+ return {audit,parent,available}
+}
+async function followUp(store,owner,rows,item,service,go){
+ const offer=options(rows,store.db.products)
+ const product=offer?.available.find(p=>p.id===service)
+ guard(offer?.audit===item&&product,'Return to your dashboard for the latest options.',409)
+ const monthly=service==='advisory',support=answersSchema.choices[monthly?1:0]
+ const data={...offer.parent.application.data,...core.contact(owner),support,mobile:owner.phone||item.phone}
+ for(const key of ['goal','obstacle'])if(data[key+'Choice']==='Other'){
+  data[key+'Other']=data[key];data[key]='Other'
+ }
+ for(const key of ['commitment','authority','budget'])delete data[key]
+ const now=Date.now(),request=core.newId()
+ owner.items.unshift({...core.contact(owner),phone:data.mobile,company:data.company,id:request,created:now,
+  type:'followup',followupAuditId:item.id,question:'After Brand Audit',goal:support,product:{name:support},
+  attribution:offer.parent.attribution,application:{state:'draft',at:now,preference:support,revision:1,
+  step:monthly?'commitment':'review',advisoryEdit:monthly,draft:data}})
+ await store.commit()
+ return go('/brand-for-demand/onboarding?draft='+request)
+}
+function followCards(offer,preview,demo){
+ const {audit,available}=offer
+ const action=(service,title)=>demo?href(demoURL(demo,'completed')+'&choice='+service,title):
+  preview?'':post('followUp',audit,hidden('service',service)+'<button>'+title+'</button>')
+ const has=id=>available.some(p=>p.id===id)
+ return (has('audit')?'<section class="hero"><small>Next step</small><h2>Book another session</h2><p>Brand Audit · $500 one time. Review your saved answers and request approval before paying.</p>'+action('audit','Request another audit')+'</section>':'')+
+  (has('advisory')?'<section><small>Upgrade</small><h2>Executive Advisory</h2><p>Your $500 audit credit brings your first month to $2,000, then $2,500 monthly. Interview and approval required.</p>'+action('advisory','Apply for an upgrade')+'</section>':'')
+}
+function reports(rows,tab,preview,demo,q){
+ const audits=rows.filter(r=>r.type==='audit'&&r.payment?.status==='paid'&&!r.deniedAt&&!r.cancelled).sort((a,b)=>(b.end||b.created)-(a.end||a.created))
+ const ready=audits.filter(r=>stripeOps.completed(r)&&r.report?.text)
+ const suffix=demo?'&review=application&service='+demo:preview?'&preview='+encodeURIComponent(preview):''
+ const link='/workspace?tab=services'+suffix
+ if(tab==='home'){
+  if(!audits.length)return ''
+  return '<section><h2>Audit results</h2>'+(ready.length?href(link+'&report='+ready[0].id,'View results · '+date(ready[0].end),'text'):'<p>Your results will appear here once published.</p>')+'</section>'
+ }
+ const current=ready.find(r=>r.id===q.report)
+ if(current)return '<section><small>Brand Audit · '+date(current.end)+'</small><h2>Audit results</h2><p style="white-space:pre-wrap;color:inherit">'+esc(current.report.text)+'</p>'+href(link,'All files','text')+'</section>'
+ return audits.map(r=>'<section><small>Brand Audit'+(r.end?' · '+date(r.end):'')+'</small><h2>Audit results</h2>'+
+  (ready.includes(r)?href(link+'&report='+r.id,'View results','text'):'<p>Waiting for results</p>')+'</section>').join('')
+}
 async function open(req,res,{send,go,q,body,client,secret,unlock,lock,orderStore}){
  const preview=String(q.preview||''),postRequest=req.method==='POST'
  res.setHeader('Referrer-Policy','no-referrer')
@@ -386,6 +444,7 @@ async function open(req,res,{send,go,q,body,client,secret,unlock,lock,orderStore
  const item=rows.find(r=>r.id===(postRequest?body.request:q.interview))
  if(postRequest){
   guard(req.headers.origin===portal.app&&item&&!preview,'Please sign in again.',403)
+  if(body.action==='followUp')return followUp(store,owner,rows,item,body.service,go)
   if(['readDraft','saveDraft','apply'].includes(body.action)){
    res.setHeader('Content-Type','application/json; charset=utf-8')
    try{
@@ -437,13 +496,24 @@ async function dashboard({q,p,rows,meetings,access,preview,session,req,client,db
  if(tab==='profile'){
   const notice=editable&&({saved:'Profile saved.',verified:'Email verified. Use your new address to sign in.',cancelled:'Changes cancelled.'})[q.updated]
   output=(typeof notice==='string'?'<p role="status">'+notice+'</p>':'')+profileCard(p,p.phone||rows.find(r=>r.phone)?.phone,editable,demo)
- }else if(parent&&(tab==='home'||tab==='billing')){
+ }else if(tab==='services'){
+  output=reports(rows,tab,preview,demo,q)
+  if(!q.report)for(const r of rows){
+   if(r.application?.data)output+='<section><h2>'+esc(r.application.preference.split(' · ')[0])+'</h2>'+line('Application',date(r.application.at))+responses(r)+'</section>'
+   if(r.payment&&!preview&&!r.cancelled&&!r.deniedAt&&/^https:\/\//.test(r.resource||'')&&(r.product.interval!=='month'||access?.subscription===r.payment.subscription))output+=href(r.resource,'Open resources')
+  }
+  if(!output)output='<section><h2>No files yet</h2><p>Shared files will appear here.</p></section>'
+ }else if(parent&&(tab==='home'||tab==='billing'&&applicant)){
   output=approvedCards(parent,enrollment,q,preview,demo)
+  if(!applicant)output+=reports(rows,tab,preview,demo,q)
  }else{
   const list=rows.filter(r=>!r.application).map(r=>({...r}))
   const applications=rows.filter(r=>r.application&&!r.application.childId)
+  const offer=tab==='home'&&options(rows,db?.products||stripeOps.catalog.map(p=>({...p,active:true})))
+  const follow=tab==='home'&&offer&&followCards(offer,preview,demo)
+  if(follow)output+=follow
+  if(tab==='billing'&&parent)output+=approvedCards(parent,enrollment,q,preview,demo)
   if(tab!=='billing')output+=applications.map(r=>card(r,preview,tab)).join('')
-  if(!list.some(r=>r.type==='advisory'&&!r.deniedAt))for(const r of list)if(r.auditCompletedAt)r.offerUpgrade=true
   const paid=list.filter(r=>r.payment)
   if(!demo&&paid.some(r=>r.payment.subscription)){
    const stripe=client()
@@ -461,28 +531,30 @@ async function dashboard({q,p,rows,meetings,access,preview,session,req,client,db
    const booking=bookAudit||bookSession
    const action=demo?(booking?href(demoURL(demo,'book'),'Book your session'):priority?.phase==='invited'?'<span class="btn">Book interview · Preview</span>':''):
     preview?'':amount?href('/workspace?tab=billing','Review billing'):booking?href(bookAudit?'/workspace?interview='+priority.id:'/workspace?client=1','Book your session'):
-    priority?.phase==='invited'?href('/workspace?interview='+priority.id,'Book interview'):applicant?'':href('/workspace?tab=services','My services')
-   if(priority)output+='<section class="hero"><small>'+(amount?'Ready to pay':esc(priority.product.name))+'</small><h2>'+(amount?money(amount):booking?'Payment confirmed':esc(state(priority)))+'</h2>'+
+    priority?.phase==='invited'?href('/workspace?interview='+priority.id,'Book interview'):applicant?'':href('/workspace?tab=billing','View transactions','text')
+   if(priority&&!follow&&!applications.length)output+='<section class="hero"><small>Next step · '+esc(priority.product.name)+'</small><h2>'+(amount?money(amount):booking?'Payment confirmed':next?.type==='audit'?'Audit scheduled':esc(state(priority)))+'</h2>'+
     (next?line(next.interview?'Next interview':'Next session',date(next.interview?.start||next.start,true)):'')+
     (payments.length?line('Last payment · '+date(payments[0].at),money(payments[0].amount)):'')+
     (renewal?line('Next renewal · '+date(renewal.at),money(renewal.amount)):'')+
     action+'</section>'
    if(!applicant&&!preview&&(viewer.thumbprintEmails().has(email)||session.from==='/thumbprint/portal'))output+=href('/thumbprint/portal','Open Thumbprint','btn soft')
    if(!applicant&&!preview&&core.cookie(req,'ncmguide')&&await viewer.guideEmail(email))output+=href('/allison','Open my brand guide','btn soft')
-   if(list.length)output+='<h3>Services & requests</h3>'
+   output+=reports(rows,tab,preview,demo,q)
+
   }
   if(tab!=='billing'){
    output+=meetings.map(row=>sessionCard(preview?{...row,meeting:null}:row)).join('')
    if(access&&!meetings.length&&!preview&&!(tab==='home'&&list.some(r=>r.type==='advisory'&&r.payment?.status==='paid')))output+='<section class="hero"><small>Private booking</small><h2>Client session</h2><p>'+core.schedules(db).client.length+' min · Google Meet</p>'+href('/workspace?client=1','Request a time')+'</section>'
   }
-  const shown=tab==='billing'?list.filter(r=>due(r)||r.payment):list
+  const shown=tab==='billing'?list.filter(r=>(!parent||r.id!==enrollment.id)&&(due(r)||r.payment)):
+   list.filter(r=>!stripeOps.completed(r)&&(!r.payment||r.end>Date.now()&&r.meeting||r.payment.subscription&&r.partial))
+  if(shown.length&&tab==='home'&&!applicant)output+='<h3>Services & requests</h3>'
   if(shown.length||tab==='billing')output+=shown.map(r=>card(r,preview,tab)).join('')||'<section><h2>No payments due</h2><p>Approved services and receipts will appear here.</p></section>'
-  if(tab==='services'&&!preview&&!applications.length)output+=href(sheet,'Explore services','btn soft')
-  if(tab==='home'||tab==='services')for(const r of rows){
+  if(tab==='home'&&!follow&&!applications.length)for(const r of rows.filter(x=>x.application?.childId).slice(0,1)){
    if(r.application?.childId&&r.application.data)output+='<section><h2>'+esc(r.application.data.company||'Application')+'</h2>'+responses(r)+'</section>'
   }
   if(tab==='billing'&&!preview)output+=help
  }
- return page(tab,output,preview,tab==='home'?'Welcome'+(p.firstName?', '+p.firstName:''):tabs[tab],applicant,demo,applicant||rows.some(r=>r.application))
+ return page(tab,output,preview,applicant?(tab==='home'?'Welcome'+(p.firstName?', '+p.firstName:''):'Profile'):tabs[tab],applicant,demo,applicant||rows.some(r=>r.application))
 }
 module.exports={records,open,failure,state,due}

@@ -500,6 +500,7 @@ function intakeButton(r,key){
 }
 function intakeList(){
  const all=itemsWhere(x=>x.application).map(x=>x.item).sort((a,b)=>b.application.at-a.application.at);
+ const reports=itemsWhere(r=>r.type==='audit'&&r.auditCompletedAt&&r.payment?.status==='paid'&&!r.cancelled&&!r.deniedAt&&!r.sample).map(x=>x.item).sort((a,b)=>b.end-a.end);
  const ready=all.filter(r=>r.application.state==='pending');
  const leads=all.filter(r=>r.application.state==='draft');
  const other=all.filter(r=>!ready.includes(r)&&!leads.includes(r));
@@ -512,6 +513,7 @@ function intakeList(){
  const group=(title,rows)=>rows.length?'<details class="adv-closed"><summary>'+title+' ('+rows.length+')</summary>'+rows.map(row).join('')+'</details>':'';
  return '<article class="box application-list"><div class="inbox-heading"><span>'+ico('file')+'</span><h3>Applications</h3><b>'+ready.length+'</b></div>'+
   (ready.map(row).join('')||'<p class="no-items">No new applications.</p>')+group('Leads · not submitted',leads)+group('Reviewed',other)+'</article>'+
+  (reports.length?'<article class="box application-list"><h3>Audit results</h3>'+reports.map(r=>'<div class="adv-row"><div class="adv-who"><b>'+esc(r.name)+'</b><small>'+esc(dateTime(r.start,S.zone))+' · '+(r.reportDraft?(r.report?'Unpublished changes':'Draft'):r.report?'Published':'Not published')+'</small></div>'+btn(r.report||r.reportDraft?'Edit results':'Add results','intake-report','secondary',reviewAttrs(r))+'</div>').join('')+'</article>':'')+
   (audits.length?'<article class="box application-list"><h3>Approved audits</h3>'+audits.map(r=>'<div class="adv-row"><div class="adv-who"><b>'+esc(r.name)+'</b><small>'+(needsCompletion(r)?'Paid · confirm completion':r.payment?'Paid · '+(r.start?'calendar delivery pending':'awaiting scheduling'):'Awaiting payment')+'</small></div><div class="adv-controls">'+(r.delivery==='pending'?intakeButton(r,'retry'):'')+(needsCompletion(r)?intakeButton(r,'complete'):'')+'</div></div>').join('')+'</article>':'');
 }
 function reviewIntake(r){
@@ -537,6 +539,7 @@ function requestsPage(){
      <p><a class="link" href="/workspace?review=application&amp;stage=approved">Brand Audit approved</a></p>
      <p><a class="link" href="/workspace?review=application&amp;stage=enroll">Executive Advisory approved</a></p>
      <p><a class="link" href="/workspace?review=application&amp;stage=approved&amp;step=paid">After payment</a></p>
+     <p><a class="link" href="/workspace?review=application&amp;stage=approved&amp;step=completed">Completed audit</a></p>
     </details>
     ${copyAlert()}
     ${intakeList()}
@@ -993,7 +996,7 @@ function availability(){
   return `<section class="admin settings-screen"><div class="adminhead"><div>${title('Availability')}<p>Eastern time · Separate hours for each service</p></div>
       ${btn('Refresh','reload','app-preview')}</div>
     ${schedulePicker()}
-    <p class="nc-info">${kind==='audit'?'New clients request a time. You approve it before payment.':kind==='client'?'Enable session requests in a client’s profile. You approve each time. No checkout is required.':'Invited applicants choose a free 30-minute interview.'} All calendars block confirmed appointments.</p>
+    <p class="nc-info">${kind==='audit'?'Approved applicants pay before choosing an audit time.':kind==='client'?'Enable session requests in a client’s profile. You approve each time. No checkout is required.':'Invited applicants choose a free 30-minute interview.'} All calendars block confirmed appointments.</p>
     <div class="layout">
       <article class="box rules"><h3>${categories[kind]}</h3>
         <div class="connection">${ico('calendar')}<div><b>Google Calendar</b><span>christian@neilcreative.com</span><small>${db.connected&&db.gmail?'Connected':'<a href="/api/bfd?login=connect">Reconnect Google</a>'}</small></div></div>
@@ -1192,6 +1195,10 @@ document.addEventListener('change',e=>{
 document.addEventListener('submit',e=>{
   e.preventDefault();if(busy)return;const f=e.target;if(!checkForm(f))return;
   const data=capture(f);
+  if(f.id==='audit-report'&&admin&&modal.open){
+    const mode=e.submitter?.value==='publish'?'publish':'draft';
+    return sendAdmin('auditReport',{id:f.dataset.id,mode,text:data.results});
+  }
   if(f.id==='product-form')return saveProduct(data);
   if(f.id==='dateform'){
     if(data.date in draft.dates)return toast('This date is already listed.');
@@ -1219,6 +1226,10 @@ document.addEventListener('click',e=>{
   if(admin&&act?.startsWith('intake-')&&view==='requests'){
    const r=itemsWhere(x=>x.id===d.id)[0]?.item;
    if(!r)return;
+   if(act==='intake-report'&&r.auditCompletedAt){
+    return showDialog('Audit results','<form id="audit-report" class="flow" '+reviewAttrs(r)+'><b>'+esc(r.name)+'</b><p>'+esc(r.email)+' · '+esc(dateTime(r.start,S.zone))+'</p><label>Results<textarea name="results" rows="10" maxlength="10000" required>'+esc(r.reportDraft??r.report?.text??'')+'</textarea></label><p>Only published results appear in this client’s dashboard and files. Saving a draft leaves any published version visible.</p><button class="secondary" type="submit" value="draft">Save draft</button><button type="submit" class="primary" value="publish">Publish to client</button></form>'+(r.report?btn('Unpublish results','intake-hide','link',reviewAttrs(r)):''));
+   }
+   if(act==='intake-hide'&&r.report&&modal.open)return sendAdmin('auditReport',{id:r.id,mode:'hide'});
    if(act==='intake-review'&&r.application)return reviewIntake(r);
    if(!Object.hasOwn(decisions,d.choice))return;
    if(act==='intake-pick'){

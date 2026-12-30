@@ -63,7 +63,10 @@ async function draft(store,r,b){
  const entry={...answers,...who,offering:answers.offering.join(', '),phone:answers.mobile,company:company.name,profileAt:now,
   id:submission.id,created:now,type:'application',product:{name:answers.support},leadId:r.id,attribution:r.attribution,
   application:{companyId:company.id,preference:answers.support,state:'pending',at:now,data:answers}};
- delete r.application;
+ if(r.followupAuditId){
+  entry.followupAuditId=r.followupAuditId;
+  person.items.splice(person.items.indexOf(r),1);
+ }else delete r.application;
  person.items.unshift(entry);
  if(person.stage==='Waitlist'||person.stage==='New')person.stage='In review';
  await submissions.capture(store,entry);
@@ -75,6 +78,10 @@ function decide(db,r,decision){
  const person=db.people.find(p=>p.email===r.email&&p.items.includes(r));
  guard(person&&a?.data&&r.type==='application','Review a submitted application.',409);
  const upgrade=a.state==='audit'&&decision==='advisory'&&person.items.some(x=>x.id===a.childId&&x.auditCompletedAt&&x.payment?.status==='paid'&&!x.cancelled);
+ if(decision==='advisory'){
+  guard(!person.items.some(x=>x.type==='advisory'&&!x.cancelled&&!x.deniedAt&&!['declined','screenedOut'].includes(x.phase)&&!x.sample&&x.id),'This client already has an advisory request or plan.',409);
+  if(upgrade)guard(!person.items.some(x=>x.followupAuditId===a.childId&&['draft','pending','held'].includes(x.application?.state)),'Review the follow-up application instead.',409);
+ }
  guard(upgrade||['pending','held','recommendAudit','recommendAdvisory'].includes(a.state),'Already reviewed.',409);
  guard(['held','declined','recommendAudit','recommendAdvisory','audit','advisory'].includes(decision));
  a.state=decision;a.decidedAt=now;

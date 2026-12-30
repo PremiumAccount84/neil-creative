@@ -220,6 +220,23 @@ async function perform(req,res){
  }
  let r=byId(db,b.id);
  const now=Date.now();
+ if(b.action==='auditReport'){
+  guard(completed(r),'Mark this paid audit complete first.',409);
+  guard(['draft','publish','hide'].includes(b.mode));
+  if(b.mode==='hide'){
+   guard(r.report,'No published report.',409);
+   r.reportDraft??=r.report.text;
+   delete r.report;
+  }else{
+   guard(typeof b.text==='string'&&b.text.trim()&&b.text.length<=10000,'Enter up to 10,000 characters.');
+   if(b.mode==='draft')r.reportDraft=b.text.trim();
+   else{
+    r.report={text:b.text.trim(),at:now};
+    delete r.reportDraft;
+   }
+  }
+  await commit();return send({ok:true});
+ }
  if(b.action==='auditComplete'){
   guard(!r.auditCompletedAt&&completed({...r,auditCompletedAt:now}),'Confirm payment and wait until the audit ends.',409);
   r.auditCompletedAt=now;
