@@ -507,7 +507,7 @@ function intakeList(){
  const audits=itemsWhere(x=>x.status==='authorized'||needsCompletion(x)||x.type==='audit'&&x.delivery==='pending'&&x.payment).map(x=>x.item);
  const row=r=>{
   const a=r.application;
-  const label=a.state==='draft'&&a.revision?'In progress':stagesLabel[a.state];
+  const label=(r.followupAuditId&&a.preference===window.BFDQuestions.choices[1]?'Upgrade request · ':'')+(a.state==='draft'&&a.revision?'In progress':stagesLabel[a.state]);
   return '<article class="adv-row"><div class="adv-meta">'+badge(label)+btn('Review','intake-review','review-link',reviewAttrs(r))+'</div><div class="adv-who"><b>'+esc(r.name)+'</b><small>'+esc([r.company,a.preference].filter(Boolean).join(' · '))+'</small></div></article>';
  };
  const group=(title,rows)=>rows.length?'<details class="adv-closed"><summary>'+title+' ('+rows.length+')</summary>'+rows.map(row).join('')+'</details>':'';
@@ -524,7 +524,7 @@ function reviewIntake(r){
  if(a.state==='audit'&&itemsWhere(x=>x.id===a.childId&&x.auditCompletedAt).length)choices.push('advisory');
  if(r.delivery==='pending'&&!a.childId)choices.unshift('retry');
  const rows=a.data?window.BFDQuestions.rows(a.data):[['Name',r.name],['Email',r.email],['Mobile number',r.phone],['Interest',a.preference]];
- showDialog('Application', '<div class="request-review adv-review"><p>'+esc(stagesLabel[a.state])+' · '+esc(dateTime(a.at,S.zone))+'</p>'+
+ showDialog(r.followupAuditId&&a.preference===window.BFDQuestions.choices[1]?'Upgrade request':'Application', '<div class="request-review adv-review"><p>'+esc(stagesLabel[a.state])+' · '+esc(dateTime(a.at,S.zone))+'</p>'+
   (a.data?'<a class="link" href="/admin#companies/'+esc(a.companyId)+'">Company profile</a>':'<p>Contact details supplied at signup. No application submitted.</p>')+
   (preview?'<p>'+preview+'</p>':'')+summary(rows)+'<div class="adv-controls" style="flex-wrap:wrap">'+choices.map(k=>intakeButton(r,k)).join('')+'</div></div>');
 }

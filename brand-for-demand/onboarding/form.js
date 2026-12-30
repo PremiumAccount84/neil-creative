@@ -11,6 +11,9 @@
  const draft=preview?'':params.get('draft');
  const data={support:schema.choices[['audit','advisory','consultation'].indexOf(params.get('service'))]};
  const link=$('#accountLink'),saved=$('#saved');
+ const upgradePreview=preview&&params.get('review')==='upgrade';
+ const sampleDashboard='/workspace?review=application&stage=approved&step=completed';
+ let upgrade=upgradePreview,followup=upgradePreview;
  let revision=0,signedIn=false,ready=false;
  async function request(action,step,answers=data,mode={}){
   const response=await fetch('/workspace',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,request:draft,revision,data:answers,step,...mode}),keepalive:action==='saveDraft',signal:AbortSignal.timeout(35000)});
@@ -150,13 +153,28 @@
   const extra=k==='company'?'autocomplete="organization"':'inputmode="numeric" pattern="[0-9]+"';
   return input(k,q.limit,attrs+(optional?'':'required ')+extra);
  }
+ function reviewRow([label,v,k]){
+  if(k==='email')return '<div class="row"><span><small>Verified email</small>'+esc(v)+'</span></div>';
+  if(followup&&k==='support'||k==='requestNote')return '';
+  return '<button type="button" class="row" data-edit="'+k+'"><span><small>'+esc(label)+'</small>'+esc(v)+'</span><b>Edit</b></button>';
+ }
+ function reviewUpgrade(){
+  const rows=schema.rows(data).map(reviewRow).join('');
+  panel.innerHTML='<small>'+(preview?'Preview · Nothing will be sent':'Upgrade request')+'</small><h1 id="title" tabindex="-1">Executive Advisory</h1>'+
+   '<p>Send your existing application as is or edit your answers first. Your original stays on file.</p>'+
+   '<p class="credit"><b>$2,000 for your first month</b> with your $500 audit credit, then $2,500 a month. Interview and approval required. There’s no charge to request an upgrade.</p>'+
+   '<details class="existing"><summary><span>'+esc(data.company)+'</span>View and edit application</summary>'+rows+'</details>'+
+   '<label class="note">Message (optional)<textarea name="requestNote" rows="3" maxlength="500" placeholder="Anything you’d like us to know?">'+esc(data.requestNote)+'</textarea></label>';
+  back.hidden=true;
+  next.textContent=preview?'Preview request':'Send upgrade request';
+ }
  function render(){
   error.textContent='';
   const list=questions(),i=list.findIndex(q=>q.key===key),q=current();
   back.hidden=i===0&&!editing;
   back.textContent=editing?'Cancel':'Back';
   if(preview){
-   link.hidden=false;link.textContent='Exit preview';link.href='/admin/pipeline';
+   link.hidden=false;link.textContent='Exit preview';link.href=upgradePreview?sampleDashboard:'/admin/pipeline';
   }else if(!draft)link.hidden=key==='account'||signedIn;
   if(preview&&key==='verify'){
    panel.innerHTML='<small>Application preview</small><h1 id="title" tabindex="-1">Verify your email</h1><p>Applicants must enter the six-digit code sent to their email. It expires in 10 minutes.</p><div class="fields"><label>Email code<input disabled placeholder="••••••" aria-label="Preview code"></label></div><p>Preview only. No code was sent.</p>';
@@ -169,8 +187,10 @@
     (q.hint?'<p>'+esc(q.hint)+'</p>':'')+(i===0?'<p>'+(preview?'Preview only. No application will be sent.':'Join the waitlist for free. Payment and scheduling open after approval.')+'</p>':'')+
     '<div class="fields">'+fields(q)+'</div>'+(q.key==='support'?'<p class="credit" id="credit" role="status">'+(data.support?guidance(data.support):'')+'</p>':'');
    next.textContent=editing?'Save answer':q.key==='source'?'Review answers':'Continue';
+  }else if(upgrade){
+   reviewUpgrade();
   }else{
-   panel.innerHTML='<h1 id="title" tabindex="-1">Review your answers</h1><p>Tap Edit to change an answer. '+(preview?'Preview only. Nothing will be sent.':'Your application will be reviewed. No booking or payment will be made.')+'</p><p class="credit">'+guidance(data.support)+'</p><div class="fields">'+schema.rows(data).map(([label,v,k])=>k==='email'?'<div class="row"><span><small>Verified email</small>'+esc(v)+'</span></div>':'<button type="button" class="row" data-edit="'+k+'"><span><small>'+esc(label)+'</small>'+esc(v)+'</span><b>Edit</b></button>').join('')+'</div>';
+   panel.innerHTML='<h1 id="title" tabindex="-1">Review your answers</h1><p>Tap Edit to change an answer. '+(preview?'Preview only. Nothing will be sent.':'Your application will be reviewed. No booking or payment will be made.')+'</p><p class="credit">'+guidance(data.support)+'</p><div class="fields">'+schema.rows(data).map(reviewRow).join('')+'</div>';
    next.textContent=preview?'Preview dashboard':'Submit application';
   }
   window.scrollTo(0,0);$('#title').focus({preventScroll:true});
@@ -181,6 +201,7 @@
  });
  form.addEventListener('input',e=>{
   const el=e.target;error.textContent='';
+  if(upgrade&&el.name==='requestNote')data.requestNote=el.value;
   if(draft&&ready&&!busy){
    dirty=true;changes++;saved.textContent='Editing…';
    clearTimeout(timer);timer=setTimeout(autosave,1000);
@@ -279,9 +300,14 @@
    }
    render();return;
   }
-  try{schema.validate(data)}catch(err){
+  try{schema.validate(data,{upgrade})}catch(err){
    key=({city:'zip',state:'zip',firstName:'name',lastName:'name'})[err.key]||err.key;
    editing=true;render();error.textContent=err.field?err.message:'Please check this answer.';return;
+  }
+  if(upgradePreview){
+   done=true;
+   form.innerHTML='<h1>Upgrade request preview</h1><p>Nothing was sent. In the client portal, this request would now be under review.</p><a class="finish" href="'+sampleDashboard+'">Back to dashboard</a>';
+   window.scrollTo(0,0);return;
   }
   if(preview){
    const service=['audit','advisory','unsure'][schema.choices.indexOf(data.support)];
@@ -293,18 +319,27 @@
    if(writing)await writing;
    await request('apply');
    done=true;link.hidden=true;
-   form.innerHTML='<h1 id="title" tabindex="-1">Application received.</h1><p>We’ll email you when there’s an update. You can also check your status in the portal.</p><a class="finish" href="/workspace">Track application status</a>';
+   form.innerHTML=upgrade?'<h1 id="title" tabindex="-1">Upgrade request sent.</h1><p>We’ll email you after review. Your plan and billing haven’t changed.</p><a class="finish" href="/workspace">View request status</a>':'<h1 id="title" tabindex="-1">Application received.</h1><p>We’ll email you when there’s an update. You can also check your status in the portal.</p><a class="finish" href="/workspace">Track application status</a>';
    $('#title').focus();window.scrollTo(0,0);
   }catch(err){
    error.textContent='We couldn’t confirm your application. '+(err.name==='Error'?err.message:'Check your connection and try again.');
    next.textContent='Try again';back.disabled=next.disabled=false;
   }finally{busy=false}
  };
- if(draft){
+ if(upgradePreview){
+  Object.assign(data,{firstName:'Jordan',lastName:'Lee',email:'jordan@example.com',mobile:'(617) 555-0142',
+   support:schema.choices[1],company:'Studio North',industry:'Architecture & design',offering:['Service'],
+   years:'3–5 years',team:'4',city:'Boston',state:'MA',zip:'02110',site:'https://example.com/',linkedin:'',social:'',
+   revenue:'$100,000–$249,999',funding:['None'],volumeMetric:'Customers',volumePeriod:'Monthly',volume:'12',
+   acquisition:'Referrals',goal:'Attract more customers',obstacle:'We don’t get enough leads',
+   priority:'Brand and messaging',role:'Founder or owner',source:'Referral'});
+  key='review';render();
+ }else if(draft){
   window.addEventListener('pagehide',autosave);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)autosave()});
   next.disabled=back.disabled=busy=true;
   request('readDraft').then(r=>{
+   upgrade=!!r.upgrade;followup=!!r.followup;
    Object.assign(data,r.data);revision=r.revision;key=r.step||'company';
    // Older counts referred to customers, without a reporting period.
    if(key==='customers')key='volume';

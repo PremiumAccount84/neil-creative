@@ -83,13 +83,14 @@ async function preserveWaitlist(r){
 }
 async function notifyOwner(r,g){
  const submitted=r.type==='application';
- const title=submitted?'Application submitted':'New signup';
+ const upgrade=submitted&&r.followupAuditId&&r.application.preference===require('../../brand-for-demand/onboarding/questions.js').choices[1];
+ const title=upgrade?'Upgrade requested':submitted?'Application submitted':'New signup';
  const name=(submitted?r.company:r.name)||r.email;
  const subject='Brand for Demand | '+title+' - '+name.replace(/[^\x20-\x7e]/g,' ').trim().slice(0,100);
  const details=submitted?require('../../brand-for-demand/onboarding/questions.js').rows(r.application.data):
    [['Name',r.name],['Email',r.email],['Mobile number',r.phone],['Service preference',r.goal]];
  const body=[
-  submitted?'A completed application is ready for your review.':'A new signup was saved before email verification.',
+  upgrade?'A Brand Audit client requested Executive Advisory using their existing application. Review their answers below.':submitted?'A completed application is ready for your review.':'A new signup was saved before email verification.',
   date(r.created)+' ET',
   'Open the application pipeline\n'+site+'/admin/pipeline',
   ...details.map(([label,value])=>label+'\n'+value)

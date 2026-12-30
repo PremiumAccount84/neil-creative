@@ -26,12 +26,24 @@ async function register(b,ip){
 async function draft(store,r,b){
  const a=r.application;
  guard(a?.state==='draft','This application has already been submitted.',409);
- if(b.action==='readDraft')return {data:a.draft,step:a.step,revision:a.revision,editing:!!a.editing,advisoryEdit:!!a.advisoryEdit};
+ const upgrade=!!r.followupAuditId&&a.preference===schema.choices[1];
+ if(upgrade){
+  const audit=store.db.people.find(p=>p.email===r.email&&p.items.includes(r))?.items.find(x=>x.id===r.followupAuditId&&x.email===r.email);
+  guard(audit&&require('./stripe.cjs').completed(audit),'Check your audit status in the dashboard.',409);
+ }
+ if(b.action==='readDraft'){
+  const review=upgrade&&(a.advisoryEdit||!a.editing||a.step==='support');
+  return {data:a.draft,upgrade,followup:!!r.followupAuditId,step:review?'review':a.step,revision:a.revision,editing:!review&&!!a.editing,advisoryEdit:!upgrade&&!!a.advisoryEdit};
+ }
  guard(b.revision===a.revision,'Your draft has changed. Reload to see the latest version.',409);
  const input=b.data;
  guard(input&&typeof input==='object'&&JSON.stringify(input).length<=16000);
  const fields=schema.fields(input);
  const data={email:r.email};
+ if(upgrade&&input.requestNote!=null){
+  guard(typeof input.requestNote==='string'&&input.requestNote.length<=500);
+  data.requestNote=input.requestNote;
+ }
  for(const key of ['firstName','lastName','city','state','linkedin','social','goalOther','obstacleOther','volumeMetric','volumePeriod',...fields.map(q=>q.key)]){
   if(key==='email'||key==='name'||!Object.hasOwn(input,key))continue;
   const v=input[key];
@@ -44,6 +56,7 @@ async function draft(store,r,b){
   data[key]=v;
  }
  guard(schema.choices.includes(data.support)&&typeof data.mobile==='string'&&data.mobile.length<=24);
+ if(r.followupAuditId)guard(data.support===a.preference,'Return to your dashboard to choose another service.',409);
  if(b.action==='saveDraft'){
   guard(b.step==='review'||fields.some(q=>q.key===b.step&&q.key!=='email'));
   Object.assign(a,{draft:data,step:b.step,editing:b.editing===true,advisoryEdit:b.advisoryEdit===true,revision:a.revision+1,at:Date.now(),preference:data.support});
@@ -52,7 +65,7 @@ async function draft(store,r,b){
  }
  guard(b.action==='apply');
  let answers;
- try{answers=schema.validate(data)}catch{guard(false,'Check your answers and try again.')}
+ try{answers=schema.validate(data,{upgrade})}catch{guard(false,'Check your answers and try again.')}
  const who=contact(answers),now=Date.now(),{db}=store;
  const company=crm.ensureCompany(db,answers.company);
  const submission={id:newId(),at:now,data:answers,service:answers.support,question:r.question,initialAnswer:r.goal,attribution:r.attribution};

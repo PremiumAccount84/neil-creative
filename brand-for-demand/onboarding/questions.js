@@ -95,7 +95,7 @@
  }
  const validMobile=v=>typeof v==='string'&&/^\+?[\d ().-]{7,24}$/.test(v)&&/^\d{7,15}$/.test(v.replace(/\D/g,''));
  function rows(d){
-  return fields(d).filter(q=>!['support','mobile'].includes(q.key)||d[q.key]).flatMap(q=>{
+  const result=fields(d).filter(q=>!['support','mobile','commitment','authority','budget'].includes(q.key)||d[q.key]).flatMap(q=>{
    if(q.type==='volume')return [[volumeLabel(d),d.volume??d.customers??'Skipped',q.key]];
    if(q.type==='links'){
     if(!('linkedin' in d||'social' in d))return [['Website or social profile',d.site||'Skipped','site']];
@@ -109,8 +109,10 @@
    if(q.type==='dollars'&&v)v='$'+Number(v).toLocaleString('en-US');
    return [[q.label,v||'Skipped',q.key]];
   });
+  if(d.requestNote)result.push(['Message',d.requestNote,'requestNote']);
+  return result;
  }
- function validate(input){
+ function validate(input,{upgrade=false}={}){
   const d={};
   function check(ok,key){if(!ok)throw Object.assign(new Error('Please check your answer.'),{key})}
   function read(key,n,optional=false,errorKey=key){
@@ -120,6 +122,7 @@
   }
   for(const q of fields(input)){
    const k=q.key;
+   if(upgrade&&advisory.includes(q)&&!input[k])continue;
    if(q.type==='name'){d.firstName=read('firstName',100);d.lastName=read('lastName',100);continue}
    if(q.type==='multi'){
     const f=input[k];
@@ -151,6 +154,7 @@
    if(k==='email')check(/^[a-z0-9._%+'-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(v),k);
    d[k]=v;
   }
+  if(upgrade&&input.requestNote?.trim())d.requestNote=read('requestNote',500);
   return d;
  }
  return {volumeMetrics,volumePeriods,volumeLabel,links,normalizeLinks,validMobile,fields,states,rows,validate,choices};

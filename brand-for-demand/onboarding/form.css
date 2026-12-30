@@ -119,3 +119,10 @@ footer:has(#saved:not(:empty)){padding-top:8px}
 }
 #accountLink[hidden]{display:none}
 #accountLink{display:inline-flex;align-items:center;min-height:44px;color:var(--ink)}
+.existing{border-block:1px solid var(--line);margin-block:24px}
+.existing summary{cursor:pointer;padding:17px 0;color:var(--accent);font-weight:550;list-style:none;font-size:15px}
+.existing summary::-webkit-details-marker{display:none}
+.existing summary span{display:block;font-size:19px;letter-spacing:-.035em;color:var(--ink);margin-bottom:4px;overflow-wrap:anywhere}
+.existing[open] summary{border-bottom:1px solid var(--line)}
+.note{display:grid;gap:10px;font-size:15px}
+.note textarea{min-height:88px}

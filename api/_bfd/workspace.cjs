@@ -198,9 +198,8 @@ function dashboardDemo(q){
   }
   rows.unshift(child)
  }
- if(step==='completed'&&['audit','advisory'].includes(q.choice)){
-  const title=q.choice==='audit'?'Request another audit':'Apply for an upgrade'
-  return page('home','<section><h2>'+title+'</h2><p>Preview only. Clients '+(q.choice==='audit'?'review their saved answers':'answer three advisory questions and review their saved answers')+' before submitting for approval.</p>'+href(demoURL(demo,'completed'),'Back to dashboard')+'</section>',true,'Next step',false,demo)
+ if(step==='completed'&&q.choice==='audit'){
+  return page('home','<section><h2>Request another audit</h2><p>Preview only. Clients review their saved answers before submitting for approval.</p>'+href(demoURL(demo,'completed'),'Back to dashboard')+'</section>',true,'Next step',false,demo)
  }
  if(step==='book')return page('home','<section><h2>'+esc(rows[0].product.name)+'</h2><p>Preview only. Real appointments use live availability.</p>'+line('Sample time','Tuesday · 10 AM ET')+href(demoURL(demo,'paid'),'Back to dashboard')+'</section>',true,'Choose a time',false,demo.replace('step=book','step=paid'))
  return dashboard({q,p,rows,meetings:[],preview:true,demo,access})
@@ -238,8 +237,13 @@ function demoURL(demo,step){
 }
 function applicationCard(r,preview,tab){
  const a=r.application,draft=a.state==='draft'
+ const discard=draft&&r.followupAuditId&&!preview?'<details class="responses"><summary>Discard request draft</summary><p>Only this unsent request and its edits will be removed. Your original application stays on file.</p>'+post('discardFollowUp',r,hidden('revision',a.revision)+'<button class="text">Confirm discard</button>')+'</details>':''
+ if(r.followupAuditId&&a.preference===answersSchema.choices[1]&&(draft||a.state==='pending')){
+  const action=draft&&!preview?href('/brand-for-demand/onboarding?draft='+r.id,'Review upgrade request')+discard:''
+  return '<section class="hero"><div class="top"><small>Upgrade request</small><span class="pill">'+(draft?'Draft':'Under review')+'</span></div><h2>Executive Advisory</h2><p>'+(draft?'Your application is ready to review. Nothing has been sent.':'We’ll email you about the next step. Your plan hasn’t changed.')+'</p>'+line(draft?'Last saved':'Sent',date(a.at,true))+action+responses(r)+'</section>'
+ }
  const note=({draft:'Your answers save automatically. Return anytime with the same email.',pending:'We’ll email you when there’s a decision.',held:'We’ll contact you when a spot opens.',declined:'Thank you for applying. We’re unable to move forward at this time.',recommendAudit:'We recommend the $500 Brand Audit. Contact us to discuss the next step.',recommendAdvisory:'We recommend Executive Advisory. Contact us to discuss the next step.'})[a.state]
- const action=draft&&!preview?href('/brand-for-demand/onboarding?draft='+r.id,a.revision?'Continue application':'Start application'):a.state.startsWith('recommend')?help:''
+ const action=draft&&!preview?href('/brand-for-demand/onboarding?draft='+r.id,a.revision?'Continue application':'Start application')+discard:a.state.startsWith('recommend')?help:''
  let meter=''
  if(draft){
   const questions=require('../../brand-for-demand/onboarding/questions.js').fields(a.draft).filter(q=>!['support','name','mobile','email'].includes(q.key))
@@ -362,22 +366,23 @@ async function followUp(store,owner,rows,item,service,go){
  for(const key of ['goal','obstacle'])if(data[key+'Choice']==='Other'){
   data[key+'Other']=data[key];data[key]='Other'
  }
- for(const key of ['commitment','authority','budget'])delete data[key]
+ if(!monthly)for(const key of ['commitment','authority','budget'])delete data[key]
+ delete data.requestNote
  const now=Date.now(),request=core.newId()
  owner.items.unshift({...core.contact(owner),phone:data.mobile,company:data.company,id:request,created:now,
   type:'followup',followupAuditId:item.id,question:'After Brand Audit',goal:support,product:{name:support},
   attribution:offer.parent.attribution,application:{state:'draft',at:now,preference:support,revision:1,
-  step:monthly?'commitment':'review',advisoryEdit:monthly,draft:data}})
+  step:'review',draft:data}})
  await store.commit()
  return go('/brand-for-demand/onboarding?draft='+request)
 }
 function followCards(offer,preview,demo){
  const {audit,available}=offer
- const action=(service,title)=>demo?href(demoURL(demo,'completed')+'&choice='+service,title):
+ const action=(service,title)=>demo?href(service==='advisory'?'/brand-for-demand/onboarding?review=upgrade':demoURL(demo,'completed')+'&choice='+service,title):
   preview?'':post('followUp',audit,hidden('service',service)+'<button>'+title+'</button>')
  const has=id=>available.some(p=>p.id===id)
  return (has('audit')?'<section class="hero"><small>Next step</small><h2>Book another session</h2><p>Brand Audit · $500 one time. Review your saved answers and request approval before paying.</p>'+action('audit','Request another audit')+'</section>':'')+
-  (has('advisory')?'<section><small>Upgrade</small><h2>Executive Advisory</h2><p>Your $500 audit credit brings your first month to $2,000, then $2,500 monthly. Interview and approval required.</p>'+action('advisory','Apply for an upgrade')+'</section>':'')
+  (has('advisory')?'<section><small>Upgrade</small><h2>Executive Advisory</h2><p>Use your existing application. Your $500 credit brings your first month to $2,000, then $2,500 monthly. Interview and approval required.</p>'+action('advisory','Apply for an upgrade')+'</section>':'')
 }
 function reports(rows,tab,preview,demo,q){
  const audits=rows.filter(r=>r.type==='audit'&&r.payment?.status==='paid'&&!r.deniedAt&&!r.cancelled).sort((a,b)=>(b.end||b.created)-(a.end||a.created))
@@ -445,6 +450,12 @@ async function open(req,res,{send,go,q,body,client,secret,unlock,lock,orderStore
  if(postRequest){
   guard(req.headers.origin===portal.app&&item&&!preview,'Please sign in again.',403)
   if(body.action==='followUp')return followUp(store,owner,rows,item,body.service,go)
+  if(body.action==='discardFollowUp'){
+   guard(item.type==='followup'&&item.followupAuditId&&item.application?.state==='draft'&&item.application.revision===Number(body.revision)&&owner.items.includes(item),'Refresh to see your current request.',409)
+   owner.items=owner.items.filter(r=>r!==item)
+   await store.commit()
+   return go('/workspace')
+  }
   if(['readDraft','saveDraft','apply'].includes(body.action)){
    res.setHeader('Content-Type','application/json; charset=utf-8')
    try{
