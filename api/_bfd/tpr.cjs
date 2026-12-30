@@ -311,7 +311,7 @@ async function handler(req,res,guide=false){
  res.setHeader('X-Robots-Tag','noindex, nofollow');
  res.setHeader('Referrer-Policy','same-origin');
  res.setHeader('X-Content-Type-Options','nosniff');
- res.setHeader('Content-Security-Policy',"default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'unsafe-inline' https://neilcreative.com/office/theme.js https://app.neilcreative.com/office/theme.js; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://checkout.stripe.com https://billing.stripe.com");
+ res.setHeader('Content-Security-Policy',"default-src 'none'; "+(guide===true?"font-src 'self'; ":"")+"img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'unsafe-inline' https://neilcreative.com/office/theme.js https://app.neilcreative.com/office/theme.js; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://checkout.stripe.com https://billing.stripe.com");
  function send(html,code=200){res.statusCode=code;res.setHeader('Content-Type','text/html; charset=utf-8');res.end(req.method==='HEAD'?'':html)}
  function go(url){res.writeHead(303,{Location:url});res.end()}
  try{
@@ -396,6 +396,10 @@ async function handler(req,res,guide=false){
   if(r.session&&!r.paid){const latest=await refresh(r,store,client());if(latest?.status==='complete'&&!r.paid)return send(page('Payment processing','<p>Refresh this page for confirmation. Please do not submit another payment.</p>'))}
   return send(viewOrder(r))
  }catch(e){
+  if(guide===true){
+   const message=escape(e.public?e.message:'We couldn’t finish signing you in. Please try again.')
+   return send(require('./guide-tabs.cjs').documentPage('Sign in','<p role="alert">'+message+'</p><a class="cta" href="/allison">Return to the guide</a>'),e.public?e.status:503)
+  }
   if((req.query?.view||new URL(req.url,base).searchParams.get('view'))==='workspace'){
    console.warn('Client workspace',e.name,e.status||e.statusCode||'unavailable')
    return send(require('./workspace.cjs').failure(e.safe?e.message:'We could not confirm your latest details. Please refresh before continuing.'),e.safe?e.status:503)

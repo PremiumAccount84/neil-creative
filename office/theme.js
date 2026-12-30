@@ -1,7 +1,7 @@
 (() => {
   'use strict'
   const root = document.documentElement
-  const surface = document.currentScript.dataset.portal
+  const { portal: surface, light: lightColor, dark: darkColor } = document.currentScript.dataset
   if (surface === 'booking' && !/^\/admin\/|\/admin$/.test(location.pathname)) return
   root.dataset.portal = surface
   const key = 'nc-portal-theme'
@@ -12,7 +12,7 @@
     const dark = preference === 'dark' || (preference !== 'light' && system.matches)
     root.dataset.theme = dark ? 'dark' : 'light'
     const meta = document.querySelector('meta[name="theme-color"]')
-    if (meta) meta.content = dark ? '#0b0d0b' : '#f5f6f3'
+    if (meta) meta.content = dark ? (darkColor || '#0b0d0b') : (lightColor || '#f5f6f3')
     document.querySelectorAll('nc-theme').forEach(el => el.render?.())
   }
   apply()

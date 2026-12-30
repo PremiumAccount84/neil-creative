@@ -29,4 +29,6 @@ small,p{color:#b4b6b0}h1{font-weight:650}input{background:#161715;border-color:#
 `:''}
 </style><link rel="stylesheet" href="/office/theme.css"><script src="/office/theme.js" data-portal="login"></script></head><body><header><a href="${site}">Neil Creative</a><nc-theme></nc-theme></header><main><small>${signup?'Brand for Demand':'Client portal'}</small><h1>${title}</h1><p>${note}</p>${message}${content}${verify?'<a class="text" href="/login">Use another email or request a new code</a>':''}</main></body></html>`
 }
-module.exports={origin,screen,app,site,codeNotice}
+// Only the private guide routes use the book palette and typefaces.
+const guideHead='<link rel="stylesheet" href="/office/guide.css"><script src="/office/theme.js" data-portal="guide" data-light="#eae2d2" data-dark="#1f1c19"></script>'
+module.exports={origin,screen,app,site,codeNotice,guideHead}

@@ -55,8 +55,8 @@ function pageOf(req) {
 function gate(error, page) {
   const url=page?'/allison/'+page:'/allison'
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Private guide · Neil Creative</title>
-<style>*{box-sizing:border-box}body{color:#211f1c;background:#f7f5ef;margin:0;font:16px/1.5 system-ui,sans-serif}main{width:min(90%,420px);margin:clamp(30px,10vh,100px) auto}header{display:flex;justify-content:space-between;align-items:center;padding-bottom:20px;border-bottom:1px solid #d4d0c6;font-size:19px;letter-spacing:-.05em}small{font:600 11px system-ui;letter-spacing:.14em}h1{font:normal clamp(42px,9vw,56px)/1.04 Georgia,serif;letter-spacing:-.06em;margin:50px 0 15px}p{color:#625e55;margin:0 0 25px}button,input{display:block;background:#fff;width:100%;font:inherit;border-radius:13px;border:1px solid #cbc8bf;padding:14px;margin:8px 0 14px}button{background:#23231f;color:white;font-weight:600;border:none;cursor:pointer}summary{cursor:pointer;text-align:center;padding:12px;font-weight:500}label{font-weight:600;font-size:14px}details{margin-top:20px}details button{background:transparent;color:#23231f;border:1px solid}p[role]{color:#913829}</style><link rel="stylesheet" href="/office/theme.css"><script src="/office/theme.js" data-portal="login"></script></head><body>
-<main><header><b>Neil Creative</b><nc-theme></nc-theme></header><h1>Welcome back.</h1><p>Enter the email address associated with your account.</p>
+<meta name="theme-color" content="#eae2d2">${portal.guideHead}</head><body class="entry">
+<main><header><b>Neil Creative</b><nc-theme></nc-theme></header><small>Private brand guide</small><h1>Welcome back</h1><p>Enter the email address associated with your account.</p>
 <form method="post" action="${url}?signin=email"><input type="hidden" name="action" value="send"><label for="email">Email address</label><input id="email" type="email" name="email" autocomplete="email" required maxlength="254"><button>Sign in with email</button></form>
 <details ${error?'open':''}><summary>Use an access code</summary><form method="post" action="${url}"><label for="password">Access code</label><input id="password" name="password" type="password" inputmode="numeric" autocomplete="current-password" required>${error?'<p role="alert">That code didn’t match. Try again.</p>':''}<button>Open guide</button></form></details></main></body></html>`
 }
@@ -84,7 +84,7 @@ async function servePortal(res, page, role, reader=false, tab='home') {
   }
   const tabs=require('./_bfd/guide-tabs.cjs')
   if(!reader){
-    res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'unsafe-inline' https://neilcreative.com/office/theme.js https://app.neilcreative.com/office/theme.js; frame-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+    res.setHeader('Content-Security-Policy',"default-src 'none'; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'unsafe-inline' https://neilcreative.com/office/theme.js https://app.neilcreative.com/office/theme.js; frame-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
     return send(res,200,tabs.shell(role,tab))
   }
   res.setHeader('Content-Security-Policy',"frame-ancestors 'self'; form-action 'none'; base-uri 'none'; object-src 'none'")
@@ -107,7 +107,7 @@ async function servePortal(res, page, role, reader=false, tab='home') {
   } catch (err) {
     console.error('Allison portal unavailable', err.name);
     res.setHeader('Retry-After', '30');
-    return send(res, 503, '<!doctype html><title>Allison</title><p>The guide is temporarily unavailable. <a href="/allison">Try again</a></p>');
+    return send(res, 503, tabs.documentPage('Guide unavailable','<p>We couldn’t load the guide. <a target="_top" href="/allison">Try again</a></p>'));
   }
   return send(res, 200, html);
 }
