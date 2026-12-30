@@ -15,6 +15,11 @@ const companyInput=name=>input('company','Company',name,'maxlength="120" list="n
 const countYes=a=>a.filter(x=>x==='yes').length;
 const score=r=>!r?'No review':r.checks.includes('unknown')?countYes(r.checks)+' in place · '+r.checks.filter(x=>x==='unknown').length+' unchecked':countYes(r.checks)+'/9 in place';
 const day=d=>date(d+'T12:00:00');
+function profileLink(label,value){
+ if(!value)return '';
+ const text=esc(value);
+ return pair(label,/^https?:\/\//i.test(value)?'<a href="'+text+'" target="_blank" rel="noopener noreferrer">'+text+'</a>':text);
+}
 function companyData(c){
  const people=db.clients.filter(p=>p.companyId===c.id);
  const first=people.map(p=>p.firstTouch).filter(Boolean).sort((a,b)=>a.at-b.at)[0];
@@ -22,7 +27,7 @@ function companyData(c){
  const review=c.reviews[0];
  const recent=c.onboardings?.[0]?.data;
  const intake=recent||people.map(p=>p.intake).filter(Boolean).sort((a,b)=>b.at-a.at)[0];
- return {...c,people,first,autoStage,site:c.site||recent?.site,phase:c.stage||autoStage,channel:c.source||c.onboardings?.at(-1)?.data.source||first?.channel||'Unknown',review,fit:review?.fit||'Unreviewed',intake};
+ return {...c,people,first,autoStage,site:c.site||recent?.site,linkedin:recent?.linkedin,social:recent?.social,phase:c.stage||autoStage,channel:c.source||c.onboardings?.at(-1)?.data.source||first?.channel||'Unknown',review,fit:review?.fit||'Unreviewed',intake};
 }
 let phaseFilter='',sourceFilter='',fitFilter='';
 const switcher=companies=>'<div class="switcher"><a href="#clients" '+(!companies?'aria-current="page"':'')+'>People</a><a href="#companies" '+(companies?'aria-current="page"':'')+'>Companies</a></div>';
@@ -38,7 +43,7 @@ function companiesPage(){
  function update(){
   query=$('#find').value;phaseFilter=$('#phase').value;sourceFilter=$('#channel').value;fitFilter=$('#fit').value;
   const results=list.filter(c=>(!phaseFilter||phaseFilter===c.phase)&&(!sourceFilter||sourceFilter===c.channel)&&(!fitFilter||fitFilter===c.fit)&&
-   [c.name,c.industry,c.detail,c.site,c.intake?.industry,...(c.onboardings||[]).flatMap(({data:d})=>[d.company,d.firstName,d.lastName,d.email,d.city,d.state,d.zip,d.source]),sourceLine(c.first),...c.people.flatMap(p=>[p.name,p.email])].join(' ').toLowerCase().includes(query.toLowerCase().trim()));
+   [c.name,c.industry,c.detail,c.site,c.linkedin,c.social,c.intake?.industry,...(c.onboardings||[]).flatMap(({data:d})=>[d.company,d.firstName,d.lastName,d.email,d.city,d.state,d.zip,d.source]),sourceLine(c.first),...c.people.flatMap(p=>[p.name,p.email])].join(' ').toLowerCase().includes(query.toLowerCase().trim()));
   $('#resultCount').textContent=results.length+' of '+list.length+' companies · '+results.filter(c=>c.fit==='High fit').length+' high fit';
   $('#companies').innerHTML=results.map(c=>'<a class="row" href="#companies/'+c.id+'"><span class="grow"><b>'+esc(c.name)+'</b><small>'+esc(c.phase+' · '+c.channel)+'</small></span><span class="last">'+tag(c.fit,c.fit==='High fit'?'good':'')+'<small>'+(c.review?score(c.review):c.onboardings?.length?'Profile received':'No review')+'</small></span>'+icon('right')+'</a>').join('')||empty(list.length?'No matches. Try resetting the filters.':'Add your first company or link one from a contact.');
  }
@@ -115,7 +120,8 @@ function companyPage(item){
  (c.first?pair('First recorded source',esc(sourceLine(c.first)||c.first.channel)+'<small>'+date(c.first.at)+'</small>'):'')+
  (c.industry||c.intake?.industry?pair('Industry',esc(c.industry||c.intake.industry)):'')+
  (c.intake?.zip?pair('Location',esc(c.intake.city+', '+c.intake.state+' '+c.intake.zip)):'')+
- (c.site?pair('Website or social profile',esc(c.site)):'')+(c.notes?pair('Private notes','<span class="memo">'+esc(c.notes)+'</span>'):'')+'</dl>'+
+ profileLink(c.linkedin===undefined?'Website or social profile':'Website URL',c.site)+
+ profileLink('LinkedIn URL',c.linkedin)+profileLink('Social media URL',c.social)+(c.notes?pair('Private notes','<span class="memo">'+esc(c.notes)+'</span>'):'')+'</dl>'+
  (c.history.length?'<details><summary>Stage changes</summary>'+c.history.map(h=>'<p>'+date(h.at,true)+' · '+esc(h.stage||'Automatic')+'</p>').join('')+'</details>':'')+'</section>'+
  '<section class="panel"><div class="split"><h2>Contacts · '+c.people.length+'</h2>'+btn('Link contact','associate',c.id,'quiet')+'</div>'+c.people.map(personRow).join('')+btn('Add new contact','new',c.id,'quiet')+'</section></div>'+
  '<div>'+onboardingPanel(c)+'<section class="panel"><div class="split"><h2>Brand for Demand</h2>'+tag(c.fit,c.fit==='High fit'?'good':'')+'</div>'+

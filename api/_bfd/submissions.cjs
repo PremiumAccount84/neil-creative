@@ -9,8 +9,9 @@ const date=t=>new Date(t).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'
 const forms={application:'Application',audit:'Audit request',advisory:'Advisory application',waitlist:'Waitlist',test:'TEST ONLY'};
 function responseRow(r){
  const p=r.product;
+ const online=[r.site,r.linkedin&&'LinkedIn: '+r.linkedin,r.social&&'Social media: '+r.social].filter(Boolean).join('\n');
  const amount=p?.amount?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(p.amount/100)+(p.interval==='month'?' per month':' one time'):'';
- return [date(r.created),forms[r.type],p.name,r.firstName,r.lastName,r.email,r.requestedStart?date(r.requestedStart):'',r.priority,r.industry,r.zip,r.city,r.state,r.offering,r.site,r.revenue,r.years,r.role,r.when,r.budget,r.question,r.goal,amount,r.id].map(v=>String(v??''));
+ return [date(r.created),forms[r.type],p.name,r.firstName,r.lastName,r.email,r.requestedStart?date(r.requestedStart):'',r.priority,r.industry,r.zip,r.city,r.state,r.offering,online,r.revenue,r.years,r.role,r.when,r.budget,r.question,r.goal,amount,r.id].map(v=>String(v??''));
 }
 async function createSheet(g){
  guard(g?.sheets,'Connect Google Sheets in Settings first.',409);

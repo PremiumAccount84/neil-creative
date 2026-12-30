@@ -123,19 +123,23 @@
  }
  function fields(q){
   const k=q.key,v=data[k],attrs='aria-labelledby="title" ';
-  if(q.type==='choice'||q.type==='multi'){
+  if(q.type==='choice'||q.type==='multi'||q.type==='choiceOther'){
    const multi=q.type==='multi';
    const previous=k==='offering'&&typeof v==='string'&&v.trim()?'<small>Your earlier answer was “'+esc(v)+'”. Choose the categories that fit.</small>':'';
-   return previous+q.limit.map(x=>'<label class="choice"><input type="'+(multi?'checkbox':'radio')+'" name="'+k+'" value="'+esc(x)+'" '+((multi?Array.isArray(v)&&v.includes(x):v===x)?'checked':'')+'>'+choiceLabel(k,x)+'</label>').join('');
+   const detail=q.type==='choiceOther'?'<label id="otherAnswer" '+(v==='Other'?'':'hidden')+'>'+
+    (k==='goal'?'Describe your goal':'Describe your obstacle')+input(k+'Other',500,v==='Other'?'required':'disabled')+'</label>':'';
+   return previous+q.limit.map(x=>'<label class="choice"><input type="'+(multi?'checkbox':'radio')+'" name="'+k+'" value="'+esc(x)+'" '+((multi?Array.isArray(v)&&v.includes(x):v===x)?'checked':'')+'>'+choiceLabel(k,x)+'</label>').join('')+detail;
   }
   if(q.type==='select')return '<select name="'+k+'" '+attrs+'required>'+options(q.limit,v)+'</select>';
-  if(q.type==='long')return '<textarea name="'+k+'" '+attrs+'maxlength="'+q.limit+'" required>'+esc(v)+'</textarea>';
+  if(q.type==='links')return schema.links.map(([name,label,example])=>
+   '<label>'+esc(label)+input(name,q.limit,'inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="'+esc(example)+'"')+'</label>'
+  ).join('');
   if(q.type==='zip')return input(k,5,attrs+'required inputmode="numeric" pattern="[0-9]{5}" autocomplete="postal-code"')+'<div id="locationFields" aria-live="polite">'+place(data)+'</div>';
   if(q.type==='name')return '<label>First name'+input('firstName',100,'autocomplete="given-name" required')+'</label><label>Last name'+input('lastName',100,'autocomplete="family-name" required')+'</label>';
-  const optional=q.type==='dollars'||k==='site';
+  const optional=q.type==='dollars';
   if(k==='mobile')return '<label>Mobile number'+input(k,24,'type="tel" autocomplete="tel" required')+'</label>';
   if(k==='email')return '<label>Email address'+input(k,254,'type="email" autocomplete="email" required')+'</label>';
-  const extra=k==='company'?'autocomplete="organization"':k==='site'?'placeholder="Website or @handle" autocapitalize="none"':'inputmode="numeric" pattern="[0-9]+"';
+  const extra=k==='company'?'autocomplete="organization"':'inputmode="numeric" pattern="[0-9]+"';
   return input(k,q.limit,attrs+(optional?'':'required ')+extra);
  }
  function render(){
@@ -172,6 +176,12 @@
   if(draft&&ready&&!busy){
    dirty=true;changes++;saved.textContent='Editing…';
    clearTimeout(timer);timer=setTimeout(autosave,1000);
+  }
+  if(el.name===key&&current()?.type==='choiceOther'){
+   const show=el.value==='Other',field=form.elements.namedItem(key+'Other');
+   $('#otherAnswer').hidden=field.disabled=!show;
+   field.required=show;
+   if(show)field.scrollIntoView({block:'center'});
   }
   if(el.name==='support')$('#credit').innerHTML=guidance(el.value);
   if(el.name==='zip'){
@@ -215,9 +225,18 @@
    const values=new FormData(form);
    const patch=Object.fromEntries([...values].map(([k,v])=>[k,v.trim()]));
    if(q.type==='multi')patch[q.key]=values.getAll(q.key);
+   if(q.type==='choiceOther'){
+    const detail=q.key+'Other';
+    if(patch[q.key]==='Other'&&!patch[detail])return error.textContent='Please describe your answer.';
+    if(patch[q.key]!=='Other')delete data[detail];
+   }
+   if(q.type==='links'){
+    try{Object.assign(patch,schema.normalizeLinks(patch))}
+    catch(err){form.elements.namedItem(err.field)?.focus();error.textContent=err.message;return}
+   }
    if(q.key==='zip'&&!patch.city)return error.textContent='Please check your ZIP code, city and state.';
    if(q.key==='name'&&(!patch.firstName||!patch.lastName))return error.textContent='Enter your first and last name.';
-   if(q.type!=='name'&&q.type!=='dollars'&&q.key!=='site'&&!patch[q.key]?.length)return error.textContent='Please enter or choose an answer.';
+   if(q.type!=='name'&&q.type!=='dollars'&&q.type!=='links'&&!patch[q.key]?.length)return error.textContent='Please enter or choose an answer.';
    if((q.type==='dollars'||q.key==='team')&&patch[q.key]&&Number(patch[q.key])===0)return error.textContent='Enter a number greater than zero.';
    if(q.key==='mobile'&&!schema.validMobile(patch.mobile))return error.textContent='Enter a valid mobile number.';
    const prior={key,editing,advisoryEdit};
@@ -249,7 +268,7 @@
   }
   try{schema.validate(data)}catch(err){
    key=({city:'zip',state:'zip',firstName:'name',lastName:'name'})[err.key]||err.key;
-   editing=true;render();error.textContent='Please check this answer.';return;
+   editing=true;render();error.textContent=err.field?err.message:'Please check this answer.';return;
   }
   if(preview){form.innerHTML='<h1>Preview complete</h1><p>Nothing was saved or sent.</p><a class="finish" href="/admin/pipeline">Back to pipeline</a>';return}
   busy=true;back.disabled=next.disabled=true;next.textContent='Saving…';error.textContent='';
@@ -271,6 +290,12 @@
   next.disabled=back.disabled=busy=true;
   request('readDraft').then(r=>{
    Object.assign(data,r.data);revision=r.revision;key=r.step||'company';
+   // Preserve free-text answers from drafts started before choices were added.
+   for(const q of questions()){
+    if(q.type==='choiceOther'&&data[q.key]&&!q.limit.includes(data[q.key])){
+     data[q.key+'Other']=data[q.key];data[q.key]='Other';
+    }
+   }
    editing=!!r.editing;advisoryEdit=!!r.advisoryEdit;
    saved.textContent=revision?'Draft saved':'Saves automatically';
    ready=true;link.hidden=false;link.href='/workspace';link.textContent='Save & exit';

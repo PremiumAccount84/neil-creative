@@ -31,7 +31,7 @@ async function draft(store,r,b){
  guard(input&&typeof input==='object'&&JSON.stringify(input).length<=16000);
  const fields=schema.fields(input);
  const data={email:r.email};
- for(const key of ['firstName','lastName','city','state',...fields.map(q=>q.key)]){
+ for(const key of ['firstName','lastName','city','state','linkedin','social','goalOther','obstacleOther',...fields.map(q=>q.key)]){
   if(key==='email'||key==='name'||!Object.hasOwn(input,key))continue;
   const v=input[key];
   const field=fields.find(q=>q.key===key);
