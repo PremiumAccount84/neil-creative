@@ -1,6 +1,7 @@
 'use strict';
 const core=require('./_bfd/core.cjs');
 const {guard}=core;
+const crm=require('./_bfd/companies.cjs');
 const {get}=require('@vercel/blob');
 const Stripe=require('stripe');
 const env=process.env;
@@ -170,7 +171,9 @@ function build(db,orders,sources,issues){
   const person=getPerson(m.email,m.name,m.email);
   event(person,'Client session · '+m.status,m.created)
  }
+ const paidRefs=new Set(ledger.filter(t=>t.status==='Paid').map(t=>t.ref));
  for(const p of clients.values()){
+  p.paidHistory=paidRefs.has(p.ref);
   p.canSchedule=!!core.sessionAccess(db,p.email);
 
   const extra=(db.officeContacts||[]).find(x=>x.ref===p.ref);
@@ -182,7 +185,7 @@ function build(db,orders,sources,issues){
  const requests=(db.clientMeetings||[]).filter(m=>m.status==='pending'||m.delivery==='pending').length+core.items(db).filter(r=>!r.cancelled&&!r.deniedAt&&!r.payment&&
     (r.status==='pending'||['applied','interviewed'].includes(r.phase)||r.phase==='scheduled'&&r.interview?.end<=Date.now())).length;
  const upcoming=core.items(db).concat(db.clientMeetings||[]).filter(r=>!r.cancelled&&!r.deniedAt).map(r=>({at:r.interview?.start||r.start,label:r.interview?'Interview':r.product?.name,name:r.name})).filter(x=>x.at>Date.now()).sort((a,b)=>a.at-b.at).slice(0,3);
- return {requests,upcoming,published:!!db.published,clients:[...clients.values()],ledger:ledger.sort((a,b)=>b.at-a.at),products:db.products.map(({id,name,amount,flow,interval,revision,active,product})=>({id,name,amount,flow,interval,revision,active,product})),version:db.version,issues:[...issues],at:Date.now()}
+ return {...crm.directory(db,[...clients.values()]),requests,upcoming,published:!!db.published,clients:[...clients.values()],ledger:ledger.sort((a,b)=>b.at-a.at),products:db.products.map(({id,name,amount,flow,interval,revision,active,product})=>({id,name,amount,flow,interval,revision,active,product})),version:db.version,issues:[...issues],at:Date.now()}
 }
 async function snapshot(db,stripe){
  const issues=new Set();
@@ -259,6 +262,11 @@ module.exports=async function office(req,res){
   if(req.method==='GET')return send(await snapshot(db,stripe));
   const b=req.body;
   guard(b&&b.version===db.version&&typeof b.ref==='string'&&b.ref.length<=320,'Records changed. Refresh to continue.',409);
+  if(['company','review'].includes(b.action)){
+   const view=await snapshot(db,stripe);
+   const companyId=crm.save(db,b,view);
+   await store.commit();return send({ok:true,companyId})
+  }
   if(b.action==='sessionAccess'){
    guard(validEmail(b.ref)&&b.ref===address(b.ref)&&b.ref!==core.owner&&typeof b.enable==='boolean','Check the client email.')
    const person=(await snapshot(db,stripe)).clients.find(x=>x.ref===b.ref&&x.email===b.ref)

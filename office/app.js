@@ -14,7 +14,7 @@ const empty=t=>'<div class="empty">'+esc(t)+'</div>';
 const pair=(t,v)=>'<div><dt>'+esc(t)+'</dt><dd>'+v+'</dd></div>';
 const route=()=>location.hash.slice(1).split('/');
 const navigate=(page)=>{if(location.hash==='#'+page)render();else location.hash=page};
-const pages={home:'Home',clients:'Clients',payments:'Payments',plans:'Products',more:'More'};
+const pages={companies:'Companies',home:'Home',clients:'Clients',payments:'Payments',plans:'Products',more:'More'};
 let db,person,saveTask,working=false,toastId,loading=false,filter='',query='';
 function toast(t){const n=$('#toast');clearTimeout(toastId);n.textContent=t;n.hidden=false;toastId=setTimeout(()=>n.hidden=true,4500)}
 async function call(url,body){
@@ -47,10 +47,14 @@ function render(scroll=true){
  modal.close();person=null;
  const [tab,key]=route(),view=Object.hasOwn(pages,tab)?tab:'home';
  nav.hidden=false;
- nav.innerHTML=officeNav(view==='plans'?'payments':view==='more'?'home':view,db.requests);
+ nav.innerHTML=officeNav(view==='companies'?'clients':view==='plans'?'payments':view==='more'?'home':view,db.requests);
  $('#actions').innerHTML='<small class="desktop">Updated '+esc(date(db.at,true))+'</small>'+tool('Refresh records','refresh')+tool('Sign out','exit');
  const p=key&&db.clients.find(q=>key===clientKey(q));
- if(view==='clients'&&p)profile(p);
+ if(view==='companies'){
+  const company=db.companies.find(c=>c.id===key);
+  if(company)companyPage(company);else companiesPage();
+ }
+ else if(view==='clients'&&p)profile(p);
  else if(view==='home')overview();
  else if(view==='more')more();
  else listScreen(view);
@@ -68,7 +72,7 @@ function listScreen(view){
  const options=clients?['All clients','Client portals','Payment due','Active plans','Prospects']:products?['All products','Monthly','One-time','Archived']:['All payments','Paid','Pending','Failed','Refunded'];
  if(!options.includes(filter))filter=options[0];
  const counts=clients?'<div class="metrics">'+metric('Clients',db.clients.length,'All clients')+metric('Portals',db.clients.filter(p=>p.portal||p.workspace).length,'Client portals')+metric('Payment due',db.clients.filter(p=>p.due.length).length,'Payment due')+'</div>':'';
- main.innerHTML='<div class="split"><h1>'+title+'</h1>'+action+'</div>'+counts+'<p class="sub">'+(clients?'Open a client to see their services, activity and payments.':products?'Manage booking offers. Existing subscriptions keep their agreed pricing.':'Payment history from Stripe and verified service orders.')+'</p>'+
+ main.innerHTML='<div class="split"><h1>'+title+'</h1>'+action+'</div>'+(clients?switcher(false):'')+counts+'<p class="sub">'+(clients?'Open a client to see their services, activity and payments.':products?'Manage booking offers. Existing subscriptions keep their agreed pricing.':'Payment history from Stripe and verified service orders.')+'</p>'+
  (db.issues.length&&view!=='plans'?'<a class="quiet" href="#more">Some Stripe records are unavailable. View connection details.</a>':'')+
  '<div class="field"><input type="search" aria-label="Search" placeholder="Search '+(clients?'clients':products?'products':'transactions')+'" value="'+esc(query)+'"><select aria-label="Filter">'+options.map(x=>'<option '+(filter===x?'selected':'')+'>'+x+'</option>').join('')+'</select></div><section class="panel" id="rows"></section>';
  $('input[type=search]').oninput=e=>{query=e.target.value;rows(view)};
@@ -81,7 +85,7 @@ function rows(view){
  let out='';
  if(view==='clients'){
   for(const p of db.clients){
-   if(!match(p.name,p.email,p.company,p.portal?.title,p.portal?.area,p.phone,...p.services.map(x=>x.name)))continue;
+   if(!match(p.name,p.email,p.company,p.autoStage,p.firstTouch?.channel,sourceLine(p.firstTouch),p.portal?.title,p.portal?.area,p.phone,...p.services.map(x=>x.name)))continue;
    if(filter==='Client portals'&&!p.portal&&!p.workspace||filter==='Payment due'&&!p.due.length||filter==='Active plans'&&!p.services.some(s=>s.sub)||filter==='Prospects'&&(p.portal||p.stage==='Active'||p.services.length||p.due.length))continue;
    const state=p.due.length?tag('Payment due','warn'):p.portal?tag('Client portal','good'):p.services.length?tag(p.services.some(s=>s.sub)?'Plan':'Paid','good'):tag(p.stage||'Contact');
    out+='<button type="button" class="row" data-act="client" data-key="'+esc(p.ref)+'"><span class="avatar">'+initials(p)+'</span><span class="grow"><b>'+esc(p.name)+'</b><small>'+esc(p.portal?[p.portal.title!==p.name.split(' ')[0]?p.portal.title:'',p.company].filter(Boolean).join(' · '):p.company||p.email||p.activity[0]?.text||'')+'</small></span><span class="last">'+state+'<small class="desktop">'+date(p.activity[0]?.at)+'</small></span>'+icon('right')+'</button>'
@@ -107,7 +111,7 @@ function profile(p){
  const sessionToggle=p.email?'<section class="panel"><div class="pad"><div class="split"><h2>Client sessions</h2><button role="switch" aria-label="Allow session requests" aria-checked="'+!!p.canSchedule+'" class="publish-toggle" data-act="sessionAccess">'+(p.canSchedule?'On':'Off')+'</button></div><small>Allow '+esc(p.email)+' to request time in their portal. You approve each session.</small><a class="quiet" href="/admin/settings?hours=client">Set availability</a></div></section>':'';
  const workspace=p.workspace?'<section class="panel"><h2>Brand for Demand</h2><div class="pad"><a class="btn" href="/workspace?preview='+esc(p.local)+'">View as Client</a> <a class="btn" href="/admin/pipeline">Pipeline</a></div></section>':'';
  const phase=p.phase?'<section class="panel"><div class="pad"><h2>Phase III</h2>'+(p.phase.unavailable?'<p>Billing unavailable. Refresh before recording a payment.</p>':'<p>'+money(p.phase.amount)+' · '+(p.phase.paid?'Paid via '+esc(p.phase.paid):'Payment required')+'</p>'+(p.phase.paid?'':p.phase.open?'<p>Stripe checkout in progress. Check again when it expires.</p>':btn('Mark as paid via Zelle','zelle','','btn primary')))+'</div></section>':''
- const contact='<section class="panel"><div class="split"><h2>Contact</h2>'+btn('Edit','contact','','quiet')+'</div><dl class="stack">'+pair('Email',p.email?'<a href="mailto:'+esc(encodeURIComponent(p.email).replace('%40','@'))+'">'+esc(p.email)+'</a>':'Unavailable')+pair('Phone',p.phone?'<a href="tel:'+esc(p.phone.replace(/[^+0-9]/g,''))+'">'+esc(p.phone)+'</a>':'—')+pair('Company',esc(p.company||'—'))+(p.site?pair('Website',esc(p.site)):'')+(p.stage?pair('Stage',esc(p.stage)):'')+(p.notes?pair('Notes',esc(p.notes)):'')+'</dl></section>';
+ const contact='<section class="panel"><div class="split"><h2>Contact</h2>'+btn('Edit','contact','','quiet')+'</div><dl class="stack">'+pair('Email',p.email?'<a href="mailto:'+esc(encodeURIComponent(p.email).replace('%40','@'))+'">'+esc(p.email)+'</a>':'Unavailable')+pair('Phone',p.phone?'<a href="tel:'+esc(p.phone.replace(/[^+0-9]/g,''))+'">'+esc(p.phone)+'</a>':'—')+pair('Company',p.companyId?companyLink({id:p.companyId,name:p.company}):'Unassigned')+pair('Lead source',esc([p.firstTouch?.channel,sourceLine(p.firstTouch)].filter(Boolean).join(' · ')||'Unknown'))+(p.site?pair('Website',esc(p.site)):'')+(p.stage?pair('Contact status',esc(p.stage)):'')+(p.notes?pair('Notes',esc(p.notes)):'')+'</dl></section>';
  const due=p.due.map((d,k)=>'<div class="pad"><div class="split"><b>'+esc(d.label)+'</b>'+tag(esc(fee(d)),'warn')+'</div><small>'+esc(d.email||'Missing billing email')+(d.due?' · Due '+date(d.due):'')+'</small>'+(d.last?'<small>Last reminder attempt '+date(d.last,true)+'</small>':'')+'<div class="links">'+(d.disabled?'<small>Awaiting automatic collection or an invoice link.</small>':!d.email?'<small>Contact the billing owner to confirm the email.</small>':d.last&&Date.now()-d.last<86400000?'<small>Reminders are limited to once every 24 hours.</small>':btn('Send payment reminder','reminder',k,'btn primary'))+(d.type==='invoice'?link('https://dashboard.stripe.com/invoices/'+encodeURIComponent(d.id),'Invoice ↗'):'')+'</div></div>').join('');
  const plans=p.services.map(s=>'<div class="pad"><h3>'+esc(s.name)+'</h3><p>'+esc(fee(s))+' · '+esc(s.status)+'</p>'+(s.until?'<small>'+(s.ending?'Ends ':'Current period ends ')+date(s.until)+'</small>':'')+(s.sub?'<div class="links">'+link('https://dashboard.stripe.com/subscriptions/'+encodeURIComponent(s.sub),'Manage subscription ↗')+'</div>':'')+'</div>').join('');
  const orders=p.orders.map(o=>'<details><summary>Service order · '+date(o.at)+' · '+(o.paid?'Paid':'Pending')+'</summary>'+o.lines.map(l=>'<div class="row"><span class="grow"><b>'+esc(l.name)+'</b><small>'+esc(l.work)+'</small></span><b>'+money(l.amount)+'</b></div>').join('')+'<p>Months 1–6 · '+money(o.monthly)+'/mo<br>Month 7 onward · '+money(o.standard)+'/mo<br>One-time setup · '+money(o.setup)+'</p>'+link('/thumbprint/manage?order='+encodeURIComponent(o.id),'Review order')+'</details>').join('');
@@ -122,7 +126,7 @@ function overview(){
  '<a href="/admin/pipeline"><span>Needs review</span><strong>'+(db.requests||0)+'</strong><span>Open pipeline</span></a></div>'+
  '<div class="hubgrid"><div><section class="panel"><h2>Up next</h2>'+((db.upcoming||[]).map(r=>row('/admin/calendar',r.name,r.label+' · '+date(r.at,true))).join('')||row('/admin/calendar','No upcoming bookings','View calendar'))+'</section>'+
  '<section class="panel"><h2>Payments due</h2>'+(pending.slice(0,4).map(p=>row('#'+detailPath(p),p.name,p.due.map(x=>fee(x)).join(' · '))).join('')||'<div class="pad">You’re all caught up.</div>')+'</section></div>'+
- '<section class="panel"><h2>Manage</h2>'+row('/admin/settings','Booking availability',db.published?'Bookings open':'Waitlist on')+row('#plans','Products & plans','Pricing and enrollment links')+row('/admin/contacts','Leads & follow-ups','Applications, inquiries and waitlist')+row('/thumbprint/manage','Service orders')+row('#more','Connections & tools')+'</section></div>';
+ '<section class="panel"><h2>Manage</h2>'+row('#companies','Companies','Relationships, lead sources and brand reviews')+row('/admin/settings','Booking availability',db.published?'Bookings open':'Waitlist on')+row('#plans','Products & plans','Pricing and enrollment links')+row('/admin/contacts','Leads & follow-ups','Applications, inquiries and waitlist')+row('/thumbprint/manage','Service orders')+row('#more','Connections & tools')+'</section></div>';
 }
 function more(){
  main.innerHTML='<h1>More</h1><section class="panel"><div class="pad"><h2>Bookings & requests</h2><p>Manage your calendar, approvals and account connections.</p><div class="links">'+'<a class="btn" href="/admin/pipeline">Pipeline</a><a class="btn" href="/admin/settings">Settings</a>'+link('/thumbprint/manage','Service orders ↗')+'</div></div><div class="pad"><h2>Stripe</h2><p>Review all charges and invoices or update an existing subscription.</p><div class="links">'+link('https://dashboard.stripe.com/payments','Payments ↗')+link('https://dashboard.stripe.com/invoices','Invoices ↗')+link('https://dashboard.stripe.com/subscriptions','Subscriptions ↗')+'</div></div><div class="pad"><h2>Account</h2><p>Last updated '+date(db.at,true)+'.</p><div class="links">'+btn('Refresh','refresh')+btn('Sign out','exit')+'</div></div></section>'
@@ -132,7 +136,7 @@ const select=(key,label,options,value)=>'<label>'+label+'<select name="'+key+'">
 function dialog(title,body,submit,save){
  saveTask=save;
  modal.innerHTML='<div class="split"><h2 id="dialogTitle">'+title+'</h2>'+tool('Close','close')+'</div><form>'+body+'<div class="error" role="alert"></div>'+(submit?'<button class="btn primary" type="submit">'+submit+'</button>':'')+'</form>';
- modal.showModal();
+ modal.showModal();modal.scrollTop=0;
  modal.querySelector('form').onsubmit=async e=>{
   e.preventDefault();if(working||!saveTask)return;
   const b=modal.querySelector('[type=submit]'),values=Object.fromEntries(new FormData(e.target));
@@ -149,6 +153,13 @@ function act(a,k){
  if(a==='refresh'){if(db)toast('Refreshing records…');return load()}
  if(a==='close')return modal.close();
  if(a==='exit')return booking('logout',{}).then(()=>{query=filter='';location.hash='';signIn()}).catch(e=>toast(e.message));
+ if(a==='resetCRM'){query=phaseFilter=sourceFilter=fitFilter='';return companiesPage()}
+ if(['company','review','associate'].includes(a)){
+  const c=db.companies.find(x=>x.id===k);
+  if(a==='company')return companyDialog(c);
+  if(c)return a==='associate'?linkContact(c):reviewDialog(c);
+  return;
+ }
  if(a==='back')return navigate('clients');
  if(a==='filter'){filter=k;query='';return render(false)}
  if(a==='client'){modal.close();return navigate(detailPath(db.map.get(k)))}
@@ -174,9 +185,9 @@ function act(a,k){
  if(a==='new'){
   const choices=Object.fromEntries(db.products.filter(p=>p.active).map(p=>[p.id,p.name]));
   if(!Object.keys(choices).length)return toast('Create or restore a product first.');
-  return dialog('Add client',input('firstName','First name','','required maxlength="100"')+input('lastName','Last name','','required maxlength="100"')+input('email','Email','','required type="email" maxlength="254"')+select('service','Service of interest',choices)+select('stage','Stage',{'New':'New','In review':'In review','Follow up':'Follow up','Active':'Active','Waitlist':'Waitlist','Closed':'Closed'})+'<label>Notes<textarea name="notes" maxlength="4000"></textarea></label><p>This creates a contact only. No invoice or email will be sent.</p>','Save client',async data=>{await booking('client',{data});query=filter='';return 'Client added'})
+  return dialog('Add client',input('firstName','First name','','required maxlength="100"')+input('lastName','Last name','','required maxlength="100"')+input('email','Email','','required type="email" maxlength="254"')+companyInput(db.companies.find(c=>c.id===k)?.name)+select('service','Service of interest',choices)+select('stage','Contact status',{'New':'New','In review':'In review','Follow up':'Follow up','Active':'Active','Waitlist':'Waitlist','Closed':'Closed'})+'<label>Notes<textarea name="notes" maxlength="4000"></textarea></label><p>This creates a contact only. No invoice or email will be sent.</p>','Save client',async data=>{await booking('client',{data});query=filter='';return 'Client added'})
  }
- if(a==='contact')return dialog('Edit contact',input('phone','Phone',person.phone,'type="tel" maxlength="50"')+input('company','Company',person.company,'maxlength="120"')+'<p>These details stay in Neil Creative. Billing emails follow the original payment record.</p>','Save contact',async data=>{await office('contact',data);return 'Contact updated'});
+ if(a==='contact')return dialog('Edit contact',input('phone','Phone',person.phone,'type="tel" maxlength="50"')+companyInput(person.company)+'<p>These details stay in Neil Creative. Billing emails follow the original payment record.</p>','Save contact',async data=>{await office('contact',data);return 'Contact updated'});
  if(a==='zelle'&&person.portal?.key==='allison'&&person.phase?.amount&&!person.phase.paid){
   const phase=person.phase
   return dialog('Confirm Zelle payment','<p>'+esc(person.name)+' · Phase III</p><h3>'+money(phase.amount)+'</h3>'+input('date','Date received',phase.today,'type="date" required max="'+phase.today+'"')+'<p>This records a one-time payment and clears the Phase III invoice. No charge or subscription will be created.</p><label><input type="checkbox" name="confirm" value="yes" required style="width:20px;height:20px;vertical-align:middle"> I verified the full payment in my bank account.</label>','Mark as paid',async v=>{await office('zelle',{amount:phase.amount,date:v.date,confirm:v.confirm});return 'Zelle payment recorded'})

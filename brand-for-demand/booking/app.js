@@ -165,7 +165,7 @@ async function submitReview(){
  if(view==='audit'&&!time){jumpTo('calendar');return render()}
  busy=true;document.body.classList.add('saving');
  try{
-   const result=await api({action:'submit',data,product:p.id,revision:p.revision,time,review:reviewMode});
+   const result=await api({action:'submit',attribution:window.bfdSource,data,product:p.id,revision:p.revision,time,review:reviewMode});
    if(reviewMode&&!result.review)throw Error('Sign in again to review the form.');
    step[view]++;a={};q={};render();
  }catch(error){
@@ -490,7 +490,7 @@ function requestsPage(){
   const lastUpdate=r=>r.cancelledAt||r.withdrawnAt||r.approvedAt||r.declinedAt||r.created;
   const history=itemsWhere(r=>r.type==='audit'&&r.requestedStart&&r.status&&r.status!=='pending').sort((a,b)=>lastUpdate(b.item)-lastUpdate(a.item));
   return `<section class="admin client-admin requests-screen">
-    <div class="adminhead"><div>${title('Pipeline')}<p>${db.published?'Bookings open':'Waitlist on'} · <a class="link" href="/brand-for-demand/book?review=1">Review forms</a> · <a class="link" href="/admin/contacts">Leads &amp; waitlist</a></p></div>${btn('Refresh','reload','app-preview')}</div>
+    <div class="adminhead"><div>${title('Pipeline')}<p>${db.published?'Bookings open':'Waitlist on'} · <a class="link" href="/brand-for-demand/book?review=1">Review forms</a> · <a class="link" href="/admin/contacts">Leads &amp; waitlist</a> · <a class="link" href="/admin#companies">Companies</a></p></div>${btn('Refresh','reload','app-preview')}</div>
     ${copyAlert()}
     ${privateRequests()}
     <div class="request-columns">
@@ -1068,7 +1068,7 @@ function crm(){
     <select id="stage" aria-label="Status">${selectOpts([['','All statuses'],['Pending','Pending approval'],'Booked','Declined','Withdrawn','Cancelled',...stages],stage)}</select>
     </div>
     <div id="queue">${queue()}</div></article>
-    <div class="crmfoot"><a class="link" href="/brand-for-demand/book?review=1">Review forms</a></div>
+    <div class="crmfoot"><a class="link" href="/brand-for-demand/book?review=1">Review forms</a> · <a class="link" href="/admin#companies">Companies</a></div>
   </section>`;
 }
 function clientDialog(key='',entry=''){
@@ -1084,7 +1084,7 @@ function clientDialog(key='',entry=''){
   showDialog(key?'Client details':'Add client',`<form class="flow" id="client">
     ${contact(p)}
     ${key?history:`<label class="field">Service<select name="service">${selectOpts(choices().map(p=>[p.id,p.name]),'audit')}</select></label>`}
-    <div class="pair"><label class="field">Client stage<select name="stage">${selectOpts(stages,p.stage)}</select></label>${field('follow','Next follow-up',p,'','date')}</div>
+    <div class="pair"><label class="field">Follow-up status<select name="stage">${selectOpts(stages,p.stage)}</select></label>${field('follow','Next follow-up',p,'','date')}</div>
     ${field('notes','Private notes',p,'Add context or next steps…','area')}
     ${submit(key?'Save changes':'Add client')}</form>`);
 }

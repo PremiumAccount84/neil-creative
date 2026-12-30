@@ -1,5 +1,6 @@
 'use strict';
 const {S,owner,newId,site,adminPath,bookPath,items,byId,storage,guard,digest,authenticated,signIn,credentials,google,starts,schedules,setHours,sessionAccess,contact,submit,cookie,setCookie}=require('./_bfd/core.cjs');
+const crm=require('./_bfd/companies.cjs');
 const submissions=require('./_bfd/submissions.cjs');
 const env=process.env;
 const {production}=require('./_bfd/stripe.cjs');
@@ -114,6 +115,7 @@ async function perform(req,res){
  if(b.action==='waitlist'){
   const r=submissions.waitlist(db,b,ip);
   if(r){
+   crm.capture(r,b);
    if(db.published&&b.service==='implementation'){
     r.inquiry=true;
     const p=db.people.find(p=>p.items.includes(r));if(p?.stage==='Waitlist')p.stage='New';
@@ -130,7 +132,7 @@ async function perform(req,res){
   if(review&&db.products.find(p=>p.id===b.product)?.flow==='audit')guard(starts(db,grid).includes(b.time),'Please select another available time.',409);
   const r=submit(review?{...db,people:[],rates:[]}:db,b,grid,ip);
   if(review)return send({ok:true,review:true});
-  if(r)await submissions.capture(store,r,g);
+  if(r){crm.capture(r,b);await submissions.capture(store,r,g)}
   return send({ok:true});
  }
  if(['invitation','schedule'].includes(b.action)){
@@ -189,6 +191,10 @@ async function perform(req,res){
   let person=db.people.find(x=>x.id===b.id);
   if(!b.id){
    const product=db.products.find(p=>p.active&&p.id===b.data.service);guard(product);
+   if(b.data.company){
+    guard(typeof b.data.company==='string'&&b.data.company.length<=120);
+    db.officeContacts=[{ref:c.email,company:b.data.company.trim(),phone:db.officeContacts?.find(x=>x.ref===c.email)?.phone||'',at:Date.now()},...(db.officeContacts||[]).filter(x=>x.ref!==c.email)];
+   }
    person={id:newId(),items:[{type:product.flow,product:{...product},created:Date.now()}]};db.people.unshift(person);
   }
   guard(person);Object.assign(person,c,{notes:String(b.data.notes||'').slice(0,4000),stage:b.data.stage,follow});await commit();return send({ok:true});

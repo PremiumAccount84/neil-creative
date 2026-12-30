@@ -1096,6 +1096,7 @@
     </form>
     <button class="action" type="button" id="received" hidden>Done</button>
   </dialog>
+  <script src="/brand-for-demand/source.js"></script>
   <script>
     const booking = document.querySelector('#booking');
     const form = document.querySelector('#interest');
@@ -1198,7 +1199,7 @@
         try {
           receipt = await fetch('/api/bfd', {
             method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({action:'waitlist',ref:attempt.id,service:selected,
+            body:JSON.stringify({action:'waitlist',attribution:window.bfdSource,ref:attempt.id,service:selected,
               data:{firstName:first,lastName:last.join(' ')||'—',email,message}})
           });
         } catch {}
