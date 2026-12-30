@@ -35,3 +35,7 @@ legend{font-size:15px;padding:0;margin-bottom:7px}
  .checks span{font-size:13px}
  .reviewFields{display:block}
 }
+
+.onboarding summary{overflow-wrap:anywhere;min-height:44px;padding-block:10px}
+.onboarding details{border-top:1px solid var(--rule);margin:12px 0}
+.onboarding .stack{margin-top:8px}

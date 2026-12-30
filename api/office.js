@@ -70,6 +70,8 @@ function build(db,orders,sources,issues){
   const p=getPerson(person.email,person.name||[person.firstName,person.lastName].join(' '),person.id);
   p.local=person.id;p.stage=p.portal?'Active':person.stage;p.firstName=person.firstName;p.lastName=person.lastName;
   p.notes=person.notes||'';p.follow=person.follow||'';
+  // A new public form must not reassign an established contact.
+  p.company=p.company||person.items.slice().reverse().find(r=>r.company)?.company||'';
   for(const r of person.items){
    if(r.id)byRequest.set(r.id,p);
    if(r.payment&&r.id&&r.email===person.email){
@@ -78,6 +80,7 @@ function build(db,orders,sources,issues){
    if(r.id&&r.email===person.email&&(r.inquiry||['audit','advisory'].includes(r.type))&&!r.sample)p.workspace=true;
    const label=r.product?.name||'Service inquiry';
    p.site=p.site||r.site||'';p.company=p.company||r.company||'';p.phone=p.phone||r.phone||'';
+   if(r.profileAt)event(p,'Business profile submitted',r.profileAt);
    event(p,label+' · '+(r.phase||r.status||'Added'),r.created);
    for(const [k,v] of [['approvedAt','Approved'],['acceptedAt','Accepted'],['deniedAt','Declined'],['invitedAt','Interview invitation'],['interviewCompletedAt','Interview complete']])event(p,v+' · '+label,r[k]);
    const session=txSession.get(r.session?.id||r.payment?.sessionId);

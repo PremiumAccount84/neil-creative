@@ -112,10 +112,15 @@ async function perform(req,res){
  const b=req.body&&typeof req.body==='object'&&!Buffer.isBuffer(req.body)?req.body:JSON.parse((await bytes(req,48000)).toString());
  guard(b&&typeof b.action==='string');
  const ip=req.headers['x-vercel-forwarded-for']||req.headers['x-real-ip']||'unknown';
+ if(b.action==='onboard'){
+  await require('./_bfd/onboarding.cjs').onboard(store,b,ip);
+  return send({ok:true});
+ }
  if(b.action==='waitlist'){
   const r=submissions.waitlist(db,b,ip);
   if(r){
    crm.capture(r,b);
+   if(typeof b.profileToken==='string'&&/^[a-f0-9]{32}$/.test(b.profileToken))r.profileKey=digest(b.profileToken);
    if(db.published&&b.service==='implementation'){
     r.inquiry=true;
     const p=db.people.find(p=>p.items.includes(r));if(p?.stage==='Waitlist')p.stage='New';

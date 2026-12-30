@@ -33,6 +33,16 @@ function engagement(p,person){
   p.services.some(s=>!['incomplete','unpaid'].includes(s.status))||p.paidHistory?'Paid project':p.stage==='Closed'?'Closed':
   events.some(r=>r.id&&['audit','advisory'].includes(r.type)&&!r.deniedAt&&!r.cancelled&&!['declined','withdrawn','cancelled'].includes(r.status))?'Assessment':'Interest';
 }
+function ensureCompany(db,name){
+ const normalized=key(name);
+ const companies=db.companies??=[];
+ let c=companies.find(x=>[x.name,...(x.aliases||[])].some(n=>key(n)===normalized));
+ if(!c){
+  c={id:digest('company:'+normalized).slice(0,32),name,history:[],reviews:[]};
+  companies.push(c);
+ }
+ return c;
+}
 function directory(db,clients){
  const companies=(db.companies||[]).map(c=>({...c}));
  const byName=new Map();
@@ -83,4 +93,4 @@ function save(db,b,view){
  db.companies=[c,...(db.companies||[]).filter(x=>x.id!==c.id)];
  return c.id;
 }
-module.exports={capture,directory,save};
+module.exports={capture,directory,save,ensureCompany};

@@ -55,6 +55,10 @@
       "destination": "/brand-for-demand/booking/index.html"
     },
     {
+      "source": "/brand-for-demand/onboarding",
+      "destination": "/brand-for-demand/onboarding/index.html"
+    },
+    {
       "source": "/brand-for-demand/book",
       "destination": "/brand-for-demand/booking/index.html"
     },

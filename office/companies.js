@@ -20,8 +20,9 @@ function companyData(c){
  const first=people.map(p=>p.firstTouch).filter(Boolean).sort((a,b)=>a.at-b.at)[0];
  const autoStage=['Advisory','Paid project','Assessment','Interest','Closed'].find(s=>people.some(p=>p.autoStage===s))||'Interest';
  const review=c.reviews[0];
- const intake=people.map(p=>p.intake).filter(Boolean).sort((a,b)=>b.at-a.at)[0];
- return {...c,people,first,autoStage,phase:c.stage||autoStage,channel:c.source||first?.channel||'Unknown',review,fit:review?.fit||'Unreviewed',intake};
+ const recent=c.onboardings?.[0]?.data;
+ const intake=recent||people.map(p=>p.intake).filter(Boolean).sort((a,b)=>b.at-a.at)[0];
+ return {...c,people,first,autoStage,site:c.site||recent?.site,phase:c.stage||autoStage,channel:c.source||c.onboardings?.at(-1)?.data.source||first?.channel||'Unknown',review,fit:review?.fit||'Unreviewed',intake};
 }
 let phaseFilter='',sourceFilter='',fitFilter='';
 const switcher=companies=>'<div class="switcher"><a href="#clients" '+(!companies?'aria-current="page"':'')+'>People</a><a href="#companies" '+(companies?'aria-current="page"':'')+'>Companies</a></div>';
@@ -37,9 +38,9 @@ function companiesPage(){
  function update(){
   query=$('#find').value;phaseFilter=$('#phase').value;sourceFilter=$('#channel').value;fitFilter=$('#fit').value;
   const results=list.filter(c=>(!phaseFilter||phaseFilter===c.phase)&&(!sourceFilter||sourceFilter===c.channel)&&(!fitFilter||fitFilter===c.fit)&&
-   [c.name,c.industry,c.detail,c.site,c.intake?.industry,sourceLine(c.first),...c.people.flatMap(p=>[p.name,p.email])].join(' ').toLowerCase().includes(query.toLowerCase().trim()));
+   [c.name,c.industry,c.detail,c.site,c.intake?.industry,...(c.onboardings||[]).flatMap(({data:d})=>[d.company,d.firstName,d.lastName,d.email,d.city,d.state,d.zip,d.source]),sourceLine(c.first),...c.people.flatMap(p=>[p.name,p.email])].join(' ').toLowerCase().includes(query.toLowerCase().trim()));
   $('#resultCount').textContent=results.length+' of '+list.length+' companies · '+results.filter(c=>c.fit==='High fit').length+' high fit';
-  $('#companies').innerHTML=results.map(c=>'<a class="row" href="#companies/'+c.id+'"><span class="grow"><b>'+esc(c.name)+'</b><small>'+esc(c.phase+' · '+c.channel)+'</small></span><span class="last">'+tag(c.fit,c.fit==='High fit'?'good':'')+'<small>'+score(c.review)+'</small></span>'+icon('right')+'</a>').join('')||empty(list.length?'No matches. Try resetting the filters.':'Add your first company or link one from a contact.');
+  $('#companies').innerHTML=results.map(c=>'<a class="row" href="#companies/'+c.id+'"><span class="grow"><b>'+esc(c.name)+'</b><small>'+esc(c.phase+' · '+c.channel)+'</small></span><span class="last">'+tag(c.fit,c.fit==='High fit'?'good':'')+'<small>'+(c.review?score(c.review):c.onboardings?.length?'Profile received':'No review')+'</small></span>'+icon('right')+'</a>').join('')||empty(list.length?'No matches. Try resetting the filters.':'Add your first company or link one from a contact.');
  }
  $('#find').oninput=update;
  for(const el of document.querySelectorAll('.crm-filters select'))el.onchange=update;
@@ -91,6 +92,19 @@ function comparison(c){
  const start=complete.at(-1),diff=countYes(c.review.checks)-countYes(start.checks);
  return '<small>'+ (diff>0?'+':'')+diff+' since '+day(start.date)+' · Started at '+countYes(start.checks)+'/9</small>';
 }
+function onboardingPanel(c){
+ if(!c.onboardings?.length)return '';
+ const latest=c.onboardings[0].data;
+ const detail=c.onboardings.map(x=>{
+  const d=x.data,fields=window.BFDQuestions.rows(d).map(([label,v])=>pair(label,'<span class="memo">'+esc(v)+'</span>')).join('');
+  return '<details><summary>'+esc(d.firstName+' '+d.lastName)+' · '+date(x.at,true)+'</summary><dl class="stack">'+
+   pair('Service interest',esc(x.service))+(x.initialAnswer!==d.goal?pair(x.question,esc(x.initialAnswer)):'')+fields+'</dl></details>';
+ }).join('');
+ return '<section class="panel onboarding"><div class="split"><h2>Onboarding</h2>'+tag('Self-reported')+'</div>'+
+ '<dl class="stack">'+pair('Team size',esc(latest.team))+pair('Active customers',esc(latest.customers))+
+ pair('12-month goal',esc(latest.goal))+pair('Biggest challenge',esc(latest.obstacle))+pair('Priority',esc(latest.priority))+
+ '</dl><small>Open a submission to see all answers.</small>'+detail+'</section>';
+}
 function companyPage(item){
  const c=companyData(item),r=c.review;
  const marks={yes:'In place',no:'Gap',unknown:'Unchecked'};
@@ -100,10 +114,11 @@ function companyPage(item){
  '<div class="grid"><div><section class="panel"><div class="split"><h2>Relationship</h2>'+btn('Edit','company',c.id,'quiet')+'</div><dl class="stack">'+pair('Stage',esc(c.phase)+(c.stage?'':' · Automatic'))+pair('Lead source',esc(c.channel)+(c.detail?'<small>'+esc(c.detail)+'</small>':''))+
  (c.first?pair('First recorded source',esc(sourceLine(c.first)||c.first.channel)+'<small>'+date(c.first.at)+'</small>'):'')+
  (c.industry||c.intake?.industry?pair('Industry',esc(c.industry||c.intake.industry)):'')+
- (c.site?pair('Website',esc(c.site)):'')+(c.notes?pair('Private notes','<span class="memo">'+esc(c.notes)+'</span>'):'')+'</dl>'+
+ (c.intake?.zip?pair('Location',esc(c.intake.city+', '+c.intake.state+' '+c.intake.zip)):'')+
+ (c.site?pair('Website or social profile',esc(c.site)):'')+(c.notes?pair('Private notes','<span class="memo">'+esc(c.notes)+'</span>'):'')+'</dl>'+
  (c.history.length?'<details><summary>Stage changes</summary>'+c.history.map(h=>'<p>'+date(h.at,true)+' · '+esc(h.stage||'Automatic')+'</p>').join('')+'</details>':'')+'</section>'+
  '<section class="panel"><div class="split"><h2>Contacts · '+c.people.length+'</h2>'+btn('Link contact','associate',c.id,'quiet')+'</div>'+c.people.map(personRow).join('')+btn('Add new contact','new',c.id,'quiet')+'</section></div>'+
- '<div><section class="panel"><div class="split"><h2>Brand for Demand</h2>'+tag(c.fit,c.fit==='High fit'?'good':'')+'</div>'+
+ '<div>'+onboardingPanel(c)+'<section class="panel"><div class="split"><h2>Brand for Demand</h2>'+tag(c.fit,c.fit==='High fit'?'good':'')+'</div>'+
  (r?'<div class="stack"><b>'+score(r)+'</b><small>'+day(r.date)+'</small>'+comparison(c)+pillars.map(([title],i)=>{
  const a=r.checks.slice(i*3,i*3+3);
  return '<div class="split"><span>'+title+'</span><span class="marks" role="img" aria-label="'+countYes(a)+' of 3 in place">'+a.map(x=>'<i title="'+marks[x]+'" class="'+x+'"></i>').join('')+'</span></div>'
@@ -114,7 +129,7 @@ function companyDialog(item){
  const c=item?companyData(item):{autoStage:'Interest'};
  dialog(item?'Edit company':'Add company',input('name','Company name',c.name,'required maxlength="120"')+
  select('stage','Relationship stage',{'':'Automatic · '+c.autoStage,...options(db.stages)},c.stage)+
- select('source','Lead source',{'':'Automatic · '+(c.first?.channel||'Unknown'),...options(db.sources)},c.source)+
+ select('source','Lead source',{'':'Automatic · '+(c.onboardings?.at(-1)?.data.source||c.first?.channel||'Unknown'),...options(db.sources)},c.source)+
  input('detail','Referrer, event or campaign',c.detail,'maxlength="120"')+
  input('industry','Industry',c.industry||c.intake?.industry,'maxlength="120"')+input('site','Website',c.site||c.people?.find(p=>p.site)?.site,'maxlength="250"')+
  '<label>Private notes<textarea name="notes" maxlength="2000">'+esc(c.notes)+'</textarea></label>','Save company',async data=>{
@@ -138,7 +153,7 @@ function reviewDialog(c){
  '<details><summary>Demand & capacity</summary>'+
  input('buyer','Who pays for your product or service today?',r?.buyer,'maxlength="180"')+
  select('demand','What evidence shows people want what you sell?',options(db.demand),r?.demand)+
- input('acquisition','Where did those customers come from?',r?.acquisition,'maxlength="120"')+
+ input('acquisition','Where did those customers come from?',r?.acquisition||data.intake?.acquisition,'maxlength="120"')+
  input('alternatives','Who do customers compare you with, and why do they choose you?',r?.alternatives,'maxlength="240"')+
  select('capacity','Capacity to serve more customers',options(db.capacity),r?.capacity)+
  input('constraint','If demand doubled tomorrow, what would limit delivery?',r?.constraint,'maxlength="180"')+'</details>'+
