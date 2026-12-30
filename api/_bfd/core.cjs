@@ -53,7 +53,12 @@ async function storage(){
   }
  }
  return {db,commit,lockRequest:async(id,fn)=>{const r=byId(db,id);return fn(r,async next=>{Object.assign(r,next);
-   if(r.payment){const person=db.people.find(x=>x.items.includes(r));if(person)person.stage='Active'}
+   if(r.payment){
+    const person=db.people.find(x=>x.items.includes(r));if(person)person.stage='Active';
+    if(person?.email===r.email&&r.type==='advisory'&&r.product.id==='advisory'&&r.payment.subscription&&!sessionAccess(db,r.email)){
+     (db.sessionAccess??=[]).push({email:r.email,name:r.name,subscription:r.payment.subscription});
+    }
+   }
    await commit()})},
  lockProduct:async(id,fn)=>{const old=db.products.find(x=>x.id===id);return fn(old,async next=>{if(old)Object.assign(old,next);else db.products.push(next);await commit()})}};
 }

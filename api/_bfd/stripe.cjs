@@ -15,6 +15,29 @@ function validate(p){
   requireThat(p&&textId(p.id)&&['advisory','audit'].includes(p.flow)&&['month','once'].includes(p.interval)&&
     typeof p.name==='string'&&p.name.trim()&&p.name.length<=60&&Number.isSafeInteger(p.amount)&&p.amount>=50&&p.amount<=99999999,'Invalid product');
 }
+function completed(r){
+ return r.type==='audit'&&r.product?.id==='audit'&&r.approvedBy===owner&&r.status==='approved'&&!r.sample&&!r.cancelled&&!r.deniedAt&&
+  r.payment?.status==='paid'&&r.payment.amount===50000&&r.payment.currency==='usd'&&r.payment.sessionId&&r.end<=Date.now()&&r.auditCompletedAt>=r.end&&r.auditCompletedAt<=Date.now();
+}
+function eligibleAudit(db,r){
+ if(!db||r.product?.id!=='advisory'||r.product.product!==catalog[1].product||r.product.amount!==250000||r.product.interval!=='month')return;
+ const rows=db.people.flatMap(p=>p.items).filter(x=>x.email===r.email&&!x.sample);
+ if(rows.some(x=>x.id!==r.id&&x.product?.id==='advisory'&&(x.payment||x.creditAuditId)))return;
+ return rows.find(x=>completed(x)&&(!r.creditAuditId||r.creditAuditId===x.id));
+}
+function total(db,r){
+ if(!r.credit&&!r.creditAuditId)return r.product.amount;
+ requireThat(r.credit===50000&&r.creditAuditId&&eligibleAudit(db,r)?.id===r.creditAuditId,'Check the completed audit credit');
+ return r.product.amount-r.credit;
+}
+async function activeAccess(db,access,stripe){
+ const r=db.people.find(p=>p.email===access.email)?.items.find(x=>x.email===access.email&&x.type==='advisory'&&x.payment?.subscription===access.subscription);
+ if(!r||!access.subscription||r.cancelled||r.deniedAt||r.payment.status!=='paid')return false;
+ try{
+  const sub=await stripe.subscriptions.retrieve(access.subscription);
+  return sub.id===access.subscription&&sub.livemode&&sub.status==='active'&&sub.metadata?.bfd_request===r.id&&asId(sub.customer)===r.payment.customer&&asId(sub.items?.data?.[0]?.price)===r.product.price;
+ }catch{return false}
+}
 function approved(r){
   requireThat(r&&textId(r.id)&&!r.sample&&!r.cancelled&&!r.deniedAt&&!r.payment&&r.approvedBy===owner&&
    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email)&&r.type===r.product?.flow,'Advisor approval required');
@@ -25,7 +48,7 @@ function approved(r){
       at(r.interviewCompletedAt)&&r.interviewCompletedAt>=r.interview.end&&at(r.acceptedAt)&&r.acceptedAt>=r.interviewCompletedAt,
       'Complete the interview and accept the application first');
   }else{
-    requireThat(r.status==='approved'&&at(r.approvedAt)&&r.requestedStart===r.start&&Number.isSafeInteger(r.start)&&r.start>r.approvedAt,'Approve the audit first');
+    requireThat(r.status==='authorized'&&r.applicationId&&at(r.approvedAt)&&!r.start||r.status==='approved'&&at(r.approvedAt)&&r.requestedStart===r.start&&Number.isSafeInteger(r.start)&&r.start>r.approvedAt,'Approve the audit first');
   }
 }
 function verifyPrice(price,p,live,active=true){
@@ -92,17 +115,17 @@ function integration({stripe,store,requireAdvisor,live=false,webhookSecret,retur
     requireThat(textId(id),'Invalid request');
     return store.lockRequest(id,async(r,save)=>{
       approved(r);requireThat(id===r.id,'Wrong request');
-      const p=r.product;
+      const p=r.product,due=total(store.db,r);
       if(consent){
-        requireThat(r.email===consent.email&&p.price===consent.price&&p.amount===consent.amount&&p.interval===consent.interval,'Offer changed');
+        requireThat(r.email===consent.email&&p.price===consent.price&&p.amount===consent.amount&&p.interval===consent.interval&&(!r.credit||consent.firstPayment===due&&consent.credit===r.credit),'Offer changed');
         if(!r.memberConsent)await save({...r,memberConsent:consent});
       }
-      if(r.type==='audit')requireThat(r.start>Date.now(),'Requested time is past');
+      if(r.type==='audit'&&r.status!=='authorized')requireThat(r.start>Date.now(),'Requested time is past');
       verifyPrice(await stripe.prices.retrieve(p.price),p,live);
       let attempt=1;
       if(r.session){
         const existing=await stripe.checkout.sessions.retrieve(r.session.id);
-        requireThat(existing.livemode===live&&existing.client_reference_id===id&&existing.id===r.session.id&&existing.mode===mode(p)&&existing.metadata?.bfd_price===p.price,'Wrong session');
+        requireThat(existing.livemode===live&&existing.client_reference_id===id&&existing.id===r.session.id&&existing.mode===mode(p)&&existing.amount_total===due&&existing.metadata?.bfd_price===p.price,'Wrong session');
         if(existing.status==='open'&&existing.url)return existing.url;
         requireThat(existing.status==='expired'&&existing.payment_status==='unpaid','Payment already completed or processing');
         attempt=r.session.attempt+1;
@@ -117,13 +140,14 @@ function integration({stripe,store,requireAdvisor,live=false,webhookSecret,retur
         if(!saved.deleted&&saved.livemode===live&&saved.email?.toLowerCase()===r.email)customer=saved.id;
       }
       const data={
+        ...(r.credit?{discounts:[{coupon:'gv5mK097'}]}:{}),
         mode:mode(p),payment_method_types:['card'],line_items:[{price:p.price,quantity:1}],
         client_reference_id:id,...(customer?{customer}:{customer_email:r.email,...(p.interval==='once'?{customer_creation:'always'}:{})}),
         success_url:url.href,cancel_url:url.origin+'/workspace?tab=billing',metadata,
         ...(p.interval==='month'?{subscription_data:{metadata}}:{payment_intent_data:{metadata}})
       };
       const s=await stripe.checkout.sessions.create(data,idKey(id,attempt,'checkout'));
-      requireThat(s.status==='open'&&s.livemode===live&&s.url&&s.client_reference_id===id&&s.amount_total===p.amount&&s.currency==='usd'&&s.mode===mode(p),'Unexpected Checkout response');
+      requireThat(s.status==='open'&&s.livemode===live&&s.url&&s.client_reference_id===id&&s.amount_total===due&&s.currency==='usd'&&s.mode===mode(p),'Unexpected Checkout response');
       await save({...r,session:{id:s.id,attempt,price:p.price,expires:s.expires_at}});
       return s.url;
     });
@@ -140,17 +164,17 @@ function integration({stripe,store,requireAdvisor,live=false,webhookSecret,retur
       requireThat(r&&r.id===id&&r.session?.id===incoming.id,'Unrecognized session');
       if(r.payment?.sessionId===incoming.id)return {duplicate:true};
       approved(r);
-      const p=r.product;
+      const p=r.product,due=total(store.db,r);
       const s=await stripe.checkout.sessions.retrieve(incoming.id,{expand:['line_items']});
       const list=s.line_items,line=list?.data?.[0];
       requireThat(s.id===incoming.id&&s.livemode===live&&s.status==='complete'&&s.payment_status==='paid'&&s.client_reference_id===id&&
         s.metadata?.bfd_request===r.id&&s.metadata?.bfd_price===p.price&&r.session.price===p.price&&s.metadata.bfd_service===p.flow&&
         (s.customer_email||s.customer_details?.email)?.toLowerCase()===r.email.toLowerCase()&&
-        (!s.customer_details?.email||s.customer_details.email.toLowerCase()===r.email.toLowerCase())&&s.mode===mode(p)&&s.amount_total===p.amount&&s.currency==='usd'&&
-        list.data.length===1&&!list.has_more&&line.quantity===1&&line.amount_total===p.amount&&
+        (!s.customer_details?.email||s.customer_details.email.toLowerCase()===r.email.toLowerCase())&&s.mode===mode(p)&&s.amount_total===due&&s.currency==='usd'&&
+        list.data.length===1&&!list.has_more&&line.quantity===1&&line.amount_total===due&&
         (p.interval==='month'?asId(s.subscription):asId(s.payment_intent)),'Unverified payment');
       verifyPrice(line.price,p,live,false);
-      const payment={status:'paid',currency:'usd',amount:p.amount,reservationId:id,sessionId:s.id,eventId:event.id,
+      const payment={status:'paid',currency:'usd',amount:due,reservationId:id,sessionId:s.id,eventId:event.id,
         customer:asId(s.customer)||null,subscription:asId(s.subscription)||null,paymentIntent:asId(s.payment_intent)||null,at:Date.now()};
       await save({...r,payment,delivery:"sent",...(r.type==='advisory'?{phase:'paid'}:{})});
       return {paid:true,id};
@@ -172,5 +196,5 @@ function production(options,env=process.env){
   return integration({...options,live:true,stripe:new Stripe(env.BFD_STRIPE_SECRET_KEY,{maxNetworkRetries:2}),
     webhookSecret:env.BFD_STRIPE_WEBHOOK_SECRET,returnUrl:'https://app.neilcreative.com/workspace?return=checkout'});
 }
-module.exports={account,owner,catalog,production,integration,newId:()=>randomBytes(16).toString('hex')};
+module.exports={activeAccess,eligibleAudit,completed,account,owner,catalog,production,integration,newId:()=>randomBytes(16).toString('hex')};
 

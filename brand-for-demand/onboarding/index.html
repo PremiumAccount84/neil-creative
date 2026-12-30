@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="same-origin">
 <meta name="theme-color" content="#faf5eb">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
-<title>Business profile · Brand for Demand</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'">
+<title>Application · Brand for Demand</title>
 <link rel="stylesheet" href="/brand-for-demand/onboarding/form.css">
 <script defer src="/brand-for-demand/source.js"></script>
 <script defer src="/brand-for-demand/booking/postal.js"></script>
@@ -15,11 +15,11 @@
 <script defer src="/brand-for-demand/onboarding/form.js"></script>
 </head>
 <body>
-<header><a href="/brand-for-demand">Brand for Demand</a><span>Neil Creative</span></header>
+<header><a href="/brand-for-demand">Brand for Demand</a><a href="/login" id="accountLink">Log in</a></header>
 <main>
-<form id="business">
+<form id="business" method="post">
 <section id="question"><p role="status">Loading your questions…</p></section>
-<footer><div role="alert" id="error"></div><div class="actions"><button type="button" id="back">Back</button><button type="submit" id="next">Continue</button></div></footer>
+<footer><div role="alert" id="error"></div><div class="actions"><button type="button" id="back" hidden>Back</button><button type="submit" id="next">Continue</button></div></footer>
 </form>
 <noscript>Please enable JavaScript to complete your business profile.</noscript>
 </main>

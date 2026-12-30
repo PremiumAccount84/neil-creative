@@ -77,10 +77,11 @@ function build(db,orders,sources,issues){
    if(r.payment&&r.id&&r.email===person.email){
     (p.deliverables??=[]).push({id:r.id,name:r.product.name,resource:r.resource||'',at:r.created});
    }
-   if(r.id&&r.email===person.email&&(r.inquiry||['audit','advisory'].includes(r.type))&&!r.sample)p.workspace=true;
+   if(r.id&&r.email===person.email&&(r.application||r.inquiry||['audit','advisory'].includes(r.type))&&!r.sample)p.workspace=true;
    const label=r.product?.name||'Service inquiry';
    p.site=p.site||r.site||'';p.company=p.company||r.company||'';p.phone=p.phone||r.phone||'';
-   if(r.profileAt)event(p,'Business profile submitted',r.profileAt);
+   if(r.application?.decidedAt)event(p,'Application · '+r.application.state,r.application.decidedAt);
+   if(r.profileAt)event(p,'Application submitted',r.profileAt);
    event(p,label+' · '+(r.phase||r.status||'Added'),r.created);
    for(const [k,v] of [['approvedAt','Approved'],['acceptedAt','Accepted'],['deniedAt','Declined'],['invitedAt','Interview invitation'],['interviewCompletedAt','Interview complete']])event(p,v+' · '+label,r[k]);
    const session=txSession.get(r.session?.id||r.payment?.sessionId);
@@ -89,8 +90,8 @@ function build(db,orders,sources,issues){
     const sub=r.payment?.subscription||id(session?.subscription);
     if(!sub||!plans.some(x=>x.id===sub))p.services.push({name:label,status:sub?'Subscription recorded':'Purchased',amount:r.product?.amount,interval:r.product?.interval,sub});
     if(r.payment&&!session)pending.push([p,{id:r.payment.sessionId||r.id,intent:r.payment.paymentIntent,amount:r.payment.amount,at:r.payment.at,label,currency:'usd',status:'Paid'}])
-   }else if(r.id&&!r.cancelled&&!r.deniedAt&&r.approvedBy&&((r.status==='approved'&&r.start>Date.now())||r.phase==='payment')&&(!session||session.payment_status==='unpaid'&&session.status!=='complete')){
-    p.due.push({type:'booking',id:r.id,label,amount:r.product.amount,currency:'usd',email:r.email,interval:r.product.interval})
+   }else if(r.id&&!r.cancelled&&!r.deniedAt&&r.approvedBy&&(r.status==='authorized'||(r.status==='approved'&&r.start>Date.now())||r.phase==='payment')&&(!session||session.payment_status==='unpaid'&&session.status!=='complete')){
+    p.due.push({type:'booking',id:r.id,label,amount:r.product.amount-(r.credit||0),currency:'usd',email:r.email,interval:r.product.interval})
    }
   }
  }
@@ -180,13 +181,13 @@ function build(db,orders,sources,issues){
   p.canSchedule=!!core.sessionAccess(db,p.email);
 
   const extra=(db.officeContacts||[]).find(x=>x.ref===p.ref);
-  if(extra){p.phone=extra.phone;p.company=extra.company;event(p,'Contact updated',extra.at)}
+  if(extra){p.phone=extra.phone||p.phone;p.company=extra.company||p.company;event(p,'Contact updated',extra.at)}
   for(const h of db.officeReminders||[])if(h.ref===p.ref)event(p,h.sent?'Payment reminder sent':'Reminder delivery unconfirmed',h.at);
   for(const d of p.due)d.last=(db.officeReminders||[]).find(h=>h.id===d.id)?.at;
   p.activity.sort((a,b)=>b.at-a.at)
  }
- const requests=(db.clientMeetings||[]).filter(m=>m.status==='pending'||m.delivery==='pending').length+core.items(db).filter(r=>!r.cancelled&&!r.deniedAt&&!r.payment&&
-    (r.status==='pending'||['applied','interviewed'].includes(r.phase)||r.phase==='scheduled'&&r.interview?.end<=Date.now())).length;
+ const requests=core.items(db).filter(r=>r.product?.id==='audit'&&r.status==='approved'&&r.payment?.status==='paid'&&r.end<=Date.now()&&!r.cancelled&&!r.sample&&!r.auditCompletedAt).length+(db.clientMeetings||[]).filter(m=>m.status==='pending'||m.delivery==='pending').length+core.items(db).filter(r=>!r.cancelled&&!r.deniedAt&&!r.payment&&
+    (r.application?.state==='pending'||r.status==='pending'||['applied','interviewed'].includes(r.phase)||r.phase==='scheduled'&&r.interview?.end<=Date.now())).length;
  const upcoming=core.items(db).concat(db.clientMeetings||[]).filter(r=>!r.cancelled&&!r.deniedAt).map(r=>({at:r.interview?.start||r.start,label:r.interview?'Interview':r.product?.name,name:r.name})).filter(x=>x.at>Date.now()).sort((a,b)=>a.at-b.at).slice(0,3);
  return {...crm.directory(db,[...clients.values()]),requests,upcoming,published:!!db.published,clients:[...clients.values()],ledger:ledger.sort((a,b)=>b.at-a.at),products:db.products.map(({id,name,amount,flow,interval,revision,active,product})=>({id,name,amount,flow,interval,revision,active,product})),version:db.version,issues:[...issues],at:Date.now()}
 }
@@ -233,8 +234,8 @@ async function remind(store,stripe,auth,b){
   email=inv.customer_email;amount=inv.amount_remaining;currency=inv.currency;label=inv.number||'your invoice';
   url=safeLink(inv.hosted_invoice_url,'invoice.stripe.com')
  }else if(b.type==='booking'){
-  const r=core.byId(db,b.id);email=r.email;amount=r.product.amount;label=r.product.name;monthly=r.product.interval==='month';verify();
-  guard(!r.payment&&r.approvedBy===core.owner&&!r.cancelled&&!r.deniedAt&&((r.status==='approved'&&r.start>Date.now())||r.phase==='payment'),'Payment is no longer pending.',409);
+  const r=core.byId(db,b.id);email=r.email;amount=r.product.amount-(r.credit||0);label=r.product.name;monthly=r.product.interval==='month';verify();
+  guard(!r.payment&&r.approvedBy===core.owner&&!r.cancelled&&!r.deniedAt&&(r.status==='authorized'||(r.status==='approved'&&r.start>Date.now())||r.phase==='payment'),'Payment is no longer pending.',409);
   url='https://app.neilcreative.com/workspace?tab=billing'
  }else if(b.type==='order'){
   const order=(await readOrders()).find(o=>o.id===b.id);

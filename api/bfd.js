@@ -3,7 +3,7 @@ const {S,owner,newId,site,adminPath,bookPath,items,byId,storage,guard,digest,aut
 const crm=require('./_bfd/companies.cjs');
 const submissions=require('./_bfd/submissions.cjs');
 const env=process.env;
-const {production}=require('./_bfd/stripe.cjs');
+const {production,eligibleAudit,activeAccess,completed}=require('./_bfd/stripe.cjs');
 const billing=store=>production({store,requireAdvisor:async actor=>actor});
 const configured=()=>!!(env.BFD_STRIPE_SECRET_KEY&&env.BFD_STRIPE_WEBHOOK_SECRET);
 async function paymentReady(store){
@@ -38,11 +38,16 @@ async function deliver(store,r,g,auth){
  if(r.status==='approved'||r.phase==='scheduled'){
   if(!r.eventCreated){await g.event(r);r.eventCreated=true;await commit()}
  }
- if(r.phase==='invited'){
+ if(r.application){
+  const note={held:'You’re on the waitlist. I’ll be in touch when a spot opens.',declined:'Thank you for applying. I’m unable to move forward at this time.',recommendAudit:'I recommend starting with the $500 Brand Audit. Reply to discuss the next step.',recommendAdvisory:'I recommend Executive Advisory at $2,500 per month. Reply to discuss the next step.'};
+  await send('Your Brand for Demand application',note[r.application.state]+'\n\n'+recipientLink(r));
+ }else if(r.status==='authorized'&&!r.payment){
+  await send('Your Brand Audit is approved','Sign in to pay $500 once, then choose a time for your audit.\n\n'+recipientLink(r));
+ }else if(r.phase==='invited'){
   await send('Your Brand for Demand interview','I’d like to hear more about your business. Sign in with this email address to choose a free 30-minute interview in your portal.\n\n'+recipientLink(r));
  }else if((r.phase==='payment'||r.status==='approved')&&!r.payment){
   const url='https://app.neilcreative.com/workspace';
-  const price=(r.product.amount/100).toLocaleString('en-US',{style:'currency',currency:'USD'});
+  const price=r.credit?'$2,000 for your first month after your $500 Brand Audit credit, then $2,500':(r.product.amount/100).toLocaleString('en-US',{style:'currency',currency:'USD'});
   const when=r.type==='audit'?new Date(r.start).toLocaleString('en-US',{timeZone:S.zone,dateStyle:'full',timeStyle:'short'})+' Eastern time':'';
   await send(r.type==='audit'?'Your booking has been approved':'Your application has been approved',
     (when?'Your session is confirmed for '+when+'. Your calendar invitation includes a Google Meet link.':'I’d love to work with you. You’re accepted.')+
@@ -102,7 +107,8 @@ async function perform(req,res){
  }
  if(req.method==='GET'){
   const review=q.has('review')&&!!auth;
-  if((!review&&!db.published)||!db.grant)return send({open:false});
+  if(!review)return send(db.published?{open:false,apply:true}:{open:false});
+  if(!db.grant)return send({open:false});
   if(q.has('review')&&!auth)return send({open:false});
   const g=await google(db),grid=await g.grid();
   return send({open:true,review,now:Date.now(),length:db.settings.length,window:db.settings.window,products:db.products.filter(p=>p.active).map(pub),times:starts(db,grid)});
@@ -113,8 +119,7 @@ async function perform(req,res){
  guard(b&&typeof b.action==='string');
  const ip=req.headers['x-vercel-forwarded-for']||req.headers['x-real-ip']||'unknown';
  if(b.action==='onboard'){
-  await require('./_bfd/onboarding.cjs').onboard(store,b,ip);
-  return send({ok:true});
+  return send({error:'Sign in to your portal to apply.'},403);
  }
  if(b.action==='waitlist'){
   const r=submissions.waitlist(db,b,ip);
@@ -130,19 +135,16 @@ async function perform(req,res){
   return send({ok:true});
  }
  if(b.action==='submit'){
-  const review=b.review===true;
-  if(review)guard(auth,'Sign in to test this form.',401);
-  else guard(db.published&&configured(),'Bookings are temporarily closed.',409);
+  if(b.review!==true)return send({error:'Apply through your portal.'},403);
+  guard(auth,'Sign in to test this form.',401);
   const g=await google(db),grid=await g.grid();
-  if(review&&db.products.find(p=>p.id===b.product)?.flow==='audit')guard(starts(db,grid).includes(b.time),'Please select another available time.',409);
-  const r=submit(review?{...db,people:[],rates:[]}:db,b,grid,ip);
-  if(review)return send({ok:true,review:true});
-  if(r){crm.capture(r,b);await submissions.capture(store,r,g)}
-  return send({ok:true});
+  if(db.products.find(p=>p.id===b.product)?.flow==='audit')guard(starts(db,grid).includes(b.time),'Please select another available time.',409);
+  submit({...db,people:[],rates:[]},b,grid,ip);
+  return send({ok:true,review:true});
  }
  if(['invitation','schedule'].includes(b.action)){
   const r=byId(db,b.id);
-  guard(r.phase==='invited'&&r.invite&&r.invite===b.token,'This invitation is no longer active.',410);
+  guard(!r.applicationId&&r.phase==='invited'&&r.invite&&r.invite===b.token,'This invitation is no longer active.',410);
   const g=await google(db),grid=await g.grid(),times=starts(db,grid,true);
   if(b.action==='invitation')return send({times,product:pub(r.product),now:Date.now()});
   guard(times.includes(b.time),'Choose a new time. This time is unavailable.',409);
@@ -171,7 +173,9 @@ async function perform(req,res){
    guard(r.status==='pending','This request was already reviewed.',409)
    if(b.action==='confirmSession'){
     const s=schedules(db).client
-    guard(sessionAccess(db,r.email)&&r.length===s.length&&starts(db,await g.grid(),'client').includes(r.requestedStart),'Access or availability changed. Decline this request and ask for a new time.',409)
+    const access=sessionAccess(db,r.email);
+    if(access?.subscription)guard(await activeAccess(db,access,new (require('stripe'))(env.BFD_STRIPE_SECRET_KEY)),'Check the active subscription before confirming.',409);
+    guard(access&&r.length===s.length&&starts(db,await g.grid(),'client').includes(r.requestedStart),'Access or availability changed. Decline this request and ask for a new time.',409)
     Object.assign(r,{status:'approved',start:r.requestedStart,end:r.requestedStart+r.length*S.minute,buffer:s.buffer})
    }else r.status='declined'
    r.delivery='pending';await commit()
@@ -214,17 +218,33 @@ async function perform(req,res){
   if(op.action==='restore')guard(!db.products.some(p=>p.active&&p.name.toLowerCase()===old.name.toLowerCase()),'Rename the active product first.');
   await billing(store).productChange(auth,op);return send({ok:true});
  }
- const r=byId(db,b.id),now=Date.now();
+ let r=byId(db,b.id);
+ const now=Date.now();
+ if(b.action==='auditComplete'){
+  guard(!r.auditCompletedAt&&completed({...r,auditCompletedAt:now}),'Confirm payment and wait until the audit ends.',409);
+  r.auditCompletedAt=now;
+  const pending=items(db).find(x=>x.email===r.email&&x.phase==='payment'&&eligibleAudit(db,x)&&!x.credit);
+  if(pending){
+   guard(!pending.session,'Check the outstanding Stripe session before confirming this audit.',409);
+   pending.creditAuditId=r.id;pending.credit=50000;
+  }
+  await commit();return send({ok:true});
+ }
  if(b.action==='complete'){
   guard(r.phase==='scheduled'&&r.interview.end<=now,'Wait until the interview has ended.',409);
   r.phase='interviewed';r.interviewCompletedAt=now;await commit();return send({ok:true});
  }
- if(b.action==='retry'){
-  guard(['invited','payment','scheduled','declined','screenedOut'].includes(r.phase)||['approved','declined'].includes(r.status));guard(!r.payment);
+ if(b.action==='decide'){
+  r=require('./_bfd/onboarding.cjs').decide(db,r,b.decision);
+ }else if(b.action==='retry'){
+  guard(r.application&&r.delivery==='pending'&&!r.application.childId||['invited','payment','scheduled','declined','screenedOut'].includes(r.phase)||['authorized','approved','declined'].includes(r.status));
+  guard(!r.payment||r.status==='approved'&&r.delivery==='pending');
  }else if(b.action==='invite'){
   guard(r.phase==='applied');r.invite=newId()+newId();r.phase='invited';r.invitedAt=now;
  }else if(b.action==='accept'){
   guard(r.phase==='interviewed'&&r.interviewCompletedAt&&r.interview.end<=now&&!r.session);
+  const audit=eligibleAudit(db,r);
+  if(audit){r.creditAuditId=audit.id;r.credit=50000}
   r.acceptedAt=now;r.approvedBy=owner;r.phase='payment';
  }else if(b.action==='deny'){
   if(r.status==='pending')r.status='declined';
@@ -236,7 +256,7 @@ async function perform(req,res){
   Object.assign(r,{approvedAt:now,approvedBy:owner,buffer:db.settings.buffer,status:'approved',start:r.requestedStart,end:r.requestedStart+r.length*S.minute});
  }else guard(false);
  const person=db.people.find(p=>p.items.includes(r));
- if(person&&['New','In review'].includes(person.stage))person.stage=r.deniedAt?'Closed':'In review';
+ if(!r.application&&person&&['New','In review'].includes(person.stage))person.stage=r.deniedAt?'Closed':'In review';
  r.delivery='pending';await commit();
  try{await deliver(store,r,await google(db),auth);return send({ok:true,sent:true})}
  catch(e){console.error('Delivery incomplete',e.name,e.providerStatus||e.type||'');return send({ok:true,sent:false})}

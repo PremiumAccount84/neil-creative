@@ -48,16 +48,20 @@ const failure=message=>page('home','<section><p>'+esc(message)+'</p>'+href('/wor
 // Contact edits must never transfer access to a different email.
 function records(db,email){
  if(!email||email===core.owner)return []
- return (db.people||[]).flatMap(p=>p.email===email?p.items.filter(r=>r.email===email&&r.id&&!r.sample&&(r.inquiry||['audit','advisory'].includes(r.type))):[]).sort((a,b)=>b.created-a.created)
+ return (db.people||[]).flatMap(p=>p.email===email?p.items.filter(r=>r.email===email&&r.id&&!r.sample&&(r.application||r.inquiry||['audit','advisory'].includes(r.type))):[]).sort((a,b)=>b.created-a.created)
 }
 function due(r){
- return !r.payment&&!r.cancelled&&!r.deniedAt&&r.approvedBy===core.owner&&(r.type==='audit'?r.status==='approved'&&r.start>Date.now():r.type==='advisory'&&r.phase==='payment')
+ return !r.payment&&!r.cancelled&&!r.deniedAt&&r.approvedBy===core.owner&&(r.type==='audit'?r.status==='authorized'&&!!r.applicationId||r.status==='approved'&&r.start>Date.now():r.type==='advisory'&&r.phase==='payment')
 }
+const paidAudit=r=>r?.type==='audit'&&r.applicationId&&r.approvedBy===core.owner&&r.status==='authorized'&&r.payment?.status==='paid'&&r.payment.amount===50000&&!r.cancelled&&!r.deniedAt
 function state(r){
+ if(r.application)return ({draft:r.application.revision?'In progress':'Not started',pending:'Under review',held:'On the waitlist',declined:'Not accepted',audit:'Audit approved',advisory:'Interview invited',recommendAudit:'Brand Audit recommended',recommendAdvisory:'Executive Advisory recommended'})[r.application.state]
+ if(paidAudit(r))return 'Choose a time'
+ if(r.applicationId&&r.deniedAt)return 'Not accepted'
  if(r.cancelled||r.deniedAt||['screenedOut','declined'].includes(r.phase)||r.status==='declined')return 'Closed'
  if(r.payment){
   if(r.payment.subscription)return ({active:'Active',trialing:'Trial',past_due:'Payment due',canceled:'Ended',unpaid:'Payment due',paused:'Paused'})[r.plan?.status]||'Check billing'
-  return r.end&&r.end<Date.now()?'Completed':'Paid'
+  return r.auditCompletedAt?'Completed':r.end&&r.end<Date.now()?'Awaiting completion':'Paid'
  }
  if(due(r))return 'Ready to pay'
  if(r.phase==='invited')return 'Choose a time'
@@ -82,23 +86,35 @@ async function hydrate(r,stripe){
   if(after)r.partial=true
  }catch{r.partial=true}
 }
+function applicationCard(r,preview,tab){
+ const a=r.application
+ const note=({draft:'You’re on the waitlist. Your progress is saved each time you continue.',pending:'We’ll email you when there’s a decision. Check back here anytime.',held:'We’ll contact you when a spot opens.',declined:'Thank you for applying. We’re unable to move forward at this time.',recommendAudit:'We recommend the $500 Brand Audit. Contact us to discuss the next step.',recommendAdvisory:'We recommend Executive Advisory. Contact us to discuss the next step.'})[a.state]
+ const action=a.state==='draft'&&!preview?href('/brand-for-demand/onboarding?draft='+r.id,a.revision?'Continue application':'Start application'):a.state.startsWith('recommend')?help:''
+ return '<section class="'+(tab==='home'?'hero':'')+'"><small>Application status</small><h2>'+esc(state(r))+'</h2><p>'+esc(a.preference)+'</p><p>'+esc(note)+'</p>'+line(a.state==='draft'?'Last saved':'Submitted',date(a.at))+action+'</section>'
+}
 function card(r,preview,tab){
+ if(r.application)return applicationCard(r,preview,tab)
  const title=esc(r.product.name),status=state(r),monthly=r.product.interval==='month'
  const price=r.inquiry?'Custom scope':money(r.product.amount)+(monthly?' / month':' one time')
  let html='<div class="top"><h2>'+title+'</h2><span class="pill">'+status+'</span></div><p>'+price+'</p>'
+ if(r.credit)html+='<p><b>$500 Brand Audit credit · $2,000 for the first month, then $2,500 monthly.</b></p>'
+ if(r.status==='authorized')html+='<p>Audit approved. '+(r.payment?'Your payment is confirmed. Choose your audit time.':'After payment, choose an available audit time here.')+'</p>'
+ if(r.auditCompletedAt&&!preview&&r.offerUpgrade)html+='<p>Interested in Executive Advisory? Your completed audit qualifies for a $500 credit toward your first month, subject to approval.</p>'+help
  const meeting=r.interview||r,at=meeting.start||r.requestedStart
- if(status!=='Closed'&&at)html+=line(r.interview?'Interview':r.status==='approved'?'Session':'Requested',date(at,true))
- if(status==='In review')html+='<p>We’ll email you when your request has been reviewed.</p>'
+ if(status==='Not accepted')html+='<p>Thank you for applying. We’re unable to move forward at this time.</p>'
+ if(status!=='Closed'&&status!=='Not accepted'&&at)html+=line(r.interview?'Interview':r.status==='approved'?'Session':'Requested',date(at,true))
+ if(r.phase==='interviewed')html+='<p>Interview complete. We’ll email you when there’s a final decision.</p>'
+ else if(status==='In review')html+='<p>We’ll email you when your request has been reviewed.</p>'
  if(status==='Inquiry received')html+='<p>We’ll follow up to confirm scope and pricing.</p>'
  if(status==='New time needed')html+='<p>Contact us to arrange a new time.</p>'+help
- if(status==='Choose a time'&&!preview)html+=href('/workspace?interview='+r.id,'Schedule a free interview')
+ if(status==='Choose a time'&&!preview)html+=href('/workspace?interview='+r.id,paidAudit(r)?'Schedule my audit':'Schedule a free interview')
  if((r.payment||r.phase==='scheduled')&&status!=='Closed'&&meeting.end>Date.now()&&safe(r.meeting,'meet.google.com')&&!preview)html+=href(r.meeting,'Open Google Meet')
  if(due(r)&&!preview){
   if(tab!=='billing')html+=href('/workspace?tab=billing#r'+r.id,'Review and pay')
   else{
    const agreement=monthly?'I agree to the monthly price and automatic renewal each month until I cancel.':'I agree to the service and one-time price shown above.'
    html+='<p>'+(monthly?'Your first payment is due today. To stop renewal, contact Neil Creative before your next payment.':'Payment is due today for the approved session.')+'</p>'+help+
-   post('pay',r,hidden('price',r.product.price)+'<label><input type="checkbox" name="agree" value="yes" role="switch" required>'+agreement+'</label><button>Continue to Stripe · '+money(r.product.amount)+'</button>')
+   post('pay',r,hidden('price',r.product.price)+hidden('total',r.product.amount-(r.credit||0))+'<label><input type="checkbox" name="agree" value="yes" role="switch" required>'+agreement+'</label><button>Continue to Stripe · '+money(r.product.amount-(r.credit||0))+'</button>')
   }
  }
  if(r.payment){
@@ -124,10 +140,12 @@ function sessionCard(row){
     (row.status==='approved'&&safe(row.meeting,'meet.google.com')?href(row.meeting,'Open Google Meet'):'')+'</section>'
 }
 async function interview(store,r,body,send,go,access=null){
- guard(access||r?.phase==='invited'&&r.invite&&!r.deniedAt&&!r.cancelled,'That invitation is no longer active.',409)
+ const audit=paidAudit(r)
+ const kind=access?'client':audit?'audit':'interview'
+ guard(access||audit||r?.phase==='invited'&&r.invite&&!r.deniedAt&&!r.cancelled,'That invitation is no longer active.',409)
  const g=await core.google(store.db)
- const cfg=core.schedules(store.db)[access?'client':'interview']
- const slots=core.starts(store.db,await g.grid(),access?'client':'interview')
+ const cfg=core.schedules(store.db)[kind]
+ const slots=core.starts(store.db,await g.grid(),kind)
  if(body.action==='schedule'||body.action==='clientSession'){
   const start=Number(body.time)
   guard(slots.includes(start),'This time is no longer available. Choose another time.',409)
@@ -139,8 +157,14 @@ async function interview(store,r,body,send,go,access=null){
    try{await g.mail(core.owner,'Client session request','Review the requested time for '+access.email+' in your pipeline.\n'+core.site+'/admin/pipeline')}catch{console.warn('Session notification pending')}
    return go('/workspace')
   }
-  r.interview={start,end:start+30*S.minute,length:30,buffer:cfg.buffer,timezone:S.zone}
-  r.phase='scheduled';delete r.invite;r.delivery='pending'
+  if(audit){
+   guard(Number(body.length)===cfg.length,'Audit length changed. Please choose a time again.',409)
+   Object.assign(r,{start,requestedStart:start,status:'approved',length:cfg.length,end:start+cfg.length*S.minute,buffer:cfg.buffer})
+  }else{
+   r.interview={start,end:start+30*S.minute,length:30,buffer:cfg.buffer,timezone:S.zone}
+   r.phase='scheduled';delete r.invite
+  }
+  r.delivery='pending'
   await store.commit()
   try{await g.event(r);r.eventCreated=true;r.delivery='sent';r.sentAt=Date.now();await store.commit()}
   catch{console.warn('Calendar delivery pending')}
@@ -157,6 +181,7 @@ async function interview(store,r,body,send,go,access=null){
   const request=post('clientSession',{id:'client'},hidden('length',cfg.length)+choices+'<button>Request session</button>')
   return send(page('home','<section><h2>Client session</h2><p>'+cfg.length+' min · Eastern time · Google Meet</p><p>We’ll email you once your time is approved. No charge is made here.</p>'+(slots.length?request:'<p>No times are available.</p>'+help)+'</section>','','Choose a time'))
  }
+ if(audit)return send(page('home','<section><h2>Brand Audit</h2><p>'+cfg.length+' min · Eastern time · Google Meet</p>'+(slots.length?post('schedule',r,hidden('length',cfg.length)+choices+'<button>Confirm audit</button>'):'<p>No times available. Contact us to arrange a time.</p>'+help)+'</section>','','Choose a time'))
  return send(page('home','<section><h2>'+esc(r.product.name)+'</h2><p>Free 30-minute interview · Eastern time</p>'+(slots.length?post('schedule',r,choices+'<button>Confirm interview</button>'):'<p>No times available. Contact us to arrange a time.</p>'+help)+'</section>','','Choose a time'))
 }
 async function open(req,res,{send,go,q,body,client,secret,unlock}){
@@ -172,7 +197,10 @@ async function open(req,res,{send,go,q,body,client,secret,unlock}){
   email=db.people.find(p=>p.id===preview)?.email
  }
  const rows=records(db,email)
- const access=core.sessionAccess(db,email)
+ let access=core.sessionAccess(db,email)
+ if(access?.subscription&&!preview&&(!postRequest||body.action==='clientSession')){
+  if(!await stripeOps.activeAccess(db,access,client()))access=null
+ }
  const meetings=(db.clientMeetings||[]).filter(x=>x.email===email&&['pending','approved'].includes(x.status)&&(x.end||x.requestedStart)>Date.now())
  if(!rows.length&&!access&&!meetings.length)return preview?send(failure('No client workspace available.'),404):go('/login')
  if(!preview&&(!postRequest&&q.client==='1'||postRequest&&body.action==='clientSession')){
@@ -182,11 +210,21 @@ async function open(req,res,{send,go,q,body,client,secret,unlock}){
  const item=rows.find(r=>r.id===(postRequest?body.request:q.interview))
  if(postRequest){
   guard(req.headers.origin===portal.app&&item&&!preview,'Please sign in again.',403)
+  if(['readDraft','saveDraft','apply'].includes(body.action)){
+   res.setHeader('Content-Type','application/json; charset=utf-8')
+   try{
+    const result=await require('./onboarding.cjs').draft(store,item,body)
+    res.statusCode=200;return res.end(JSON.stringify(result))
+   }catch(e){
+    res.statusCode=e.safe?e.status:503
+    return res.end(JSON.stringify({error:e.safe?e.message:'Could not save. Please try again.'}))
+   }
+  }
   if(body.action==='pay'){
    const p=item.product
-   guard(body.agree==='yes'&&body.price===p.price&&due(item),'Review the latest price and accept the payment terms.',409)
+   guard(body.agree==='yes'&&body.price===p.price&&Number(body.total)===p.amount-(item.credit||0)&&due(item),'Review the latest price and accept the payment terms.',409)
    const billing=stripeOps.production({store,requireAdvisor:async()=>null})
-   const url=await billing.memberCheckout(email,item.id,{accepted:true,email,at:Date.now(),price:p.price,amount:p.amount,interval:p.interval,terms:'service-1'})
+   const url=await billing.memberCheckout(email,item.id,{accepted:true,email,at:Date.now(),price:p.price,amount:p.amount,firstPayment:p.amount-(item.credit||0),credit:item.credit||0,interval:p.interval,terms:'service-2'})
    guard(safe(url,'checkout.stripe.com'),'Checkout unavailable.',503)
    return go(url)
   }
@@ -208,27 +246,30 @@ async function open(req,res,{send,go,q,body,client,secret,unlock}){
  const p=db.people.find(p=>p.email===email)||access||meetings[0]
  let output=''
  if(tab==='profile'){
-  output='<section><h2>'+esc(p.name)+'</h2><p>'+esc(email)+'</p><p>Use this address to sign in. Contact us to update your details or request help.</p>'+help+'</section>'
+  output='<section><h2>'+esc(p.name)+'</h2><p>'+esc(email)+'</p>'+(rows.find(r=>r.phone)?.phone?line('Mobile',rows.find(r=>r.phone).phone):'')+'<p>Use this address to sign in. Contact us to update your details or request help.</p>'+help+'</section>'
  }else{
-  const list=rows.map(r=>({...r}))
+  const list=rows.filter(r=>!r.application).map(r=>({...r}))
+  const applications=rows.filter(r=>r.application&&!r.application.childId)
+  if(tab!=='billing')output+=applications.map(r=>card(r,preview,tab)).join('')
+  if(!list.some(r=>r.type==='advisory'&&!r.deniedAt))for(const r of list)if(r.auditCompletedAt)r.offerUpgrade=true
   const paid=list.filter(r=>r.payment)
   if(paid.some(r=>r.payment.subscription)){
    const stripe=client()
    await Promise.all(paid.map(r=>hydrate(r,stripe)))
   }
-  if(q.return==='checkout')output='<section><h2>Back from checkout</h2><p>Only confirmed payments appear below. If your payment is pending, refresh before trying again.</p>'+href('/workspace?tab=billing','Refresh billing','text')+'</section>'
+  if(q.return==='checkout')output+='<section><h2>Back from checkout</h2><p>Only confirmed payments appear below. If your payment is pending, refresh before trying again.</p>'+href('/workspace?tab=billing','Refresh billing','text')+'</section>'
   if(tab==='home'){
    const next=list.filter(r=>!r.cancelled&&!r.deniedAt&&(r.interview?.start||r.start)>Date.now()).sort((a,b)=>(a.interview?.start||a.start)-(b.interview?.start||b.start))[0]
    const dueNow=list.filter(due)
    const priority=dueNow[0]||list.find(r=>state(r)==='Choose a time')||next||list[0]
-   const amount=dueNow.reduce((n,r)=>n+r.product.amount,0)
+   const amount=dueNow.reduce((n,r)=>n+r.product.amount-(r.credit||0),0)
    const payments=paid.flatMap(r=>r.invoices?.some(x=>x.status==='paid')?r.invoices.filter(x=>x.status==='paid').map(i=>({at:(i.status_transitions?.paid_at||i.created)*1000,amount:i.amount_paid})):[r.payment]).sort((a,b)=>b.at-a.at)
    const renewal=paid.filter(r=>r.plan?.status==='active'&&!r.plan.cancel_at_period_end).map(r=>({at:(r.plan.current_period_end||r.plan.items.data[0].current_period_end)*1000,amount:r.product.amount})).filter(r=>r.at>Date.now()).sort((a,b)=>a.at-b.at)[0]
    if(priority)output+='<section class="hero"><small>'+(amount?'Ready to pay':esc(priority.product.name))+'</small><h2>'+(amount?money(amount):esc(state(priority)))+'</h2>'+
     (next?line(next.interview?'Next interview':'Next session',date(next.interview?.start||next.start,true)):'')+
     (payments.length?line('Last payment · '+date(payments[0].at),money(payments[0].amount)):'')+
     (renewal?line('Next renewal · '+date(renewal.at),money(renewal.amount)):'')+
-    (preview?'':amount?href('/workspace?tab=billing','Review billing'):priority.phase==='invited'?href('/workspace?interview='+priority.id,'Book interview'):href('/workspace?tab=services','My services'))+'</section>'
+    (preview?'':amount?href('/workspace?tab=billing','Review billing'):paidAudit(priority)||priority.phase==='invited'?href('/workspace?interview='+priority.id,paidAudit(priority)?'Schedule audit':'Book interview'):href('/workspace?tab=services','My services'))+'</section>'
    if(!preview&&(viewer.thumbprintEmails().has(email)||session.from==='/thumbprint/portal'))output+=href('/thumbprint/portal','Open Thumbprint','btn soft')
    if(!preview&&core.cookie(req,'ncmguide')&&await viewer.guideEmail(email))output+=href('/allison','Open my brand guide','btn soft')
    if(list.length)output+='<h3>Services & requests</h3>'
@@ -239,7 +280,7 @@ async function open(req,res,{send,go,q,body,client,secret,unlock}){
   }
   const shown=tab==='billing'?list.filter(r=>due(r)||r.payment):list
   if(shown.length||tab==='billing')output+=shown.map(r=>card(r,preview,tab)).join('')||'<section><h2>No payments due</h2><p>Approved services and receipts will appear here.</p></section>'
-  if(tab==='services'&&!preview)output+=href(sheet,'Explore services','btn soft')
+  if(tab==='services'&&!preview&&!applications.length)output+=href(sheet,'Explore services','btn soft')
   if(tab==='billing')output+=help
  }
  return send(page(tab,output,preview,tab==='home'?'Welcome'+(p.firstName?', '+p.firstName:''):tabs[tab]))

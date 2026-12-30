@@ -26,7 +26,7 @@
    if(initial.configured)return landing('Advisor sign-in','Use your Neil Creative Google account to manage requests and availability.',endpoint+'?login=1','Continue with Google');
    return landing('Advisor setup','Google sign-in is pending. Client records are private and the waitlist is open.');
  }
- if(reviewMode&&!initial.review)return landing('Advisor sign-in required','Sign in and select Review forms to test the booking experience.',home+'/admin','Go to admin');
+ if(!admin&&!invite&&(reviewMode||initial.apply))return location.replace(home+'/onboarding'+(reviewMode?'?review=1':''));
  if(!admin&&!invite&&!initial.open)return landing('Join the waitlist','We’ll email you when booking opens. Choose your service on the main page.',home+'#services','View services');
  if(!admin&&invite)initial={...initial,products:[initial.product]};
  const REVIEW={now:initial.now,grid:initial.grid};
@@ -142,6 +142,10 @@ function saveProduct(d){
  const p=db.products.find(x=>x.id===productDraft);
  return sendAdmin('product',{command:{id:p?.id||crypto.randomUUID().replaceAll('-',''),revision:p?.revision||0,action:p?'edit':'create',name:d.name,interval:d.interval,flow:d.flow,amount:Math.round(Number(d.price)*100)}});
 }
+function acceptancePrice(r){
+ const hasCredit=itemsWhere(x=>x.email===r.email&&x.auditCompletedAt&&x.payment?.status==='paid'&&!x.cancelled).length&&!itemsWhere(x=>x.email===r.email&&x.product?.id==='advisory'&&(x.payment||x.creditAuditId)).length;
+ return r.product.id==='advisory'&&r.product.amount===250000&&hasCredit?'$2,000 for month one after the audit credit, then $2,500 per month':rate(r.product);
+}
 function advisorAction(d){
  const pair=application(d.id);
  if(!admin||!canReview()||!pair)return;
@@ -152,7 +156,7 @@ function advisorAction(d){
   return showDialog('Deny application?',`<p>${esc(r.name)} will receive a decision email.</p><div class="buttonrow">${advAction('Confirm denial','deny-confirm',r)}${btn('Cancel','close','link')}</div>`);
  }
  if(d.act==='adv-deny-confirm'&&confirmDeny===r.id&&modal.open)return sendAdmin('deny',{id:r.id});
- if(d.act==='adv-accept'&&r.phase==='interviewed')return showDialog('Accept client?',`<p>Send ${esc(r.name)} a portal link to pay for ${rate(r.product)}?${r.product.interval==='month'?' Billing renews monthly once they subscribe.':''}</p><div class="buttonrow">${advAction('Send portal link','accept-confirm',r)}${btn('Cancel','close','link')}</div>`);
+ if(d.act==='adv-accept'&&r.phase==='interviewed')return showDialog('Accept client?',`<p>Send ${esc(r.name)} a portal link to pay ${acceptancePrice(r)}?${r.product.interval==='month'?' Billing renews monthly once they subscribe.':''}</p><div class="buttonrow">${advAction('Send portal link','accept-confirm',r)}${btn('Cancel','close','link')}</div>`);
  if(d.act==='adv-accept-confirm'&&modal.open)return sendAdmin('accept',{id:r.id});
  const action={'adv-invite':'invite','adv-complete':'complete','adv-message':'retry'}[d.act];
  if(action)return sendAdmin(action,{id:r.id});
@@ -215,7 +219,7 @@ function toast(msg){
   toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),3000);
 }
 // A request has a preferred time. Only approval creates a booked interval.
-const auditLabels={pending:'Pending approval',approved:'Booked',declined:'Declined',withdrawn:'Withdrawn',cancelled:'Cancelled'};
+const auditLabels={authorized:'Approved for payment',pending:'Pending approval',approved:'Booked',declined:'Declined',withdrawn:'Withdrawn',cancelled:'Cancelled'};
 const categories={audit:'Audits',client:'Client sessions',interview:'Interviews'};
 let kind=Object.hasOwn(categories,params.get('hours'))?params.get('hours'):'audit';
 function rules(){
@@ -352,7 +356,7 @@ function application(id){
   return applicationItems().find(({item:r})=>r.id===id);
 }
 const privateQueue=()=> (db.clientMeetings||[]).filter(r=>r.status==='pending'||r.delivery==='pending');
-const decisionsDue=()=>privateQueue().length+pendingAudits().length+applicationItems().filter(({item:r})=>advRank[r.phase]===0).length;
+const decisionsDue=()=>itemsWhere(r=>r.application?.state==='pending'||needsCompletion(r)).length+privateQueue().length+pendingAudits().length+applicationItems().filter(({item:r})=>advRank[r.phase]===0).length;
 const applicantName=({person:p,item:r})=>r.name||p.name;
 const applicantEmail=({person:p,item:r})=>r.email||p.email;
 const applicantFirst=({person:p,item:r})=>r.firstName||p.firstName||p.name.split(' ')[0];
@@ -373,6 +377,7 @@ function advisoryControls(r){
   }
 }
 function advisoryLine(r){
+  if(r.credit&&r.phase==='payment')return 'Awaiting payment · $2,000 first month, then $2,500 monthly';
   if(r.phase==='scheduled')return dateTime(r.interview.start,S.zone)+' · '+r.interview.length+' min';
   if(r.phase==='paid')return 'Paid · '+rate(r.product);
   if(r.phase==='payment')return (r.delivery==='pending'?'Check delivery':'Awaiting payment')+' · '+rate(r.product);
@@ -485,13 +490,48 @@ function privateRequests(){
    btn('Approve','private-confirmSession','primary',attrs+(available?'':' disabled'))+btn('Decline','private-declineSession','link',attrs))+'</div></div>'
  }).join('')+'</article>';
 }
+function needsCompletion(r){
+ return r.product?.id==='audit'&&r.status==='approved'&&r.payment?.status==='paid'&&r.end<=Date.now()&&!r.cancelled&&!r.sample&&!r.auditCompletedAt;
+}
+const decisions={audit:'Approve $500 audit',advisory:'Invite to free interview',recommendAudit:'Recommend audit',recommendAdvisory:'Recommend advisory',held:'Keep on waitlist',declined:'Decline',complete:'Mark audit complete',retry:'Retry delivery'};
+const stagesLabel={draft:'Not submitted',pending:'Under review',held:'Waitlisted',recommendAudit:'Audit recommended',recommendAdvisory:'Advisory recommended',declined:'Declined',audit:'Audit approved',advisory:'Interview invited'};
+function intakeButton(r,key){
+ return btn(decisions[key],'intake-pick',['audit','advisory','complete'].includes(key)?'primary':'secondary',reviewAttrs(r)+' data-choice="'+key+'"');
+}
+function intakeList(){
+ const all=itemsWhere(x=>x.application).map(x=>x.item).sort((a,b)=>b.application.at-a.application.at);
+ const ready=all.filter(r=>r.application.state==='pending');
+ const leads=all.filter(r=>r.application.state==='draft');
+ const other=all.filter(r=>!ready.includes(r)&&!leads.includes(r));
+ const audits=itemsWhere(x=>x.status==='authorized'||needsCompletion(x)||x.type==='audit'&&x.delivery==='pending'&&x.payment).map(x=>x.item);
+ const row=r=>{
+  const a=r.application;
+  const label=a.state==='draft'&&a.revision?'In progress':stagesLabel[a.state];
+  return '<article class="adv-row"><div class="adv-meta">'+badge(label)+btn('Review','intake-review','review-link',reviewAttrs(r))+'</div><div class="adv-who"><b>'+esc(r.name)+'</b><small>'+esc([r.company,a.preference].filter(Boolean).join(' · '))+'</small></div></article>';
+ };
+ const group=(title,rows)=>rows.length?'<details class="adv-closed"><summary>'+title+' ('+rows.length+')</summary>'+rows.map(row).join('')+'</details>':'';
+ return '<article class="box application-list"><div class="inbox-heading"><span>'+ico('file')+'</span><h3>Applications</h3><b>'+ready.length+'</b></div>'+
+  (ready.map(row).join('')||'<p class="no-items">No new applications.</p>')+group('Leads · not submitted',leads)+group('Reviewed',other)+'</article>'+
+  (audits.length?'<article class="box application-list"><h3>Approved audits</h3>'+audits.map(r=>'<div class="adv-row"><div class="adv-who"><b>'+esc(r.name)+'</b><small>'+(needsCompletion(r)?'Paid · confirm completion':r.payment?'Paid · '+(r.start?'calendar delivery pending':'awaiting scheduling'):'Awaiting payment')+'</small></div><div class="adv-controls">'+(r.delivery==='pending'?intakeButton(r,'retry'):'')+(needsCompletion(r)?intakeButton(r,'complete'):'')+'</div></div>').join('')+'</article>':'');
+}
+function reviewIntake(r){
+ const a=r.application;
+ const choices=['pending','held','recommendAudit','recommendAdvisory'].includes(a.state)?['audit','advisory','recommendAudit','recommendAdvisory','held','declined']:[];
+ if(a.state==='audit'&&itemsWhere(x=>x.id===a.childId&&x.auditCompletedAt).length)choices.push('advisory');
+ if(r.delivery==='pending'&&!a.childId)choices.unshift('retry');
+ const rows=a.data?window.BFDQuestions.rows(a.data):[['Name',r.name],['Email',r.email],['Mobile number',r.phone],['Interest',a.preference]];
+ showDialog('Application', '<div class="request-review adv-review"><p>'+esc(stagesLabel[a.state])+' · '+esc(dateTime(a.at,S.zone))+'</p>'+
+  (a.data?'<a class="link" href="/admin#companies/'+esc(a.companyId)+'">Company profile</a>':'<p>Contact details supplied at signup. No application submitted.</p>')+
+  summary(rows)+'<div class="adv-controls" style="flex-wrap:wrap">'+choices.map(k=>intakeButton(r,k)).join('')+'</div></div>');
+}
 function requestsPage(){
   const applications=applicationItems().sort((a,b)=>advRank[a.item.phase]-advRank[b.item.phase]||b.item.created-a.item.created);
   const lastUpdate=r=>r.cancelledAt||r.withdrawnAt||r.approvedAt||r.declinedAt||r.created;
   const history=itemsWhere(r=>r.type==='audit'&&r.requestedStart&&r.status&&r.status!=='pending').sort((a,b)=>lastUpdate(b.item)-lastUpdate(a.item));
   return `<section class="admin client-admin requests-screen">
-    <div class="adminhead"><div>${title('Pipeline')}<p>${db.published?'Bookings open':'Waitlist on'} · <a class="link" href="/brand-for-demand/book?review=1">Review forms</a> · <a class="link" href="/admin/contacts">Leads &amp; waitlist</a> · <a class="link" href="/admin#companies">Companies</a></p></div>${btn('Refresh','reload','app-preview')}</div>
+    <div class="adminhead"><div>${title('Pipeline')}<p>${db.published?'Bookings open':'Waitlist on'} · <a class="link" href="/brand-for-demand/onboarding?review=1">Preview application</a> · <a class="link" href="/admin/contacts">Leads &amp; waitlist</a> · <a class="link" href="/admin#companies">Companies</a></p></div>${btn('Refresh','reload','app-preview')}</div>
     ${copyAlert()}
+    ${intakeList()}
     ${privateRequests()}
     <div class="request-columns">
       ${reviewQueue()}
@@ -739,6 +779,11 @@ function industryResults(query=''){
   return (empty?'<p class="industry-empty" role="status">No match. Try another term or choose Other.</p>':'')+list.map(o=>btn(esc(o)+(selected===o?ico('check'):''),'pick-industry','industry-row',`data-industry="${esc(o)}" aria-pressed="${selected===o}"`)).join('');
 }
 function intakeRows(data){
+  if(data.application?.data)return window.BFDQuestions.rows(data.application.data);
+  if(data.applicationId){
+   const answers=itemsWhere(x=>x.id===data.applicationId)[0]?.item.application?.data;
+   if(answers)return window.BFDQuestions.rows(answers);
+  }
   return [['Priority',data.priority],['Industry',data.industry],['Location',placeLabel(data)],['Offering',data.offering],['Website',data.site],['Annual revenue',data.revenue],['In operation',data.years],['Role',data.role],['Start',data.when],['Budget',data.budget]];
 }
 // A question is a screen. The last three questions collect contact details.
@@ -962,7 +1007,7 @@ function availability(){
     </div>
     <article class="box products"><div class="product-head"><h3>${db.published?'Bookings open':'Waitlist on'}</h3>${btn(db.published?'On':'Off','publish','publish-toggle','role="switch" aria-label="Public bookings" aria-checked="'+!!db.published+'" '+(db.published||db.connected&&db.gmail&&db.payments&&db.sheetReady&&choices().length?'':'disabled'))}</div>
     <p>Google Calendar · ${db.connected?'Connected':'Reconnect'}<br>Gmail · ${db.gmail?'Sending authorized':'Reconnect'}<br>Stripe · ${db.payments?'Prices verified':'Check connection'}</p>
-    <a class="link" href="/brand-for-demand/book?review=1">Review forms</a></article>
+    <a class="link" href="/brand-for-demand/onboarding?review=1">Preview application</a></article>
     ${copyAlert()}${submissionSettings()}
     <article class="box products"><a class="link" href="/admin#plans">Manage products &amp; plans</a></article>
     <div class="crmfoot"><small>Neil Creative</small>${btn('Sign out','logout','link')}</div>
@@ -1068,7 +1113,7 @@ function crm(){
     <select id="stage" aria-label="Status">${selectOpts([['','All statuses'],['Pending','Pending approval'],'Booked','Declined','Withdrawn','Cancelled',...stages],stage)}</select>
     </div>
     <div id="queue">${queue()}</div></article>
-    <div class="crmfoot"><a class="link" href="/brand-for-demand/book?review=1">Review forms</a> · <a class="link" href="/admin#companies">Companies</a></div>
+    <div class="crmfoot"><a class="link" href="/brand-for-demand/onboarding?review=1">Preview application</a> · <a class="link" href="/admin#companies">Companies</a></div>
   </section>`;
 }
 function clientDialog(key='',entry=''){
@@ -1163,6 +1208,17 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button,a[data-act]');if(!b||b.disabled)return;
   const d=b.dataset,act=d.act;
   if(busy)return;
+  if(admin&&act?.startsWith('intake-')&&view==='requests'){
+   const r=itemsWhere(x=>x.id===d.id)[0]?.item;
+   if(!r)return;
+   if(act==='intake-review'&&r.application)return reviewIntake(r);
+   if(!Object.hasOwn(decisions,d.choice))return;
+   if(act==='intake-pick'){
+    const msg=d.choice==='complete'?'Confirm the audit took place. This unlocks the first-month credit if approved for advisory.':'This will update the portal and email '+esc(r.email)+'. No payment will be taken.';
+    return showDialog(decisions[d.choice]+'?', '<p>'+esc(r.name)+'</p><p>'+msg+'</p>'+btn('Confirm','intake-confirm','primary',reviewAttrs(r)+' data-choice="'+d.choice+'"')+btn('Cancel','close','link'));
+   }
+   if(act==='intake-confirm'&&modal.open)return sendAdmin(d.choice==='complete'?'auditComplete':d.choice==='retry'?'retry':'decide',{id:r.id,decision:d.choice});
+  }
   if(admin&&act==='availability-kind'&&Object.hasOwn(categories,d.kind)){
    if(kind===d.kind)return;
    if(changed)return toast('Save or discard your current changes before switching.');

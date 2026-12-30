@@ -9,7 +9,14 @@
  const channels=['Referrals','Social media','Search engines','Events','Email','Advertising','Direct outreach','Walk-ins','Other'];
  const sources=['Referral','Social media','Search','Event','Email','Campaign','Other'];
  const problems=['Business direction','Brand and messaging','Products and pricing','Finding customers','Marketing','Sales','Team and operations','Growth','Other'];
+ const choices=['Brand Audit · $500 once','Executive Advisory · $2,500/month','I’m not sure yet'];
+ const advisory=[
+  {key:'commitment',label:'Commitment',title:'Can you make time for two sessions a month?',type:'choice',limit:['Yes','Not right now','I’m not sure']},
+  {key:'authority',label:'Decision maker',title:'Who decides whether to move forward?',type:'choice',limit:['I do','I decide with someone else','Someone else']},
+  {key:'budget',label:'Monthly budget',title:'Are you ready to invest $2,500 a month?',type:'choice',limit:['Yes','I need approval','Not right now'],hint:'Applying is free. You decide whether to enroll after approval.'}
+ ];
  const form=[
+  ['support','Service preference','What support are you looking for?','choice',choices],
   ['company','Business name','What’s the name of your business?','text',120],
   ['industry','Industry','What industry are you in?','select',[
   'Accounting & tax','Agriculture','Architecture & design','Arts & entertainment','Automotive',
@@ -36,10 +43,12 @@
   ['role','Your role','What’s your role in the business?','choice',['Founder or owner','Executive','Manager','Team member','Other']],
   ['source','How you found us','How did you hear about us?','choice',sources],
   ['name','Your name','What’s your name?','name',100],
+  ['mobile','Mobile number','What’s your mobile number?','tel',24],
   ['email','Email','What’s your email address?','email',254]
  ].map(([key,label,title,type,limit,hint])=>({key,label,title,type,limit,hint}));
  function fields(data){
   return form.flatMap(q=>{
+   if(q.key==='role'&&data.support===choices[1])return [q,...advisory];
    if(q.key!=='funding')return [q];
    const selected=Array.isArray(data.funding)?data.funding:[];
    return [q,...Object.entries(fundingTypes).filter(([,v])=>selected.includes(v)).map(([key,label])=>({
@@ -47,8 +56,9 @@
    }))];
   });
  }
+ const validMobile=v=>typeof v==='string'&&/^\+?[\d ().-]{7,24}$/.test(v)&&/^\d{7,15}$/.test(v.replace(/\D/g,''));
  function rows(d){
-  return fields(d).map(q=>{
+  return fields(d).filter(q=>!['support','mobile'].includes(q.key)||d[q.key]).map(q=>{
    let v=d[q.key];
    if(q.type==='zip')v=d.city+', '+d.state+' '+d.zip;
    if(q.type==='name')v=d.firstName+' '+d.lastName;
@@ -79,10 +89,11 @@
    if(k==='zip'){
     check(/^\d{5}$/.test(v),k);d.city=read('city',100);d.state=read('state',2);check(states.includes(d.state),'state');
    }
+   if(k==='mobile')check(validMobile(v),k);
    if(k==='email')check(/^[a-z0-9._%+'-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(v),k);
    d[k]=v;
   }
   return d;
  }
- return {fields,states,rows,validate};
+ return {validMobile,fields,states,rows,validate,choices};
 });

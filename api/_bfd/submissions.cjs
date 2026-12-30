@@ -6,7 +6,7 @@ const range=tab+'!A:W';
 const url=id=>'https://docs.google.com/spreadsheets/d/'+id+'/edit';
 const idOK=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{20,140}$/.test(id);
 const date=t=>new Date(t).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short',timeZone:'America/New_York'});
-const forms={audit:'Audit request',advisory:'Advisory application',waitlist:'Waitlist',test:'TEST ONLY'};
+const forms={application:'Application',audit:'Audit request',advisory:'Advisory application',waitlist:'Waitlist',test:'TEST ONLY'};
 function responseRow(r){
  const p=r.product;
  const amount=p?.amount?new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(p.amount/100)+(p.interval==='month'?' per month':' one time'):'';

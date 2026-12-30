@@ -161,6 +161,14 @@ async function member(req,res,ctx){
  if(action==='send'){
   const a=email(body.email),nonce=uid()
   if(!/^[a-z0-9._%+'-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(a)||a.length>254)return send(signIn(warning('Enter a valid email address.')),400)
+  if(hub&&body.registration==='bfd'&&portal.origin(req)===portal.app){
+   try{
+    await require('./onboarding.cjs').register({...body,email:a},req.headers['x-vercel-forwarded-for']||req.headers['x-real-ip']||'unknown')
+   }catch(e){
+    const message=e.status===429?'Please wait before trying again.':'We couldn’t confirm your signup. Check your details and try again.'
+    return send(signIn(warning(message)+'<a class="text" href="/brand-for-demand/onboarding">Return to signup</a>'),e.safe?e.status:503)
+   }
+  }
   if(await eligible(a)){
    const k=codeKey(a),old=await read(k),recent=(old?.data.recent||[]).filter(t=>t>now-3600000)
    if(recent.length<5&&!(recent.at(-1)>now-60000)){

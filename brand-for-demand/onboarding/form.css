@@ -36,3 +36,5 @@ button:disabled{opacity:.6;cursor:progress}
 :focus-visible:not(h1){outline:3px solid #4475a5;outline-offset:3px}
 [hidden]{display:none!important}
 @media(max-width:380px){header span{font-size:12px}#next{padding-inline:15px}main{padding-inline:17px}}
+.credit:not(:empty){background:#eff4c0;color:#282b16;padding:18px;border-radius:16px;font-size:15px}
+.credit strong{display:block;margin-bottom:6px}

@@ -1021,17 +1021,17 @@
             <div class="process-pages" aria-live="polite">
               <div class="process" id="process-audit">
                 <ol class="steps">
-                  <li><span class="idx" aria-hidden="true">01.</span><div><h3>Share your goal.</h3><p>Send your website or social profile and tell me what you want to achieve.</p></div></li>
-                  <li><span class="idx" aria-hidden="true">02.</span><div><h3>Choose a time.</h3><p>When a spot opens, I’ll email you a link to pick a time.</p></div></li>
+                  <li><span class="idx" aria-hidden="true">01.</span><div><h3>Join the waitlist.</h3><p>Create a free account, apply and track your status in the portal.</p></div></li>
+                  <li><span class="idx" aria-hidden="true">02.</span><div><h3>Pay and schedule.</h3><p>If approved, pay $500 in your portal and choose an audit time.</p></div></li>
                   <li><span class="idx" aria-hidden="true">03.</span><div><h3>Know what to fix first.</h3><p>We’ll compare what your brand promises with what customers get and agree on the first change.</p></div></li>
                 </ol>
                 <div class="process-action"><p><strong>$500</strong> one time</p><a class="action" data-book="audit" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20waitlist%20-%20Brand%20Audit">Join Waitlist <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a></div>
               </div>
               <div class="process" id="process-advisory">
                 <ol class="steps">
-                  <li><span class="idx" aria-hidden="true">01.</span><div><h3>Tell me what’s at stake.</h3><p>Use the form to send me the decision you’re weighing. A sentence is enough.</p></div></li>
-                  <li><span class="idx" aria-hidden="true">02.</span><div><h3>Talk it through.</h3><p>We’ll meet to see if we’re a fit and agree on how often to talk before you commit.</p></div></li>
-                  <li><span class="idx" aria-hidden="true">03.</span><div><h3>Decide what comes next.</h3><p>If we work together, we’ll agree on the next step, who’s responsible and how to track results.</p></div></li>
+                  <li><span class="idx" aria-hidden="true">01.</span><div><h3>Apply for advisory.</h3><p>Create a free account to join the waitlist, apply and track your status.</p></div></li>
+                  <li><span class="idx" aria-hidden="true">02.</span><div><h3>Talk it through.</h3><p>If invited, schedule a free 30-minute interview in your portal.</p></div></li>
+                  <li><span class="idx" aria-hidden="true">03.</span><div><h3>Decide what comes next.</h3><p>If accepted, enroll in your portal. A paid, completed audit saves you $500 on your first month.</p></div></li>
                 </ol>
                 <div class="process-action"><p><strong>$2,500</strong> per month</p><a class="action" data-book="advisory" href="mailto:christian@neilcreative.com?subject=Brand%20for%20Demand%20waitlist%20-%20Executive%20Advisory">Join Waitlist <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a></div>
               </div>
@@ -1094,7 +1094,7 @@
       <p class="hint">Joining the waitlist is free.</p>
       <p class="hint" id="alternative" role="alert" hidden>We couldn’t confirm your signup. Try again or email <a href="mailto:christian@neilcreative.com">christian@neilcreative.com</a>.</p>
     </form>
-    <button class="action" type="button" id="profile-start" hidden>Complete business profile</button>
+    <button class="action" type="button" id="profile-start" hidden>Complete application</button>
     <button class="action" type="button" id="received" hidden>Done</button>
   </dialog>
   <script src="/brand-for-demand/source.js"></script>
@@ -1231,7 +1231,7 @@
           received.classList.add('secondary');
           profileStart.onclick=()=>{
             try{sessionStorage.setItem('bfd.onboarding',JSON.stringify({...ticket,time:Date.now()}))}
-            catch{document.querySelector('#booking-copy').textContent='Your spot is saved. Enable session storage to complete your profile.';return}
+            catch{document.querySelector('#booking-copy').textContent='Your spot is saved. Enable session storage to apply.';return}
             location.assign('/brand-for-demand/onboarding');
           };
         }
@@ -1492,6 +1492,17 @@
     });
   </script>
 <script>
+// Keep waitlist enrollment separate from approval, payment and calendar access.
+for(const link of document.querySelectorAll('a[data-book]')){
+ const key=link.dataset.book;
+ if(!['apply','audit','advisory','consultation'].includes(key))continue;
+ const target=new URL('https://app.neilcreative.com/brand-for-demand/onboarding');
+ target.searchParams.set('service',key);
+ for(const k of ['source','campaign','medium','content']){
+  if(window.bfdSource?.[k])target.searchParams.set('utm_'+k,window.bfdSource[k]);
+ }
+ link.dataset.ready='1';link.removeAttribute('aria-haspopup');link.href=target.href;
+}
 fetch('/api/bfd?status=1',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{
  if(!data?.open)return;
  document.querySelector('#booking').dataset.open='yes';
@@ -1530,8 +1541,8 @@ fetch('/api/bfd?status=1',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d
   setText('a[href="#'+key+'"] span small',p.name+' · '+fee+suffix);
   setText('a[href="#'+key+'"] > span:not(:has(small))',fee+(monthly?'/mo':' once'));
   const steps=p.flow==='audit'?[
-   ['Request a time.','Choose a time and share your main business priority.'],
-   ['Wait for approval.','I’ll review your request. If approved, you’ll get a Google Meet invitation and a link to pay in your portal.'],
+   ['Apply for a Brand Audit.','Tell me about your business and your main priority.'],
+   ['Wait for approval.','If approved, pay in your portal and then choose an audit time.'],
    ['Know what to fix first.','We’ll compare what your brand promises with what customers get and agree on the first change.']
   ]:[
    ['Apply for an interview.','Tell me about your business and the decision you’re facing.'],
@@ -1549,9 +1560,9 @@ fetch('/api/bfd?status=1',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d
   if(!data.products.length||key!=='apply'&&!data.products.some(p=>p.id===key))continue;
   link.dataset.ready='1';
   link.removeAttribute('aria-haspopup');
-  link.href='/brand-for-demand/book'+(key==='apply'?'':'?service='+key);
+
   const t=Array.from(link.childNodes).find(x=>x.nodeType===3&&x.textContent.trim());
-  if(t)t.textContent=(key==='apply'?'View services':data.products.find(p=>p.id===key).flow==='audit'?'Request a time':'Apply now')+' ';
+  if(t)t.textContent='Apply now'+' ';
  }
 }).catch(()=>{});
 </script>

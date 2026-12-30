@@ -1,41 +1,88 @@
 'use strict';
-const {guard,digest,items,contact,newId}=require('./core.cjs');
+const core=require('./core.cjs');
+const {guard,contact,newId,owner}=core;
 const schema=require('../../brand-for-demand/onboarding/questions.js');
 const submissions=require('./submissions.cjs');
 const crm=require('./companies.cjs');
+const services=['audit','advisory','apply'];
 
-async function onboard(store,b,ip){
- const {db}=store;
- guard(b.data&&typeof b.data==='object'&&typeof b.ref==='string'&&/^sub_[a-z0-9]{8}$/.test(b.ref));
- let data;
- try{data=schema.validate(b.data)}catch{guard(false,'Check your answers and try again.')}
- const who=contact(data);
- const fingerprint=digest(JSON.stringify(data));
- let r=items(db).find(x=>x.type==='waitlist'&&x.ref===b.ref);
- const follow=b.token!==undefined;
- if(follow){
-  guard(typeof b.token==='string'&&/^[a-f0-9]{32}$/.test(b.token)&&r?.profileKey===digest(b.token)&&r.email===who.email,'Please reopen the profile from your waitlist confirmation.',403);
- }else if(r){
-  guard(!r.profileKey&&r.email===who.email&&r.profileHash===fingerprint,'Refresh to start a new profile.',409);
- }
- if(r?.profileHash){
-  guard(r.profileHash===fingerprint,'This profile has already been submitted.',409);
-  return;
- }
- if(!follow){
-  r=submissions.waitlist(db,{ref:b.ref,service:'apply',data:{...who,message:data.goal}},ip);
-  guard(r,'Refresh and try again.',409);
-  crm.capture(r,b);
- }
- const now=Date.now();
- const company=crm.ensureCompany(db,data.company);
- // Append self-reported information. Never replace owner-entered fields or change access.
- const submission={id:newId(),at:now,data,service:r.product.name,question:r.question,initialAnswer:r.goal,attribution:r.attribution};
- (company.onboardings??=[]).unshift(submission);
- r.profileHash=fingerprint;
- r.profileAt=now;
- r.company=company.name;
- if(follow)await store.commit();
- else await submissions.capture(store,r);
+// Register interest only. Never change an existing application from a public request.
+async function register(b,ip){
+ const who=contact(b),index=schema.choices.indexOf(b.support);
+ guard(index>=0&&schema.validMobile(b.mobile),'Check your service and mobile number.');
+ if(who.email===owner)return;
+ const store=await core.storage(),{db}=store;
+ if(db.people.some(p=>p.email===who.email&&p.items.some(x=>x.email===who.email&&x.application)))return;
+ const r=submissions.waitlist(db,{ref:'sub_'+newId().slice(0,8),service:services[index],data:{...who,message:b.support}},ip);
+ guard(r,'Please try again.',409);
+ r.question='Service preference';
+ r.phone=b.mobile.trim();
+ r.application={state:'draft',at:r.created,preference:b.support,revision:0,step:'company',draft:{...who,mobile:r.phone,support:b.support}};
+ crm.capture(r,{attribution:b});
+ await submissions.capture(store,r);
 }
-module.exports={onboard};
+
+async function draft(store,r,b){
+ const a=r.application;
+ guard(a?.state==='draft','This application has already been submitted.',409);
+ if(b.action==='readDraft')return {data:a.draft,step:a.step,revision:a.revision};
+ guard(b.revision===a.revision,'Your draft has changed. Reload to see the latest version.',409);
+ const input=b.data;
+ guard(input&&typeof input==='object'&&JSON.stringify(input).length<=16000);
+ const fields=schema.fields(input);
+ const data={email:r.email};
+ for(const key of ['firstName','lastName','city','state',...fields.map(q=>q.key)]){
+  if(key==='email'||key==='name'||!Object.hasOwn(input,key))continue;
+  const v=input[key];
+  guard(key==='funding'?Array.isArray(v)&&v.length<=3&&v.every(x=>typeof x==='string'&&x.length<=40):typeof v==='string'&&v.length<=500);
+  data[key]=v;
+ }
+ guard(schema.choices.includes(data.support)&&schema.validMobile(data.mobile));
+ if(b.action==='saveDraft'){
+  guard(b.step==='review'||fields.some(q=>q.key===b.step));
+  Object.assign(a,{draft:data,step:b.step,revision:a.revision+1,at:Date.now(),preference:data.support});
+  await store.commit();
+  return {revision:a.revision};
+ }
+ guard(b.action==='apply');
+ let answers;
+ try{answers=schema.validate(data)}catch{guard(false,'Check your answers and try again.')}
+ const who=contact(answers),now=Date.now(),{db}=store;
+ const company=crm.ensureCompany(db,answers.company);
+ const submission={id:newId(),at:now,data:answers,service:answers.support,question:r.question,initialAnswer:r.goal,attribution:r.attribution};
+ (company.onboardings??=[]).unshift(submission);
+ const person=db.people.find(p=>p.email===r.email&&p.items.includes(r));
+ guard(person);
+ // Keep the original waitlist copy and submission ID for delivery retries.
+ const entry={...answers,...who,phone:answers.mobile,company:company.name,profileAt:now,
+  id:submission.id,created:now,type:'application',product:{name:answers.support},leadId:r.id,attribution:r.attribution,
+  application:{companyId:company.id,preference:answers.support,state:'pending',at:now,data:answers}};
+ delete r.application;
+ person.items.unshift(entry);
+ if(person.stage==='Waitlist'||person.stage==='New')person.stage='In review';
+ await submissions.capture(store,entry);
+ return {submitted:true};
+}
+
+function decide(db,r,decision){
+ const a=r.application,now=Date.now();
+ const person=db.people.find(p=>p.email===r.email&&p.items.includes(r));
+ guard(person&&a?.data&&r.type==='application','Review a submitted application.',409);
+ const upgrade=a.state==='audit'&&decision==='advisory'&&person.items.some(x=>x.id===a.childId&&x.auditCompletedAt&&x.payment?.status==='paid'&&!x.cancelled);
+ guard(upgrade||['pending','held','recommendAudit','recommendAdvisory'].includes(a.state),'Already reviewed.',409);
+ guard(['held','declined','recommendAudit','recommendAdvisory','audit','advisory'].includes(decision));
+ a.state=decision;a.decidedAt=now;
+ if(!['advisory','audit'].includes(decision)){
+  if(person.stage==='In review'||person.stage==='Waitlist')person.stage=decision==='held'?'Waitlist':decision==='declined'?'Closed':'In review';
+  return r;
+ }
+ const p=db.products.find(p=>p.id===decision&&p.active);
+ guard(p&&p.flow===decision&&p.amount===(decision==='audit'?50000:250000)&&p.interval===(decision==='audit'?'once':'month'),'Check the active product and price before approval.',409);
+ const child={...a.data,...contact(r),id:newId(),created:now,applicationId:r.id,product:{...p},type:decision,phone:r.phone};
+ if(decision==='audit')Object.assign(child,{status:'authorized',approvedAt:now,approvedBy:owner});
+ else Object.assign(child,{phase:'invited',invite:newId()+newId(),invitedAt:now});
+ a.childId=child.id;person.items.unshift(child);
+ if(person.stage==='Waitlist')person.stage='In review';
+ return child;
+}
+module.exports={register,draft,decide};
