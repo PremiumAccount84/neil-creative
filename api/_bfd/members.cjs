@@ -20,8 +20,8 @@ function view(title,body,tab='',eyebrow='Member portal'){
  const nav=tab?'<nav><div class="dock">'+Object.keys(titles).map(k=>'<a href="'+path+'?tab='+k+'" '+(tab===k?'aria-current="page"':'')+'><svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[k]+'"/></svg>'+titles[k]+'</a>').join('')+'</div></nav>':''
  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f5f6f3"><meta name="apple-mobile-web-app-capable" content="yes"><title>'+esc(title)+' | Neil Creative</title><style>'+css+'</style></head><body><main><header><b>Neil Creative</b>'+(tab?form('logout','<button class="quiet">Sign out</button>'):link('/thumbprint','Services'))+'</header><small class="label">'+esc(eyebrow)+'</small><h1>'+esc(title)+'</h1>'+body+'</main>'+nav+'</body></html>'
 }
-const login=(message='')=>view('Sign in','<section><p>Use the billing email you entered at checkout.</p>'+form('send','<label>Billing email<input type="email" required maxlength="254" name="email" autocomplete="email"></label><button>Email me a code</button>')+'</section>'+message+link('/thumbprint','Choose a membership'))
-const verify=(message='')=>view('Check your email','<section><p>If this email matches a membership, we sent a six-digit code. It expires in 10 minutes.</p>'+message+form('verify','<label>Sign-in code<input name="code" required inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" maxlength="6" autofocus></label><button>Sign in</button>')+'</section>'+link(path,'Use another email or request a new code'))
+const login=(message='')=>view('Sign in','<section><p>Enter your authorized Thumbprint email or the billing email used at checkout.</p>'+form('send','<label>Email address<input type="email" required maxlength="254" name="email" autocomplete="email"></label><button>Email me a code</button>')+'</section>'+message+link('/thumbprint','Choose a membership'))
+const verify=(message='')=>view('Check your email','<section><p>If this address has access, we sent a six-digit code. It expires in 10 minutes.</p>'+message+form('verify','<label>Sign-in code<input name="code" required inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" maxlength="6" autofocus></label><button>Sign in</button>')+'</section>'+link(path,'Use another email or request a new code'))
 const resendKey=()=>[process.env.NC_RESEND_API_KEY,process.env.RESEND_API_KEY,process.env.RESEND_KEY].find(k=>k?.trim().startsWith('re_'))?.trim()
 async function mail(to,subject,body){
  const key=resendKey()
@@ -127,8 +127,7 @@ async function member(req,res,ctx){
   const html=render(message)
   if(!destination)return html
   return html.replaceAll('action="'+path+'"','action="'+route+'"').replace('href="'+path+'"','href="'+route+'"')
-    .replace('Use the billing email you entered at checkout.',guide?'Enter the email associated with this private guide.':'Enter your Neil Creative owner email to preview this portal.')
-    .replace('Billing email','Email address').replace('If this email matches a membership','If this address has access')
+    .replace('Enter your authorized Thumbprint email or the billing email used at checkout.',guide?'Enter the email associated with this private guide.':'Enter your Neil Creative owner email to preview this portal.')
     .replace('Member portal',guide?'Private brand guide':'View as Client')
     .replace(link('/thumbprint','Choose a membership'),link(guide?'/allison':'/thumbprint','Use an access code'))
     .replace(link('/thumbprint','Services'),link(guide?'/allison':'/thumbprint','Back'))
@@ -136,8 +135,11 @@ async function member(req,res,ctx){
  const signIn=message=>screen(login,message)
  const challenge=message=>screen(verify,message)
  const store=destination?{rows:[]}:await orderStore()
+ const team=require('./viewer.cjs').thumbprintEmails()
+ const shared=a=>!destination&&team.has(a)
  const byEmail=a=>store.rows.filter(r=>a&&r.consent?.accepted&&email(r.consent.billing)===a)
  const codeKey=a=>'neil-private/member-auth/'+hash('email:'+a)+'.json'
+ const eligible=a=>a===core.owner||(guide?guideEmail(a):shared(a)||byEmail(a).length>0)
  if(action==='leaveGuide'){
   res.setHeader('Set-Cookie',[set('guide',null,0),set('otp',null,0)]);return go('/allison')
  }
@@ -147,7 +149,7 @@ async function member(req,res,ctx){
  if(action==='send'){
   const a=email(body.email),nonce=uid()
   if(!/^[a-z0-9._%+'-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(a)||a.length>254)return send(signIn(warning('Enter a valid email address.')),400)
-  if(a===core.owner||(guide?await guideEmail(a):byEmail(a).length)){
+  if(await eligible(a)){
    const k=codeKey(a),old=await read(k),recent=(old?.data.recent||[]).filter(t=>t>now-3600000)
    if(recent.length<5&&!(recent.at(-1)>now-60000)){
     const code=String(crypto.randomInt(100000,1000000))
@@ -164,7 +166,7 @@ async function member(req,res,ctx){
  if(action==='verify'){
   const {a,nonce,destination:issuedFor=''}=get('otp')
   const fail=()=>send(challenge(warning('That code is invalid or expired. Check the latest email.')),401)
-  if(issuedFor!==destination||!a||!nonce||!/^\d{6}$/.test(body.code))return fail()
+  if(issuedFor!==destination||!a||!nonce||!/^\d{6}$/.test(body.code)||!await eligible(a))return fail()
   const k=codeKey(a),old=await read(k),v=old?.data
   if(!v||v.nonce!==nonce||v.until<=now||v.attempts>=5||v.used)return fail()
   v.attempts++
@@ -183,9 +185,11 @@ async function member(req,res,ctx){
  if(preview&&action)return send(warning('This preview is read-only.'),403)
  const user=preview?{a:core.owner,at:now}:get('id'),a=user.a
  if(!a)return send(signIn())
- const stripe=client(),orders=preview?store.rows.filter(o=>o.paid&&o.consent?.accepted):byEmail(a)
+ // Only the client-specific Thumbprint order store is available here.
+ const stripe=client(),orders=preview?store.rows.filter(o=>o.paid&&o.consent?.accepted):
+  shared(a)?store.rows.filter(o=>o.consent?.accepted&&(o.paid||team.has(email(o.consent.billing)))):byEmail(a)
  const owner=a===core.owner
- if(!orders.length&&!owner)return send(signIn())
+ if(!orders.length&&!owner&&!shared(a))return send(signIn())
  const unverified=orders.filter(o=>!o.paid&&o.session).slice(0,3)
  let syncing=false
  for(const o of unverified){try{await refresh(o,store,stripe)}catch{syncing=true}}
@@ -197,7 +201,8 @@ async function member(req,res,ctx){
  const {invoices,complete,plan}=await history(stripe,r)
  const title=settings.client
  const more=preview?'&preview=1'+(r?'&order='+encodeURIComponent(r.id):''):''
- const menu=owner?'<section><h2>View as Client</h2>'+link('/allison?preview=1','Allison','btn alt')+link('/thumbprint?preview=1','Thumbprint services','btn alt')+(preview?'':link(directory,'Thumbprint membership','btn alt'))+'</section>':''
+ const accessNote=owner&&team.size?'<p>Thumbprint portal access · '+team.size+' authorized team email'+(team.size===1?'':'s')+'</p>':''
+ const menu=owner?'<section><h2>View as Client</h2>'+accessNote+link('/allison?preview=1','Allison','btn alt')+link('/thumbprint?preview=1','Thumbprint services','btn alt')+(preview?'':link(directory,'Thumbprint membership','btn alt'))+'</section>':''
  const account=(content,name=titles[tab])=>{
   let html=view(name,(preview?'<p class="note">Client preview · Read only</p>':'')+(tab==='home'?menu:'')+content,tab,title)
   if(preview){
@@ -263,9 +268,9 @@ async function member(req,res,ctx){
   const [subs,inv,portal]=await Promise.all([check(()=>stripe.subscriptions.list({limit:1})),check(()=>stripe.invoices.list({limit:1})),check(()=>stripe.billingPortal.configurations.retrieve(configuration))])
   capability='<section><h2>Connection check</h2>'+entry('Subscriptions',subs)+entry('Invoices',inv)+entry('Billing portal API',portal)+entry('Email delivery',resendKey()?'Resend configured':'Gmail')+fallback+'</section>'
  }
- const empty=preview?'No paid membership yet.':owner&&!r?'Owner preview. No client data is shown.':syncing?'Payment confirmation is pending.':'Your membership starts after your first payment.'
+ const empty=shared(a)&&!orders.length?'Choose services to review your plan and start your membership.':preview?'No paid membership yet.':owner&&!r?'Owner preview. No client data is shown.':syncing?'Payment confirmation is pending.':'Your membership starts after your first payment.'
  const status=!first?'Not enrolled':!active?'Ended':plan?.status==='past_due'?'Past due':plan?.pause_collection||plan?.status==='paused'?'Paused':stop||plan?.cancel_at_period_end?'Ending':plan?'Active':'Enrolled'
- const homeLink=link(preview?'/thumbprint?preview=1':'/thumbprint','Return to services','btn')
+ const homeLink=link(preview?'/thumbprint?preview=1':'/thumbprint',shared(a)&&!first?'Choose services':'Return to services','btn')
  if(tab==='home'){
   const part=(n,d,v)=>'<div class="line"><div><small>'+n+'</small><time>'+esc(d)+'</time></div><strong>'+esc(v)+'</strong></div>'
   const hero='<div class="hero">'+part(last||!first||complete?'Last payment':'Last verified payment',latest?when(latest):'No payments yet',latest?money(last?.amount_paid??first.amount):'—')+part(exact||!isDue?'Next payment':'Next scheduled payment',isDue?when(next):!first||!active||stop||plan?.cancel_at_period_end?'None scheduled':'Check Stripe billing',amount==null?'—':money(amount))+'</div>'

@@ -153,7 +153,7 @@ const hidden=(n,v)=>'<input type="hidden" name="'+n+'" value="'+escape(v)+'">';
 const post=(action,order='')=>'<form method="post" action="/thumbprint">'+hidden('action',action)+hidden('order',order);
 const link=(href,title)=>'<a class="button" href="'+escape(href)+'">'+escape(title)+'</a>';
 function gate(error=false,order=''){
- return page('Your membership',`<section><h2>Already a member?</h2><p>View your plan, payments and invoices or contact support.</p><a class="button" href="/thumbprint/portal">Sign in with email</a></section><section><h2>Set up your membership</h2><p>Use your access code to select services and review your monthly price before paying.</p>${post('unlock',order)}<label for="pin">Access code</label><input type="password" name="code" id="pin" required inputmode="numeric" maxlength="10" autocomplete="current-password">${error?'<p role="alert">That code didn’t match. Try again.</p>':''}<button>Choose services</button></form></section><p style="text-align:center"><a href="/thumbprint?preview=1">View as Client</a></p>`)
+ return page('Your membership',`<section><h2>Thumbprint account</h2><p>Sign in to choose services, view your plan or manage billing.</p><a class="button" href="/thumbprint/portal">Sign in with email</a></section><section><h2>Set up your membership</h2><p>Use your access code to select services and review your monthly price before paying.</p>${post('unlock',order)}<label for="pin">Access code</label><input type="password" name="code" id="pin" required inputmode="numeric" maxlength="10" autocomplete="current-password">${error?'<p role="alert">That code didn’t match. Try again.</p>':''}<button>Choose services</button></form></section><p style="text-align:center"><a href="/thumbprint?preview=1">View as Client</a></p>`)
 }
 function terms(){return settings.terms}
 const pair=(name,amount)=>'<div class="pair"><span>'+escape(name)+'</span><strong>'+money(amount)+'</strong></div>';
@@ -355,7 +355,11 @@ async function handler(req,res,guide=false){
    if(!key)return send(gate(true,validId(ref)?ref:''),401);
    setSession(res,key);return go(validId(ref)?orderLink(ref):home)
   }
-  const key=session(req);
+  let key=session(req);
+  if(!key&&require('./viewer.cjs').thumbprintMember(req,sessionKey(),unlock)){
+   const serviceKey=Buffer.from(process.env.NC_THUMBPRINT_PREVIEW_KEY||'','base64url')
+   if(serviceKey.length===32)key=serviceKey
+  }
   if(!key)return send(gate(false,validId(ref)?ref:''));
   if(!isPost&&!ref)return send(present(openPage(key)));
   if(action==='review'||action==='start'){
