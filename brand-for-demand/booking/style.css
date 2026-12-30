@@ -828,6 +828,17 @@ body:has(.dock) #toast{bottom:calc(var(--dock-height) + 15px);z-index:30}
 .adv-controls :is(.primary,.secondary){min-height:48px;padding:10px 12px;font-size:.94rem;flex:1}
 .adv-controls .secondary:not(:only-child){flex:0 0 25%}
 .adv-controls.decision-bar{display:flex}
+.adv-controls:has(> [data-act="intake-pick"]){
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));
+}
+.adv-controls > [data-act="intake-pick"]{
+  min-width:0;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  line-height:1.3;
+}
+.adv-controls > [data-act="intake-pick"][data-choice="retry"]{grid-column:1/-1}
 .message-preview,.mail-body,.guest-card,.pay-options{display:grid;gap:16px;min-width:0}
 .message-to{font-size:.91rem;overflow-wrap:anywhere}
 .mail-body{padding:20px 16px;background:var(--white);border-radius:16px;border:1px solid var(--line)}
