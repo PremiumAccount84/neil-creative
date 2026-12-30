@@ -122,7 +122,7 @@ function applicationCard(r,preview,tab){
  let meter=''
  if(draft){
   const questions=require('../../brand-for-demand/onboarding/questions.js').fields(a.draft).filter(q=>!['support','name','mobile','email'].includes(q.key))
-  const step=questions.findIndex(q=>q.key===a.step)
+  const step=questions.findIndex(q=>q.key===(a.step==='customers'?'volume':a.step))
   const review=a.step==='review'||a.editing||a.advisoryEdit
   const current=review?questions.length:Math.max(0,step)
   meter='<p>'+(review?'Review your answers':'Question '+(current+1)+' of '+questions.length)+'</p><progress aria-label="Application progress" max="'+questions.length+'" value="'+current+'"></progress>'

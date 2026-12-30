@@ -15,6 +15,7 @@ async function register(b,ip){
  if(db.people.some(p=>p.email===who.email&&p.items.some(x=>x.email===who.email&&x.application)))return;
  const r=submissions.waitlist(db,{ref:'sub_'+newId().slice(0,8),service:services[index],data:{...who,message:b.support}},ip);
  guard(r,'Please try again.',409);
+ r.signup=true;
  r.question='Service preference';
  r.phone=b.mobile.trim();
  r.application={state:'draft',at:r.created,preference:b.support,revision:0,step:'company',draft:{...who,mobile:r.phone,support:b.support}};
@@ -31,7 +32,7 @@ async function draft(store,r,b){
  guard(input&&typeof input==='object'&&JSON.stringify(input).length<=16000);
  const fields=schema.fields(input);
  const data={email:r.email};
- for(const key of ['firstName','lastName','city','state','linkedin','social','goalOther','obstacleOther',...fields.map(q=>q.key)]){
+ for(const key of ['firstName','lastName','city','state','linkedin','social','goalOther','obstacleOther','volumeMetric','volumePeriod',...fields.map(q=>q.key)]){
   if(key==='email'||key==='name'||!Object.hasOwn(input,key))continue;
   const v=input[key];
   const field=fields.find(q=>q.key===key);

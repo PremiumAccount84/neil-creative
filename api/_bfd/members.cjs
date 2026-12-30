@@ -24,11 +24,11 @@ function view(title,body,tab='',eyebrow='Member portal'){
 const login=(message='')=>view('Sign in','<section><p>Enter your authorized Thumbprint email or the billing email used at checkout.</p>'+form('send','<label>Email address<input type="email" required maxlength="254" name="email" autocomplete="email"></label><button>Email me a code</button>')+'</section>'+message+link('/thumbprint','Choose a membership'))
 const verify=(message='')=>view('Check your email','<section><p>'+portal.codeNotice+'</p>'+message+form('verify','<label>Sign-in code<input name="code" required inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" maxlength="6" autofocus></label><button>Sign in</button>')+'</section>'+link(path,'Use another email or request a new code'))
 const resendKey=()=>[process.env.NC_RESEND_API_KEY,process.env.RESEND_API_KEY,process.env.RESEND_KEY].find(k=>k?.trim().startsWith('re_'))?.trim()
-async function mail(to,subject,body){
+async function mail(to,subject,body,deliveryKey,googleClient){
  const key=resendKey()
  if(key){
   const msg={from:'Neil Creative <hello@updates.neilcreative.com>',to:[to],reply_to:core.owner,subject,text:body}
-  const headers={Authorization:'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':'membership/'+uid()}
+  const headers={Authorization:'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':deliveryKey||'membership/'+uid()}
   // Retry an uncertain delivery only with the same key to prevent duplicate email.
   for(let attempt=0;attempt<2;attempt++){
    try{
@@ -43,7 +43,7 @@ async function mail(to,subject,body){
   }
  }
 
- const {db}=await core.storage(),g=await core.google(db)
+ const g=googleClient===undefined?await core.google((await core.storage()).db):googleClient
  if(!g?.gmail)throw Error('Email unavailable')
  await g.mail(to,subject,body)
 }
@@ -343,4 +343,4 @@ async function member(req,res,ctx){
  const cancel=stop||cancellation||plan?.cancel_at_period_end?'<p>Cancellation is on file. See Activity for details.</p>':'<details><summary>Cancel membership</summary><p>All six initial payments remain due. Billing ends '+(end?'on '+when(end):'after the minimum term or current paid period, whichever is later')+'. Your last paid month stays covered. This ends all services including hosting. Arrange migration before coverage ends.</p>'+button('request',field('kind','cancel')+'<label><input type="checkbox" name="confirm" value="yes" required style="width:20px;display:inline;vertical-align:middle;margin-right:8px">I want to end this membership.</label><button class="danger">Confirm cancellation</button>')+'</details>'
  return account((active?'<section><h2>Manage membership</h2>'+request('add','Which services would you like to add?','You’ll review and approve the new price before billing changes.')+request('pause','When would you like to pause and resume?','Billing continues until Neil Creative approves your request.')+cancel+'</section>':'')+'<section><h2>Contact Neil Creative</h2>'+(first?request('support','How can we help?','We’ll reply to your billing email. Please leave out payment details.'):'')+link('mailto:'+core.owner,'Email support','btn alt')+'</section>')
 }
-module.exports={member,cutoff,history,configuration}
+module.exports={member,cutoff,history,configuration,mail}

@@ -45,6 +45,13 @@
   }
   return result;
  }
+ const volumeMetrics=['Customers','Sales'];
+ const volumePeriods=['Daily','Weekly','Monthly'];
+ function volumeLabel(d){
+  if(d.volume==null&&d.customers!=null)return 'Current customers';
+  if(!volumeMetrics.includes(d.volumeMetric)||!volumePeriods.includes(d.volumePeriod))return 'Customers or sales';
+  return d.volumePeriod+' '+d.volumeMetric.toLowerCase();
+ }
  const form=[
   ['support','Service preference','What support are you looking for?','choice',choices],
   ['company','Business name','What’s the name of your business?','text',120],
@@ -65,7 +72,7 @@
   ['site','Website URL','Where can we find your business online?','links',250,'Add the links you have. Leave the rest blank.'],
   ['revenue','Revenue · last 12 months','How much revenue did your business earn in the last 12 months?','choice',['No revenue yet','Under $50,000','$50,000–$99,999','$100,000–$249,999','$250,000–$499,999','$500,000–$999,999','$1M to under $5M','$5M to under $10M','$10M or more','Prefer not to say']],
   ['funding','Outside funding','What outside funding have you received?','multi',[...Object.values(fundingTypes),'None','Prefer not to say'],'Select all that apply. Only count funds you’ve received.'],
-  ['customers','Current customers','About how many customers do you serve today?','count',12,'An estimate is fine. Enter 0 if you don’t have customers yet.'],
+  ['volume','Customers or sales','How many customers or sales do you average?','volume',12,'Count customers served or sales made. An estimate is fine.'],
   ['acquisition','How customers find you','How do most customers find you?','choice',[...channels,'No customers yet']],
   ['goal','12-month goal','What’s your main goal for the next 12 months?','choiceOther',goals],
   ['obstacle','Biggest challenge','What’s your biggest obstacle?','choiceOther',obstacles],
@@ -89,6 +96,7 @@
  const validMobile=v=>typeof v==='string'&&/^\+?[\d ().-]{7,24}$/.test(v)&&/^\d{7,15}$/.test(v.replace(/\D/g,''));
  function rows(d){
   return fields(d).filter(q=>!['support','mobile'].includes(q.key)||d[q.key]).flatMap(q=>{
+   if(q.type==='volume')return [[volumeLabel(d),d.volume??d.customers??'Skipped',q.key]];
    if(q.type==='links'){
     if(!('linkedin' in d||'social' in d))return [['Website or social profile',d.site||'Skipped','site']];
     return links.map(([key,label])=>[label,d[key]||'Skipped','site']);
@@ -128,8 +136,14 @@
    }
    if(Array.isArray(q.limit)){check(q.limit.includes(input[k]),k);d[k]=input[k];continue}
    if(q.type==='links'){Object.assign(d,normalizeLinks(input));continue}
+   if(q.type==='volume'){
+    check(volumeMetrics.includes(input.volumeMetric)&&volumePeriods.includes(input.volumePeriod),k);
+    const count=read(k,q.limit);
+    check(/^\d+$/.test(count),k);
+    d.volumeMetric=input.volumeMetric;d.volumePeriod=input.volumePeriod;d.volume=String(Number(count));continue;
+   }
    const v=read(k,q.limit,q.type==='dollars');
-   if(q.type==='count'||q.type==='dollars')check((!v&&q.type==='dollars')||(/^\d+$/.test(v)&&(k==='customers'||Number(v)>0)),k);
+   if(q.type==='count'||q.type==='dollars')check((!v&&q.type==='dollars')||(/^\d+$/.test(v)&&Number(v)>0),k);
    if(k==='zip'){
     check(/^\d{5}$/.test(v),k);d.city=read('city',100);d.state=read('state',2);check(states.includes(d.state),'state');
    }
@@ -139,5 +153,5 @@
   }
   return d;
  }
- return {links,normalizeLinks,validMobile,fields,states,rows,validate,choices};
+ return {volumeMetrics,volumePeriods,volumeLabel,links,normalizeLinks,validMobile,fields,states,rows,validate,choices};
 });

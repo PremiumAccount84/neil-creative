@@ -81,6 +81,21 @@ async function preserveWaitlist(r){
  const raw=await response.text(),result=raw.trim()?JSON.parse(raw):null;
  if(result===false||result?.success===false||result?.ok===false||result?.error)throw Error('Waitlist copy declined');
 }
+async function notifyOwner(r,g){
+ const submitted=r.type==='application';
+ const title=submitted?'Application submitted':'New signup';
+ const name=(submitted?r.company:r.name)||r.email;
+ const subject='Brand for Demand | '+title+' - '+name.replace(/[^\x20-\x7e]/g,' ').trim().slice(0,100);
+ const details=submitted?require('../../brand-for-demand/onboarding/questions.js').rows(r.application.data):
+   [['Name',r.name],['Email',r.email],['Mobile number',r.phone],['Service preference',r.goal]];
+ const body=[
+  submitted?'A completed application is ready for your review.':'A new signup was saved before email verification.',
+  date(r.created)+' ET',
+  'Open the application pipeline\n'+site+'/admin/pipeline',
+  ...details.map(([label,value])=>label+'\n'+value)
+ ].join('\n\n');
+ await require('./members.cjs').mail(owner,subject,body,'bfd/'+r.id,g);
+}
 function markPending(r){
  r.copies={sheet:false,email:false,...(r.type==='waitlist'?{waitlist:false}:{}),attempted:Date.now()};
 }
@@ -95,6 +110,7 @@ async function transfer(store,r,existing,retry=false){
  run('waitlist',()=>preserveWaitlist(r));
  run('sheet',()=>append(g,db.sheetId,row,retry));
  run('email',async()=>{
+   if(r.signup||r.type==='application'&&r.application?.data)return notifyOwner(r,g);
    const associated=idOK(db.sheetId)?'\n\nView submissions\n'+url(db.sheetId):'';
    const intro=r.type==='test'?'This is a delivery check. No booking or client was created.':'A new '+forms[r.type].toLowerCase()+' was submitted.';
    const lines=columns.flatMap((field,i)=>row[i]?[field+'\n'+row[i]]:[]).join('\n\n');

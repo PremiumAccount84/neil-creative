@@ -106,7 +106,7 @@ function onboardingPanel(c){
    pair('Service interest',esc(x.service))+(x.initialAnswer!==d.goal?pair(x.question,esc(x.initialAnswer)):'')+fields+'</dl></details>';
  }).join('');
  return '<section class="panel onboarding"><div class="split"><h2>Onboarding</h2>'+tag('Self-reported')+'</div>'+
- '<dl class="stack">'+pair('Team size',esc(latest.team))+pair('Active customers',esc(latest.customers))+
+ '<dl class="stack">'+pair('Team size',esc(latest.team))+pair(esc(window.BFDQuestions.volumeLabel(latest)),esc(latest.volume??latest.customers))+
  pair('12-month goal',esc(latest.goal))+pair('Biggest challenge',esc(latest.obstacle))+pair('Priority',esc(latest.priority))+
  '</dl><small>Open a submission to see all answers.</small>'+detail+'</section>';
 }

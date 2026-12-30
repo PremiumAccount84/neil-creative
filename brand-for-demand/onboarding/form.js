@@ -121,6 +121,11 @@
   const [service,price]=value.split(' · ');
   return '<span class="service">'+esc(service)+(price?' <small>'+esc(price)+'</small>':'')+'</span>';
  }
+ function segments(name,legend,values){
+  return '<fieldset class="segments"><legend>'+legend+'</legend><div>'+values.map(value=>
+   '<label><input type="radio" name="'+name+'" value="'+esc(value)+'" required '+(data[name]===value?'checked':'')+'><span>'+esc(value)+'</span></label>'
+  ).join('')+'</div></fieldset>';
+ }
  function fields(q){
   const k=q.key,v=data[k],attrs='aria-labelledby="title" ';
   if(q.type==='choice'||q.type==='multi'||q.type==='choiceOther'){
@@ -130,6 +135,9 @@
     (k==='goal'?'Describe your goal':'Describe your obstacle')+input(k+'Other',500,v==='Other'?'required':'disabled')+'</label>':'';
    return previous+q.limit.map(x=>'<label class="choice"><input type="'+(multi?'checkbox':'radio')+'" name="'+k+'" value="'+esc(x)+'" '+((multi?Array.isArray(v)&&v.includes(x):v===x)?'checked':'')+'>'+choiceLabel(k,x)+'</label>').join('')+detail;
   }
+  if(q.type==='volume')return segments('volumeMetric','What are you counting?',schema.volumeMetrics)+
+   segments('volumePeriod','Time period',schema.volumePeriods)+
+   '<label>Average count'+input(k,q.limit,'required inputmode="numeric" pattern="[0-9]+" placeholder="Enter a number"')+'<small>Enter 0 if you’re just starting out.</small></label>';
   if(q.type==='select')return '<select name="'+k+'" '+attrs+'required>'+options(q.limit,v)+'</select>';
   if(q.type==='links')return schema.links.map(([name,label,example])=>
    '<label>'+esc(label)+input(name,q.limit,'inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="'+esc(example)+'"')+'</label>'
@@ -225,6 +233,11 @@
    const values=new FormData(form);
    const patch=Object.fromEntries([...values].map(([k,v])=>[k,v.trim()]));
    if(q.type==='multi')patch[q.key]=values.getAll(q.key);
+   if(q.type==='volume'){
+    if(!schema.volumeMetrics.includes(patch.volumeMetric)||!schema.volumePeriods.includes(patch.volumePeriod))return error.textContent='Choose customers or sales and a time period.';
+    if(!/^[0-9]{1,12}$/.test(patch.volume))return error.textContent='Enter a whole number, including 0.';
+    patch.volume=String(Number(patch.volume));
+   }
    if(q.type==='choiceOther'){
     const detail=q.key+'Other';
     if(patch[q.key]==='Other'&&!patch[detail])return error.textContent='Please describe your answer.';
@@ -290,6 +303,11 @@
   next.disabled=back.disabled=busy=true;
   request('readDraft').then(r=>{
    Object.assign(data,r.data);revision=r.revision;key=r.step||'company';
+   // Older counts referred to customers, without a reporting period.
+   if(key==='customers')key='volume';
+   if(data.customers!=null&&data.volume==null){
+    data.volume=data.customers;data.volumeMetric='Customers';delete data.customers;
+   }
    // Preserve free-text answers from drafts started before choices were added.
    for(const q of questions()){
     if(q.type==='choiceOther'&&data[q.key]&&!q.limit.includes(data[q.key])){
