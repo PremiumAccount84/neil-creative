@@ -22,7 +22,7 @@ function view(title,body,tab='',eyebrow='Member portal'){
  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f5f6f3"><meta name="apple-mobile-web-app-capable" content="yes"><title>'+esc(title)+' | Neil Creative</title><style>'+css+'</style></head><body><main><header><b>Neil Creative</b>'+(tab?form('logout','<button class="quiet">Sign out</button>'):link('/thumbprint','Services'))+'</header><small class="label">'+esc(eyebrow)+'</small><h1>'+esc(title)+'</h1>'+body+'</main>'+nav+'</body></html>'
 }
 const login=(message='')=>view('Sign in','<section><p>Enter your authorized Thumbprint email or the billing email used at checkout.</p>'+form('send','<label>Email address<input type="email" required maxlength="254" name="email" autocomplete="email"></label><button>Email me a code</button>')+'</section>'+message+link('/thumbprint','Choose a membership'))
-const verify=(message='')=>view('Check your email','<section><p>If this address has access, we sent a six-digit code. It expires in 10 minutes.</p>'+message+form('verify','<label>Sign-in code<input name="code" required inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" maxlength="6" autofocus></label><button>Sign in</button>')+'</section>'+link(path,'Use another email or request a new code'))
+const verify=(message='')=>view('Check your email','<section><p>'+portal.codeNotice+'</p>'+message+form('verify','<label>Sign-in code<input name="code" required inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" maxlength="6" autofocus></label><button>Sign in</button>')+'</section>'+link(path,'Use another email or request a new code'))
 const resendKey=()=>[process.env.NC_RESEND_API_KEY,process.env.RESEND_API_KEY,process.env.RESEND_KEY].find(k=>k?.trim().startsWith('re_'))?.trim()
 async function mail(to,subject,body){
  const key=resendKey()
@@ -168,7 +168,7 @@ async function member(req,res,ctx){
      try{await mail(a,'Neil Creative sign-in code','Your Neil Creative sign-in code is '+code+'.\n\nIt expires in 10 minutes and works once. Enter it only on '+new URL(portal.origin(req)).hostname+'. If you did not request it, you can ignore this email.')}
      catch{return send(signIn(warning('Code delivery is unavailable. Please contact Neil Creative.')),503)}
     }
-   }else if(get('otp').a===a&&get('otp').destination===destination)return send(hub?challenge():challenge(warning('Use your latest code or wait before requesting another.')))
+   }else if(get('otp').a===a&&get('otp').destination===destination)return send(challenge())
   }
   res.setHeader('Set-Cookie',set('otp',{a,nonce,destination},600))
   return send(challenge())

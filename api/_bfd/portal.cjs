@@ -4,10 +4,11 @@ const app='https://app.neilcreative.com',site='https://neilcreative.com'
 function origin(req){
  return req.headers.host==='app.neilcreative.com'?app:site
 }
+const codeNotice='If you have an account, we sent a six-digit code to the email address on file. It expires in 10 minutes.'
 function screen(step,message=''){
  const verify=step==='verify'
  const title=verify?'Check your email':'Welcome back'
- const note=verify?'If your email has access, we sent a six-digit code. It expires in 10 minutes.':'Enter your email to receive a one-time sign-in code.'
+ const note=verify?codeNotice:'Enter the email address associated with your account.'
  const fields=verify?'<label for="code">Sign-in code</label><input id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" maxlength="6" required autofocus>':'<label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="you@company.com" required>'
  const content='<form method="post" action="/login"><input type="hidden" name="action" value="'+(verify?'verify':'send')+'">'+fields+'<button class="primary">'+(verify?'Sign in':'Email me a code')+'<span aria-hidden="true">→</span></button></form>'
  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f6f7f3"><title>${title} · Neil Creative</title>
@@ -23,4 +24,4 @@ input,button{font:inherit;color:inherit}input,.primary{width:100%;border-radius:
 .primary:hover{background:#b5ef49}.primary span{font-size:22px;line-height:1}.text{display:inline-flex;align-items:center;justify-content:center;min-height:44px;cursor:pointer;background:none;border:0;text-decoration:underline;text-underline-offset:3px;font-size:14px}main .text{margin-top:14px;width:100%}p[role]{color:#95340f;margin:0 0 16px}*:focus-visible{outline:3px solid #476121;outline-offset:3px}
 </style></head><body><header><a href="${site}">Neil Creative</a></header><main><small>Client portal</small><h1>${title}</h1><p>${note}</p>${message}${content}${verify?'<a class="text" href="/login">Use another email or request a new code</a>':''}</main></body></html>`
 }
-module.exports={origin,screen,app,site}
+module.exports={origin,screen,app,site,codeNotice}
