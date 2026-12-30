@@ -104,7 +104,7 @@ async function perform(req,res){
   const g=await google(db).catch(()=>null);
   const [connected,payments,report]=await Promise.all([g?g.grid().catch(()=>null):null,paymentReady(store),submissions.status(db,g)]);
 
-  return send({pipeline:require('./_bfd/pipeline.cjs').pipeline(db),now:Date.now(),grid:connected,settings:db.settings,schedules:schedules(db),clientMeetings:db.clientMeetings||[],products:db.products,people:db.people,version:db.version,published:db.published,connected:!!connected,gmail:!!g?.gmail,payments,...report});
+  return send({pipeline:require('./_bfd/pipeline.cjs').pipeline(db),now:Date.now(),grid:connected,settings:db.settings,schedules:schedules(db),clientMeetings:db.clientMeetings||[],products:db.products,people:db.people,deletedClientRefs:db.deletedClientRefs||[],version:db.version,published:db.published,connected:!!connected,gmail:!!g?.gmail,payments,...report});
  }
  if(req.method==='GET'){
   const review=q.has('review')&&!!auth;
@@ -197,6 +197,7 @@ async function perform(req,res){
  if(b.action==='client'){
   const c=contact(b.data);guard(['New','In review','Follow up','Active','Waitlist','Closed'].includes(b.data.stage));
   const follow=b.data.follow||'';guard(!follow||/^\d{4}-\d\d-\d\d$/.test(follow));
+  guard(!db.deletedClientRefs?.includes(c.email),'Restore this client from Clients → Deleted before editing or adding them.',409);
   guard(!db.people.some(x=>x.id!==b.id&&x.email===c.email),'That client already exists.',409);
   let person=db.people.find(x=>x.id===b.id);
   if(!b.id){

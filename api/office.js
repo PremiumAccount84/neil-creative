@@ -43,9 +43,13 @@ async function collect(resource,params,issues,label){
  }
  return data
 }
+const ended=s=>['canceled','incomplete_expired'].includes(s?.status);
 function build(db,orders,sources,issues){
  const {customers,charges,invoices,plans,sessions,products}=sources;
  const clients=new Map(),byCustomer=new Map(),byOrder=new Map(),byRequest=new Map(),ledger=[],seen=new Set();
+ const plansById=new Map(plans.map(s=>[s.id,s]));
+ const linkedPlans=new Set();
+ const activeCustomers=new Set(plans.filter(s=>!ended(s)).map(s=>id(s.customer)).filter(Boolean));
  const productNames=new Map(products.map(x=>[x.id,x.name]));
  const getPerson=(email,name,key,phone)=>{
   email=address(email);
@@ -81,11 +85,14 @@ function build(db,orders,sources,issues){
   p.company=p.company||person.items.slice().reverse().find(r=>r.company)?.company||'';
   for(const r of person.items){
    if(r.id)byRequest.set(r.id,p);
+   if(r.payment?.subscription&&!ended(plansById.get(id(r.payment.subscription)))||
+      r.payment?.customer&&activeCustomers.has(id(r.payment.customer)))linkedPlans.add(p.ref);
    if(r.payment&&r.id&&r.email===person.email){
     if(r.billingEmail&&r.payment.customer)verifiedBilling.set(r.payment.customer,p);
     (p.deliverables??=[]).push({id:r.id,name:r.product.name,resource:r.resource||'',at:r.created});
    }
    if(r.id&&r.email===person.email&&(r.application||r.inquiry||['audit','advisory'].includes(r.type))&&!r.sample)p.workspace=true;
+   if(!r.cancelled&&!r.deniedAt&&r.status==='approved'&&r.start&&(!r.end||r.end>Date.now())&&!r.auditCompletedAt)p.booked=true;
    const label=r.product?.name||'Service inquiry';
    p.site=p.site||r.site||'';p.company=p.company||r.company||'';p.phone=p.phone||r.phone||'';
    if(r.application?.decidedAt)event(p,'Application · '+r.application.state,r.application.decidedAt);
@@ -111,6 +118,8 @@ function build(db,orders,sources,issues){
  for(const r of orders){
   const session=txSession.get(r.session),who=session?.customer_details;
   const p=portalOwners.get('thumbprint')||byCustomer.get(id(session?.customer))||getPerson(who?.email||session?.customer_email||r.consent?.billing,who?.name||r.consent?.signer||r.q.person,'order-'+r.id,who?.phone);
+  if((r.paid?.subscription&&!ended(plansById.get(id(r.paid.subscription))))||
+    (session?.subscription&&!ended(plansById.get(id(session.subscription)))))linkedPlans.add(p.ref);
   byOrder.set(r.id,p);if(session&&!byCustomer.has(id(session.customer)))remember(p,session);
   const paid=!!r.paid||session?.payment_status==='paid',sub=r.paid?.subscription||id(session?.subscription);
   const order={id:r.id,at:r.created,paid,sub,signer:r.consent?.signer,lines:r.q.lines.map(({name,amount,work})=>({name,amount,work})),monthly:r.q.monthly,standard:r.q.standard,setup:r.q.setup};
@@ -124,18 +133,22 @@ function build(db,orders,sources,issues){
  for(const s of sessions){
   if(!s.metadata?.nc_scope&&!s.metadata?.bfd_request&&s.status!=='complete')continue;
   const p=locate(s);if(!byCustomer.has(id(s.customer)))remember(p,s);
+  if(s.subscription&&!ended(plansById.get(id(s.subscription))))linkedPlans.add(p.ref);
   if(s.payment_status!=='paid')continue;
   const label=s.metadata?.nc_scope?'Custom service plan':s.metadata?.bfd_request?'Booking':'Stripe checkout';
   pending.push([p,{id:s.id,intent:id(s.payment_intent),invoice:id(s.invoice),amount:s.amount_total,currency:s.currency,status:'Paid',at:when(s.created),label}])
  }
  for(const s of plans){
   const p=locate(s);if(!byCustomer.has(id(s.customer)))remember(p,s);
-  const closed=['canceled','incomplete_expired'].includes(s.status);
+  const closed=ended(s);
+  if(!closed){
+   (p.subscriptions??=[]).push({id:s.id,status:s.status,customer:id(s.customer),ending:!!(s.cancel_at_period_end||s.cancel_at)});
+  }
   for(const i of s.items.data){
    const name=productNames.get(id(i.price?.product))||i.price?.nickname||'Subscription';
    event(p,'Subscription started · '+name,when(s.start_date||s.created));
    if(closed){event(p,'Subscription ended · '+name,when(s.ended_at));continue}
-   p.services.push({name,status:s.status.replaceAll('_',' '),sub:s.id,amount:i.price?.unit_amount==null?null:i.price.unit_amount*(i.quantity||1),currency:i.price.currency,interval:i.price.recurring?.interval,until:when(i.current_period_end||s.current_period_end),ending:s.cancel_at_period_end})
+   p.services.push({name,status:s.status.replaceAll('_',' '),sub:s.id,amount:i.price?.unit_amount==null?null:i.price.unit_amount*(i.quantity||1),currency:i.price.currency,interval:i.price.recurring?.interval,until:when(i.current_period_end||s.current_period_end),ending:!!(s.cancel_at_period_end||s.cancel_at)})
   }
  }
  const paidInvoices=new Set(),intents=new Map();
@@ -156,7 +169,7 @@ function build(db,orders,sources,issues){
   const p=locate(c),pi=id(c.payment_intent),invoice=id(c.invoice)||intents.get(pi);
   if(invoice&&c.paid)covered.add(invoice);
   const status=c.refunded?'Refunded':c.amount_refunded?'Partial refund':c.status==='failed'?'Failed':!c.captured?'Pending':c.paid?'Paid':'Pending';
-  payment(p,{id:c.id,at:when(c.created),amount:c.amount_captured||c.amount,currency:c.currency,refund:c.amount_refunded||0,status,intent:pi,label:c.description||'Card payment'})
+  payment(p,{id:c.id,refundable:c.livemode===true&&c.paid&&c.captured&&!c.disputed&&!c.refunded&&c.status==='succeeded'&&c.currency==='usd'?Math.max(0,c.amount_captured-(c.amount_refunded||0)):0,at:when(c.created),amount:c.amount_captured||c.amount,currency:c.currency,refund:c.amount_refunded||0,status,intent:pi,label:c.description||'Card payment'})
  }
  for(const inv of invoices){
   if(!paidInvoices.has(inv.id)||covered.has(inv.id)||charges.length&&!inv.payments?.data?.length&&!inv.payment_intent)continue;
@@ -171,7 +184,7 @@ function build(db,orders,sources,issues){
  const guide=portalOwners.get('allison')
  if(guide&&db.coaching&&db.coaching.email===guide.ref){
   const r=db.coaching
-  if(r.paid==='Stripe'&&!r.ended&&!guide.services.some(s=>s.sub===r.sub)){
+  if(r.paid==='Stripe'&&!r.ended&&!ended(plansById.get(r.sub))&&!guide.services.some(s=>s.sub===r.sub)){
    guide.services.push({name:'Monthly coaching',amount:r.amount,interval:'month',currency:'usd',sub:r.sub,status:r.ending?'Ending':r.failedAt?'Payment issue':'Enrolled'})
   }
   for(const item of r.payments||[]){
@@ -181,16 +194,31 @@ function build(db,orders,sources,issues){
  }
  for(const m of db.clientMeetings||[]){
   const person=getPerson(m.email,m.name,m.email);
+  if(!m.cancelled&&!m.deniedAt&&m.status==='approved'&&(m.end||m.start)>Date.now())person.booked=true;
   event(person,'Client session · '+m.status,m.created)
  }
  const paidRefs=new Set(ledger.filter(t=>t.status==='Paid').map(t=>t.ref));
+ const deleted=new Set(db.deletedClientRefs||[]);
  for(const p of clients.values()){
+  p.deleted=deleted.has(p.ref);
+  const access=core.sessionAccess(db,p.email);
   p.paidHistory=paidRefs.has(p.ref);
   // Preserve existing clients during an upgrade. Unpaid applicants remain
   // accessible via Prospects, Payment due and their direct contact link.
   p.prospectOnly=!!(p.hasApplication&&!p.portal&&!p.paidHistory&&!p.services.length&&!p.orders.length&&p.stage!=='Active');
   delete p.hasApplication;
-  p.canSchedule=!!core.sessionAccess(db,p.email);
+  p.canSchedule=!!access;
+  const hasPlan=linkedPlans.has(p.ref)||p.subscriptions?.length||p.services.some(s=>s.sub)||
+    p.customers?.some(key=>activeCustomers.has(key))||
+    (access?.subscription&&!ended(plansById.get(access.subscription)));
+  p.deleteBlock=hasPlan?'All subscriptions must end before you can delete this client.':
+    p.portal?'This client has an active portal.':
+    p.stage==='Active'?'Change the Active status to Closed in Contacts before deleting.':
+    p.booked?'This client has a confirmed session.':
+    access&&!access.subscription?'Turn off client session requests before deleting.':
+    issues.size?'Refresh after all billing and client records are available.':'';
+  // Show a returning client with new activity even if their old record was removed.
+  if(p.deleted&&(hasPlan||p.portal||p.stage==='Active'||p.booked||access&&!access.subscription))p.deleted=false;
 
   const extra=(db.officeContacts||[]).find(x=>x.ref===p.ref);
   if(extra){p.phone=extra.phone||p.phone;p.company=extra.company||p.company;event(p,'Contact updated',extra.at)}
@@ -269,6 +297,42 @@ async function remind(store,stripe,auth,b){
  try{await g.mail(email,'Payment reminder from Neil Creative',msg);entry.sent=true;await commit()}
  catch{guard(false,'Delivery could not be confirmed. Check Sent Mail before trying again.',502)}
 }
+// Resolve the target again from the authenticated directory before writing to Stripe.
+async function billingChange(db,stripe,b){
+ guard(stripe&&b.confirm===true&&typeof b.id==='string'&&b.ref,'Confirm the billing change.');
+ const view=await snapshot(db,stripe);
+ const p=view.clients.find(x=>x.ref===b.ref);
+ guard(p&&p.name===b.name,'Client changed. Refresh and try again.',409);
+ try{
+  if(b.action==='cancelSubscription'){
+   const plan=p.subscriptions?.find(s=>s.id===b.id);
+   guard(plan&&plan.customer&&plan.status===b.status&&plan.ending===b.ending,'Subscription changed. Refresh and review it.',409);
+   const sub=await stripe.subscriptions.retrieve(plan.id);
+   guard(sub.livemode&&sub.id===plan.id&&id(sub.customer)===plan.customer&&!ended(sub)&&
+     sub.status===plan.status&&!!(sub.cancel_at_period_end||sub.cancel_at)===plan.ending,
+     'Subscription changed. Refresh and review it.',409);
+   const result=await stripe.subscriptions.cancel(plan.id,{prorate:false,invoice_now:false});
+   guard(result.id===plan.id&&result.status==='canceled','Refresh to check the cancellation.',409);
+   return {ok:true,status:result.status};
+  }
+  const t=view.ledger.find(x=>x.id===b.id&&x.ref===p.ref);
+  guard(t?.refundable>0&&t.refundable===b.amount&&t.currency==='usd'&&b.currency===t.currency&&
+    Number.isSafeInteger(b.amount)&&t.at===b.at,'Payment changed. Refresh and review it.',409);
+  const c=await stripe.charges.retrieve(t.id);
+  guard(c.id===t.id&&c.livemode&&c.paid&&c.captured&&c.status==='succeeded'&&!c.disputed&&!c.refunded&&
+    c.currency===t.currency&&c.amount_captured===t.amount&&c.amount_refunded===t.refund&&
+    c.amount_captured-c.amount_refunded===b.amount,'Payment changed. Refresh and review it.',409);
+  const result=await stripe.refunds.create({charge:c.id,amount:b.amount},
+    {idempotencyKey:'office-refund-'+c.id+'-'+c.amount_refunded+'-'+b.amount});
+  guard(id(result.charge)===c.id&&result.amount===b.amount&&['succeeded','pending','requires_action'].includes(result.status),
+    'Refund not confirmed. Review this payment in Stripe before retrying.',409);
+  return {ok:true,status:result.status};
+ }catch(e){
+  if(e.safe)throw e;
+  if(e.statusCode===403||e.type==='StripePermissionError')guard(false,'Stripe denied this action. Check the app’s restricted key permissions.',403);
+  guard(false,'Stripe did not confirm this change. Check Stripe before retrying.',502);
+ }
+}
 module.exports=async function office(req,res){
  res.setHeader('Cache-Control','private, no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Robots-Tag','noindex');
  const send=(data,status=200)=>{res.statusCode=status;res.setHeader('Content-Type','application/json');res.end(JSON.stringify(data))};
@@ -286,6 +350,27 @@ module.exports=async function office(req,res){
    const view=await snapshot(db,stripe);
    const companyId=crm.save(db,b,view);
    await store.commit();return send({ok:true,companyId})
+  }
+  if(b.action==='cancelSubscription'||b.action==='refundCharge'){
+   guard(auth.emailVerified&&auth.email===core.owner,'Sign in as the owner.',403);
+   return send(await billingChange(db,stripe,b));
+  }
+  if(b.action==='deleteClient'||b.action==='restoreClient'){
+   guard(auth.emailVerified&&auth.email===core.owner,'Sign in as the owner.',403);
+   guard(b.confirm===true&&b.ref&&b.name,'Confirm the client change.');
+   const view=await snapshot(db,stripe);
+   const person=view.clients.find(p=>p.ref===b.ref);
+   const remove=b.action==='deleteClient';
+   if(remove)guard(person&&!person.deleteBlock&&!view.issues.length,person?.deleteBlock||'Unable to verify client status.',409);
+   guard(person&&person.name===b.name&&person.deleted!==remove,'Refresh the client list and try again.',409);
+   // The directory merges local records, portals and Stripe. Keep the removal
+   // in Neil Creative so a billing refresh cannot re-add the client.
+   const refs=new Set(db.deletedClientRefs||[]);
+   if(remove)refs.add(person.ref);
+   else refs.delete(person.ref);
+   db.deletedClientRefs=[...refs];
+   await store.commit();
+   return send({ok:true});
   }
   if(b.action==='sessionAccess'){
    guard(validEmail(b.ref)&&b.ref===address(b.ref)&&b.ref!==core.owner&&typeof b.enable==='boolean','Check the client email.')

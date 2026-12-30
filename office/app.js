@@ -49,7 +49,7 @@ function render(scroll=true){
  nav.hidden=false;
  nav.innerHTML=officeNav(view==='companies'?'clients':view==='plans'?'payments':view==='more'?'home':view,db.requests);
  $('#actions').innerHTML='<small class="desktop">Updated '+esc(date(db.at,true))+'</small>'+tool('Refresh records','refresh')+tool('Sign out','exit');
- const p=key&&db.clients.find(q=>key===clientKey(q));
+ const p=key&&db.clients.find(q=>key===clientKey(q)||key===q.local);
  if(view==='companies'){
   const company=db.companies.find(c=>c.id===key);
   if(company)companyPage(company);else companiesPage();
@@ -74,10 +74,11 @@ function listScreen(view){
  const clients=view==='clients',products=view==='plans';
  const title=clients?'Clients':products?'Products & plans':'Transactions';
  const action=clients?btn(icon('plus')+'Add client','new','','btn primary'):products?btn(icon('plus')+'Add product','product','','btn primary'):link('https://dashboard.stripe.com/payments','Stripe ↗');
- const options=clients?['All clients','Client portals','Payment due','Active plans','Prospects']:products?['All products','Monthly','One-time','Archived']:['All payments','Paid','Pending','Failed','Refunded'];
+ const options=clients?['All clients','Client portals','Payment due','Active plans','Prospects','Deleted']:products?['All products','Monthly','One-time','Archived']:['All payments','Paid','Pending','Failed','Refunded'];
  if(!options.includes(filter))filter=options[0];
- const counts=clients?'<div class="metrics">'+metric('Clients',db.clients.filter(p=>!p.prospectOnly).length,'All clients')+metric('Portals',db.clients.filter(p=>p.portal||p.workspace).length,'Client portals')+metric('Payment due',db.clients.filter(p=>p.due.length).length,'Payment due')+'</div>':'';
- main.innerHTML='<div class="split"><h1>'+title+'</h1>'+action+'</div>'+(clients?switcher(false):'')+counts+'<p class="sub">'+(clients?'Open a client to see their services, activity and payments.':products?'Manage booking offers. Existing subscriptions keep their agreed pricing.':'Payment history from Stripe and verified service orders.')+'</p>'+
+ const active=clients?db.clients.filter(p=>!p.deleted):[];
+ const counts=clients?'<div class="metrics">'+metric('Clients',active.filter(p=>!p.prospectOnly).length,'All clients')+metric('Portals',active.filter(p=>p.portal||p.workspace).length,'Client portals')+metric('Payment due',active.filter(p=>p.due.length).length,'Payment due')+'</div>':'';
+ main.innerHTML='<div class="split"><h1>'+title+'</h1>'+action+'</div>'+(clients?switcher(false):'')+counts+'<p class="sub">'+(clients?'Open a profile to manage billing. Swipe left on an inactive client to delete.':products?'Manage booking offers. Existing subscriptions keep their agreed pricing.':'Payment history from Stripe and verified service orders.')+'</p>'+
  '<div class="field"><input type="search" aria-label="Search" placeholder="Search '+(clients?'clients':products?'products':'transactions')+'" value="'+esc(query)+'"><select aria-label="Filter">'+options.map(x=>'<option '+(filter===x?'selected':'')+'>'+x+'</option>').join('')+'</select></div><section class="panel" id="rows"></section>';
  $('input[type=search]').oninput=e=>{query=e.target.value;rows(view)};
  $('.field select').onchange=e=>{filter=e.target.value;rows(view)};
@@ -89,10 +90,12 @@ function rows(view){
  let out='';
  if(view==='clients'){
   for(const p of db.clients){
+   if(!!p.deleted!==(filter==='Deleted'))continue;
    if(!match(p.name,p.email,p.company,p.autoStage,p.firstTouch?.channel,sourceLine(p.firstTouch),p.portal?.title,p.portal?.area,p.phone,...p.services.map(x=>x.name)))continue;
    if(filter==='All clients'&&p.prospectOnly||filter==='Client portals'&&!p.portal&&!p.workspace||filter==='Payment due'&&!p.due.length||filter==='Active plans'&&!p.services.some(s=>s.sub)||filter==='Prospects'&&!p.prospectOnly&&(p.portal||p.stage==='Active'||p.services.length||p.due.length))continue;
    const state=p.due.length?tag('Payment due','warn'):p.portal?tag('Client portal','good'):p.services.length?tag(p.services.some(s=>s.sub)?'Plan':'Paid','good'):tag(p.stage||'Contact');
-   out+='<button type="button" class="row" data-act="client" data-key="'+esc(p.ref)+'"><span class="avatar">'+initials(p)+'</span><span class="grow"><b>'+esc(p.name)+'</b><small>'+esc(p.portal?[p.portal.title!==p.name.split(' ')[0]?p.portal.title:'',p.company].filter(Boolean).join(' · '):p.company||p.email||p.activity[0]?.text||'')+'</small></span><span class="last">'+state+'<small class="desktop">'+date(p.activity[0]?.at)+'</small></span>'+icon('right')+'</button>'
+   const row='<button type="button" class="row" data-act="client" data-key="'+esc(p.ref)+'"><span class="avatar">'+initials(p)+'</span><span class="grow"><b>'+esc(p.name)+'</b><small>'+esc(p.portal?[p.portal.title!==p.name.split(' ')[0]?p.portal.title:'',p.company].filter(Boolean).join(' · '):p.company||p.email||p.activity[0]?.text||'')+'</small></span><span class="last">'+state+'<small class="desktop">'+date(p.activity[0]?.at)+'</small></span>'+icon('right')+'</button>';
+   out+=p.deleted||p.deleteBlock!==''?row:'<div class="client-swipe">'+row+btn('Delete','deleteClient',p.ref,'swipe-delete')+'</div>';
   }
  }else if(view==='payments'){
   out=db.ledger.filter(t=>match(db.map.get(t.ref)?.name,db.map.get(t.ref)?.email,t.label,t.id,t.status,money(t.amount,t.currency))&&(filter==='All payments'||filter===t.status||filter==='Refunded'&&t.refund)).map(t=>tx(t,true)).join('')
@@ -111,15 +114,21 @@ function tx(t,showName=false){
 }
 function profile(p){
  person=p;
+ const removal=p.deleted?btn('Restore client','restoreClient',p.ref):
+  p.deleteBlock===''?btn('Delete client','deleteClient',p.ref,'client-remove'):
+  '<button type="button" disabled class="client-remove">Delete client</button>';
+ const protection=!p.deleted&&p.deleteBlock?'<small class="client-protection">'+esc(p.deleteBlock)+(p.stage==='Active'&&!p.portal?' <a href="/admin/contacts">Contacts</a>':'')+'</small>':'';
  const portal=p.portal?'<section class="panel"><div class="split"><h2>Client portal</h2>'+tag('Owner access','good')+'</div><div class="stack"><div><b>'+esc(p.portal.title)+'</b><small>'+esc(p.portal.area)+'</small></div><small>'+esc(location.host+p.portal.url)+'</small><div class="links"><a class="btn primary" target="_blank" rel="noopener noreferrer" href="'+esc(p.portal.url)+'?preview=1">View as Client</a>'+(p.portal.key==='thumbprint'?'<a class="btn" target="_blank" rel="noopener noreferrer" href="/thumbprint/portal?preview=1">Membership</a>':'')+btn('Copy link','copyPortal')+'</div></div></section>':'';
  const sessionToggle=p.email?'<section class="panel"><div class="pad"><div class="split"><h2>Client sessions</h2><button role="switch" aria-label="Allow session requests" aria-checked="'+!!p.canSchedule+'" class="publish-toggle" data-act="sessionAccess">'+(p.canSchedule?'On':'Off')+'</button></div><small>Allow '+esc(p.email)+' to request time in their portal. You approve each session.</small><a class="quiet" href="/admin/settings?hours=client">Set availability</a></div></section>':'';
  const workspace=p.workspace?'<section class="panel"><h2>Brand for Demand</h2><div class="pad"><a class="btn" href="/workspace?preview='+esc(p.local)+'">View as Client</a> <a class="btn" href="/admin/pipeline">Pipeline</a></div></section>':'';
  const phase=p.phase?'<section class="panel"><div class="pad"><h2>Phase III</h2>'+(p.phase.unavailable?'<p>Billing unavailable. Refresh before recording a payment.</p>':'<p>'+money(p.phase.amount)+' · '+(p.phase.paid?'Paid via '+esc(p.phase.paid):'Payment required')+'</p>'+(p.phase.paid?'':p.phase.open?'<p>Stripe checkout in progress. Check again when it expires.</p>':btn('Mark as paid via Zelle','zelle','','btn primary')))+'</div></section>':''
  const contact='<section class="panel"><div class="split"><h2>Contact</h2>'+btn('Edit','contact','','quiet')+'</div><dl class="stack">'+pair('Email',p.email?'<a href="mailto:'+esc(encodeURIComponent(p.email).replace('%40','@'))+'">'+esc(p.email)+'</a>':'Unavailable')+pair('Phone',p.phone?'<a href="tel:'+esc(p.phone.replace(/[^+0-9]/g,''))+'">'+esc(p.phone)+'</a>':'—')+pair('Company',p.companyId?companyLink({id:p.companyId,name:p.company}):'Unassigned')+pair('Lead source',esc([p.firstTouch?.channel,sourceLine(p.firstTouch)].filter(Boolean).join(' · ')||'Unknown'))+(p.site?pair('Website',esc(p.site)):'')+(p.stage?pair('Contact status',esc(p.stage)):'')+(p.notes?pair('Notes',esc(p.notes)):'')+'</dl></section>';
  const due=p.due.map((d,k)=>'<div class="pad"><div class="split"><b>'+esc(d.label)+'</b>'+tag(esc(fee(d)),'warn')+'</div><small>'+esc(d.email||'Missing billing email')+(d.due?' · Due '+date(d.due):'')+'</small>'+(d.last?'<small>Last reminder attempt '+date(d.last,true)+'</small>':'')+'<div class="links">'+(d.disabled?'<small>Awaiting automatic collection or an invoice link.</small>':!d.email?'<small>Contact the billing owner to confirm the email.</small>':d.last&&Date.now()-d.last<86400000?'<small>Reminders are limited to once every 24 hours.</small>':btn('Send payment reminder','reminder',k,'btn primary'))+(d.type==='invoice'?link('https://dashboard.stripe.com/invoices/'+encodeURIComponent(d.id),'Invoice ↗'):'')+'</div></div>').join('');
- const plans=p.services.map(s=>'<div class="pad"><h3>'+esc(s.name)+'</h3><p>'+esc(fee(s))+' · '+esc(s.status)+'</p>'+(s.until?'<small>'+(s.ending?'Ends ':'Current period ends ')+date(s.until)+'</small>':'')+(s.sub?'<div class="links">'+link('https://dashboard.stripe.com/subscriptions/'+encodeURIComponent(s.sub),'Manage subscription ↗')+'</div>':'')+'</div>').join('');
+ const cancelButton=s=>p.subscriptions?.some(plan=>plan.id===s.sub)&&p.services.find(item=>item.sub===s.sub)===s?
+  btn('Cancel subscription','cancelSubscription',s.sub,'client-remove'):'';
+ const plans=p.services.map(s=>'<div class="pad"><h3>'+esc(s.name)+'</h3><p>'+esc(fee(s))+' · '+esc(s.status)+'</p>'+(s.until?'<small>'+(s.ending?'Ends ':'Current period ends ')+date(s.until)+'</small>':'')+(s.sub?'<div class="links">'+cancelButton(s)+link('https://dashboard.stripe.com/subscriptions/'+encodeURIComponent(s.sub),'Stripe ↗')+'</div>':'')+'</div>').join('');
  const orders=p.orders.map(o=>'<details><summary>Service order · '+date(o.at)+' · '+(o.paid?'Paid':'Pending')+'</summary>'+o.lines.map(l=>'<div class="row"><span class="grow"><b>'+esc(l.name)+'</b><small>'+esc(l.work)+'</small></span><b>'+money(l.amount)+'</b></div>').join('')+'<p>Months 1–6 · '+money(o.monthly)+'/mo<br>Month 7 onward · '+money(o.standard)+'/mo<br>One-time setup · '+money(o.setup)+'</p>'+link('/thumbprint/manage?order='+encodeURIComponent(o.id),'Review order')+'</details>').join('');
- main.innerHTML=btn(icon('back')+'Clients','back','','quiet')+'<div class="split"><h1>'+esc(p.name)+'</h1>'+(p.customers?.length?link('https://dashboard.stripe.com/customers/'+encodeURIComponent(p.customers[0]),'Stripe ↗'):'')+'</div><div class="grid"><div>'+portal+workspace+sessionToggle+(p.deliverables||[]).map(d=>'<section class="panel"><div class="pad"><b>'+esc(d.name)+'</b><small>'+date(d.at)+'</small>'+btn(d.resource?'Edit resource link':'Add resource link','resource',d.id)+'</div></section>').join('')+phase+contact+'<section class="panel"><h2>Recent activity</h2><ol class="timeline">'+(p.activity.length?p.activity.slice(0,12).map(x=>'<li>'+esc(x.text)+'<small>'+date(x.at,true)+'</small></li>').join(''):'<li>No activity recorded yet.</li>')+'</ol></section></div><div><section class="panel"><h2>Payments due</h2>'+(due||empty(db.issues.length?'No verified balance available.':'No open payments.'))+'</section><section class="panel"><h2>Plans & services</h2>'+(plans||orders?plans+orders:empty('No services recorded.'))+'</section><section class="panel"><h2>Transaction history</h2>'+(db.ledger.filter(t=>t.ref===p.ref).map(t=>tx(t)).join('')||empty('No transactions recorded.'))+'</section></div></div>'
+ main.innerHTML='<div class="split">'+btn(icon('back')+'Clients','back','','quiet')+removal+'</div>'+protection+'<div class="split"><h1>'+esc(p.name)+'</h1>'+(p.customers?.length?link('https://dashboard.stripe.com/customers/'+encodeURIComponent(p.customers[0]),'Stripe ↗'):'')+'</div><div class="grid"><div>'+portal+workspace+sessionToggle+(p.deliverables||[]).map(d=>'<section class="panel"><div class="pad"><b>'+esc(d.name)+'</b><small>'+date(d.at)+'</small>'+btn(d.resource?'Edit resource link':'Add resource link','resource',d.id)+'</div></section>').join('')+phase+contact+'<section class="panel"><h2>Recent activity</h2><ol class="timeline">'+(p.activity.length?p.activity.slice(0,12).map(x=>'<li>'+esc(x.text)+'<small>'+date(x.at,true)+'</small></li>').join(''):'<li>No activity recorded yet.</li>')+'</ol></section></div><div><section class="panel"><h2>Payments due</h2>'+(due||empty(db.issues.length?'No verified balance available.':'No open payments.'))+'</section><section class="panel"><h2>Plans & services</h2>'+(plans||orders?plans+orders:empty('No services recorded.'))+'</section><section class="panel"><h2>Transaction history</h2>'+(db.ledger.filter(t=>t.ref===p.ref).map(t=>tx(t)).join('')||empty('No transactions recorded.'))+'</section></div></div>'
 }
 function overview(){
  const sums=db.ledger.filter(t=>t.currency==='usd'&&t.status==='Paid'&&t.at>=Date.now()-30*86400000).reduce((total,t)=>total+t.amount,0);
@@ -152,6 +161,13 @@ function dialog(title,body,submit,save){
 }
 const booking=(action,fields)=>call('/api/bfd',{action,version:db.version,...fields});
 const office=(action,fields)=>call('/api/office',{action,ref:person.ref,version:db.version,...fields});
+function confirmChange(title,body,label,save,destructive=true){
+ dialog(title,body,label,save);
+ const submit=modal.querySelector('[type=submit]');
+ if(destructive)submit.classList.add('destructive');
+ submit.insertAdjacentHTML('beforebegin',btn('Cancel','close','','btn cancel-change'));
+ modal.querySelector('.cancel-change').focus();
+}
 function act(a,k){
  if(working)return;
  if(a==='refresh'){if(db)toast('Refreshing records…');return load()}
@@ -167,6 +183,19 @@ function act(a,k){
  if(a==='back')return navigate('clients');
  if(a==='filter'){filter=k;query='';return render(false)}
  if(a==='client'){modal.close();return navigate(detailPath(db.map.get(k)))}
+ if(a==='deleteClient'||a==='restoreClient'){
+  const target=db.map.get(k);
+  if(!target||loading||!!target.deleted!==(a==='restoreClient'))return;
+  if(!target.deleted&&target.deleteBlock!=='')return;
+  const restore=target.deleted,version=db.version;
+  const message=restore?'Restore this profile to Neil Creative?':'Delete this client from Neil Creative? You can restore them from Deleted. Stripe and billing history stay unchanged.';
+  return confirmChange(restore?'Restore client?':'Are you sure?', '<p><b>'+esc(target.name)+'</b><br>'+esc(target.email)+'</p><p>'+message+'</p>',restore?'Restore':'Delete',async()=>{
+   await call('/api/office',{action:a,ref:k,name:target.name,version,confirm:true});
+   if(person===target)history.replaceState(null,'','#clients');
+   if(restore)filter=target.prospectOnly?'Prospects':'All clients';
+   return restore?'Client restored':'Client moved to Deleted';
+  },!restore);
+ }
  if(a==='sessionAccess'){
   const enable=!person.canSchedule
   return dialog(enable?'Allow session requests?':'Turn off new requests?','<p>'+esc(person.email)+'</p><p>'+(enable?'This client can sign in and request a time. You’ll review it before a calendar invitation is sent.':'Confirmed sessions will stay on your calendar.')+'</p>',enable?'Allow requests':'Turn off',async()=>{await office('sessionAccess',{enable});return 'Session access updated'})
@@ -189,7 +218,7 @@ function act(a,k){
  if(a==='new'){
   const choices=Object.fromEntries(db.products.filter(p=>p.active).map(p=>[p.id,p.name]));
   if(!Object.keys(choices).length)return toast('Create or restore a product first.');
-  return dialog('Add client',input('firstName','First name','','required maxlength="100"')+input('lastName','Last name','','required maxlength="100"')+input('email','Email','','required type="email" maxlength="254"')+companyInput(db.companies.find(c=>c.id===k)?.name)+select('service','Service of interest',choices)+select('stage','Contact status',{'New':'New','In review':'In review','Follow up':'Follow up','Active':'Active','Waitlist':'Waitlist','Closed':'Closed'})+'<label>Notes<textarea name="notes" maxlength="4000"></textarea></label><p>This creates a contact only. No invoice or email will be sent.</p>','Save client',async data=>{await booking('client',{data});query=filter='';return 'Client added'})
+  return dialog('Add client',input('firstName','First name','','required maxlength="100"')+input('lastName','Last name','','required maxlength="100"')+input('email','Email','','required type="email" maxlength="254"')+companyInput(db.companies.find(c=>c.id===k)?.name)+select('service','Service of interest',choices)+select('stage','Contact status',{'New':'New','In review':'In review','Follow up':'Follow up','Active':'Active','Waitlist':'Waitlist','Closed':'Closed'})+'<label>Notes<textarea name="notes" maxlength="4000"></textarea></label><p>This creates a contact only. No invoice or email will be sent.</p>','Save client',async data=>{if(db.map.get(data.email.trim().toLowerCase())?.deleted)throw Error('Restore this client from Clients → Deleted.');await booking('client',{data});query=filter='';return 'Client added'})
  }
  if(a==='contact')return dialog('Edit contact',input('phone','Phone',person.phone,'type="tel" maxlength="50"')+companyInput(person.company)+'<p>These details stay in Neil Creative. Billing emails follow the original payment record.</p>','Save contact',async data=>{await office('contact',data);return 'Contact updated'});
  if(a==='zelle'&&person.portal?.key==='allison'&&person.phase?.amount&&!person.phase.paid){
@@ -200,10 +229,28 @@ function act(a,k){
   const d=person.due[Number(k)];
   return dialog('Send payment reminder?', '<dl class="stack">'+pair('To',esc(d.email))+pair('Payment',esc(d.label))+pair('Amount',esc(fee(d)))+'</dl><p>Neil Creative will email a secure payment link. This won’t charge the client.</p>'+(d.auto?'<p>Stripe may also retry this automatic payment.</p>':''),'Send reminder',async()=>{await office('remind',{type:d.type,id:d.id,email:d.email,amount:d.amount,currency:d.currency,confirm:true});return 'Payment reminder sent'})
  }
+ if(a==='cancelSubscription'){
+  const p=person,plan=p?.subscriptions?.find(s=>s.id===k),version=db.version;
+  if(!plan||loading)return;
+  const items=p.services.filter(s=>s.sub===k).map(s=>esc(s.name)+' · '+esc(fee(s))).join('<br>');
+  return confirmChange('Cancel subscription?', '<p><b>'+esc(p.name)+'</b><br>'+esc(p.email)+'</p><p>'+items+'</p><small>'+esc(k)+'</small><p>This ends the entire subscription immediately. No refund or prorated credit will be issued. Other subscriptions stay in place.</p>','Cancel subscription now',async()=>{
+   await call('/api/office',{action:a,version,ref:p.ref,name:p.name,id:k,status:plan.status,ending:plan.ending,confirm:true});
+   return 'Subscription canceled';
+  });
+ }
+ if(a==='refundCharge'){
+  const t=db.ledger.find(x=>x.id===k),p=t&&db.map.get(t.ref),version=db.version;
+  if(!p||!t.refundable||loading)return;
+  const amount=money(t.refundable,t.currency);
+  return confirmChange('Refund '+amount+'?', '<p><b>'+esc(p.name)+'</b><br>'+esc(p.email)+'</p><p>'+esc(t.label)+' · '+date(t.at,true)+'</p><small>'+esc(t.id)+'</small><p>The full remaining '+amount+' will go back to the original payment method. This won’t cancel any subscription.</p>','Refund '+amount,async()=>{
+   const result=await call('/api/office',{action:a,ref:t.ref,name:p.name,version,id:k,amount:t.refundable,currency:t.currency,at:t.at,confirm:true});
+   return result.status==='succeeded'?amount+' refunded':result.status==='pending'?'Refund pending':'Refund needs attention in Stripe';
+  });
+ }
  if(a==='transaction'){
   const t=db.ledger.find(x=>x.id===k),p=db.map.get(t.ref);
   const page=k.startsWith('in_')?'invoices':k.startsWith('ch_')||k.startsWith('pi_')?'payments':'';
-  return dialog('Transaction details','<dl class="stack">'+pair('Client',esc(p.name))+pair('Description',esc(t.label))+pair('Date',date(t.at,true))+pair('Status',esc(t.status))+pair('Amount',money(t.amount,t.currency))+(t.refund?pair('Refund',money(t.refund,t.currency)):'')+pair('Reference',esc(t.id))+'</dl><div class="links">'+btn('View client','client',p.ref)+(page?link('https://dashboard.stripe.com/'+page+'/'+encodeURIComponent(k),'Open in Stripe ↗'):'')+'</div>')
+  return dialog('Transaction details','<dl class="stack">'+pair('Client',esc(p.name))+pair('Description',esc(t.label))+pair('Date',date(t.at,true))+pair('Status',esc(t.status))+pair('Amount',money(t.amount,t.currency))+(t.refund?pair('Refund',money(t.refund,t.currency)):'')+pair('Reference',esc(t.id))+'</dl><div class="links">'+(t.refundable?btn('Refund '+money(t.refundable,t.currency),'refundCharge',t.id,'client-remove'):'')+btn('View client','client',p.ref)+(page?link('https://dashboard.stripe.com/'+page+'/'+encodeURIComponent(k),'Open in Stripe ↗'):'')+'</div>')
  }
  const p=db.products.find(x=>x.id===k);
  if(a==='product'){
@@ -212,7 +259,13 @@ function act(a,k){
  }
  if(a==='archive'||a==='restore')return dialog(a==='archive'?'Archive product?':'Restore product?','<p>'+esc(p.name)+(a==='archive'?' will be hidden from new bookings. Existing clients keep their current terms.':' will be available for new bookings.')+'</p>',a==='archive'?'Archive product':'Restore product',async()=>{await booking('product',{command:{id:p.id,revision:p.revision,action:a}});return 'Catalog updated'})
 }
-document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)act(b.dataset.act,b.dataset.key)});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-act]');
+ const swipe=b?.closest('.client-swipe');
+ const closeOnly=swipe&&swipe.scrollLeft>4&&b.dataset.act==='client';
+ for(const row of document.querySelectorAll('.client-swipe'))if(row.scrollLeft)row.scrollLeft=0;
+ if(b&&!closeOnly)act(b.dataset.act,b.dataset.key);
+});
 modal.addEventListener('cancel',e=>{if(working)e.preventDefault()});
 window.addEventListener('hashchange',e=>{if(new URL(e.oldURL).hash.split('/')[0]!==location.hash.split('/')[0])filter=query='';render()});
 window.addEventListener('focus',()=>{if($('#continue')&&!db)load()});

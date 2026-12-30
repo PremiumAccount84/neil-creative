@@ -1093,8 +1093,13 @@ function matches(p){
   if(!clientItem(p)||(due&&!dueNow(p)))return false;
   return !search||[p.name,p.email,p.notes,...p.items.map(i=>[i.name,i.email,i.product?.name,i.company,i.goal,i.site,i.priority,i.industry,i.offering,placeLabel(i)].join(' '))].join(' ').toLowerCase().includes(search.toLowerCase().trim());
 }
+function directoryPeople(){
+  const deleted=new Set(db.deletedClientRefs||[]);
+  return db.people.filter(p=>!deleted.has(p.email||p.id));
+}
 function queue(){
-  const result=db.people.filter(matches).sort((a,b)=>Number(!!dueNow(b))-Number(!!dueNow(a))||b.items[0].created-a.items[0].created);
+  const people=directoryPeople();
+  const result=people.filter(matches).sort((a,b)=>Number(!!dueNow(b))-Number(!!dueNow(a))||b.items[0].created-a.items[0].created);
   const rows=result.map(p=>{
     const item=clientItem(p);
     const state=stages.includes(stage)?p.stage:item.status==='pending'?'Pending':(advShort[item.phase]||auditLabels[item.status]||p.stage);
@@ -1103,14 +1108,14 @@ function queue(){
       <span class="service">${esc(item.product?.name||service[item.type])}<small>${item.requestedStart?dateTime(item.requestedStart,S.zone):esc(item.company||item.site||'')}</small></span>
       ${badge(state)}<span class="follow ${dueNow(p)?'overdue':''}">${p.follow?(p.follow===today?'Today':dayLabel(p.follow)):'No follow-up'}</span>${ico('next')}</button>`;
   }).join('');
-  const clear=search||type||stage?`<div class="clear-line"><span>${result.length} of ${db.people.length} clients</span>${btn('Clear filters','clear','link')}</div>`:'';
+  const clear=search||type||stage?`<div class="clear-line"><span>${result.length} of ${people.length} clients</span>${btn('Clear filters','clear','link')}</div>`:'';
   return `${clear}<div class="listhead"><span>Client (${result.length})</span><span>Service</span><span>Status</span><span>Follow-up</span></div>${rows||`<div class="empty">${due&&!search&&!stage&&!type?'No follow-ups due.':'No clients match these filters.'}</div>`}`;
 }
 function crm(){
-  const count=db.people.filter(dueNow).length;
+  const people=directoryPeople(),count=people.filter(dueNow).length;
   return `<section class="admin client-admin">
     ${pendingLink()}
-    <div class="adminhead"><div>${title('Clients')}<p>${db.people.length} contacts · ${db.people.filter(p=>p.stage==='New').length} new · ${count} follow-up${count===1?'':'s'} due</p></div>${btn(ico('plus')+'Add client','new')}</div>
+    <div class="adminhead"><div>${title('Clients')}<p>${people.length} contacts · ${people.filter(p=>p.stage==='New').length} new · ${count} follow-up${count===1?'':'s'} due</p></div>${btn(ico('plus')+'Add client','new')}</div>
     <article class="box crm">
     <div class="client-scope" role="group" aria-label="Client list">
       ${btn('All clients','clear','scope',`aria-pressed="${!due}"`)}
@@ -1139,7 +1144,8 @@ function clientDialog(key='',entry=''){
     ${key?history:`<label class="field">Service<select name="service">${selectOpts(choices().map(p=>[p.id,p.name]),'audit')}</select></label>`}
     <div class="pair"><label class="field">Follow-up status<select name="stage">${selectOpts(stages,p.stage)}</select></label>${field('follow','Next follow-up',p,'','date')}</div>
     ${field('notes','Private notes',p,'Add context or next steps…','area')}
-    ${submit(key?'Save changes':'Add client')}</form>`);
+    ${submit(key?'Save changes':'Add client')}</form>
+    ${key?'<a class="link" href="/admin#clients/'+encodeURIComponent(key)+'">Manage client profile</a>':''}`);
 }
 
 function navigateCalendar(selected){

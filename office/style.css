@@ -39,3 +39,18 @@ legend{font-size:15px;padding:0;margin-bottom:7px}
 .onboarding summary{overflow-wrap:anywhere;min-height:44px;padding-block:10px}
 .onboarding details{border-top:1px solid var(--rule);margin:12px 0}
 .onboarding .stack{margin-top:8px}
+/* One full-width profile and a second snap point for a deliberate delete tap. */
+.client-swipe{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none}
+.client-swipe::-webkit-scrollbar{display:none}
+.client-swipe:not(:first-child),.client-swipe+.row{border-top:1px solid var(--rule)}
+.client-swipe>.row{flex:0 0 100%;min-width:0;scroll-snap-align:start;border:0}
+.client-swipe>button:focus-visible{outline-offset:-4px}
+.swipe-delete{flex:0 0 94px;scroll-snap-align:end;margin:6px 0;border-radius:14px}
+.swipe-delete,dialog .btn.primary.destructive{background:#ba291f;color:white}
+.client-remove{min-height:44px;font-size:14px;color:var(--danger,#a92619);padding:0 4px}
+.client-remove:disabled{color:var(--gray)}
+.client-protection{display:block;margin:0 0 16px}
+dialog .cancel-change{width:100%;margin-top:8px}
+dialog .cancel-change+.primary{margin-top:8px}
+dialog:has(.cancel-change) p{margin:14px 0}
+dialog:has(.cancel-change) small{overflow-wrap:anywhere}

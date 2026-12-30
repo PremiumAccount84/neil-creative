@@ -21,7 +21,7 @@ function profileLink(label,value){
  return pair(label,/^https?:\/\//i.test(value)?'<a href="'+text+'" target="_blank" rel="noopener noreferrer">'+text+'</a>':text);
 }
 function companyData(c){
- const people=db.clients.filter(p=>p.companyId===c.id);
+ const people=db.clients.filter(p=>!p.deleted&&p.companyId===c.id);
  const first=people.map(p=>p.firstTouch).filter(Boolean).sort((a,b)=>a.at-b.at)[0];
  const autoStage=['Advisory','Paid project','Assessment','Interest','Closed'].find(s=>people.some(p=>p.autoStage===s))||'Interest';
  const review=c.reviews[0];
@@ -33,7 +33,7 @@ let phaseFilter='',sourceFilter='',fitFilter='';
 const switcher=companies=>'<div class="switcher"><a href="#clients" '+(!companies?'aria-current="page"':'')+'>People</a><a href="#companies" '+(companies?'aria-current="page"':'')+'>Companies</a></div>';
 function companiesPage(){
  const list=db.companies.map(companyData).sort((a,b)=>a.name.localeCompare(b.name));
- const orphan=db.clients.filter(p=>!p.companyId);
+ const orphan=db.clients.filter(p=>!p.deleted&&!p.companyId);
  const picker=(id,title,values,selected)=>'<select id="'+id+'" aria-label="'+title+'"><option value="">'+title+'</option>'+values.map(v=>'<option '+(v===selected?'selected':'')+' value="'+esc(v)+'">'+esc(v)+'</option>').join('')+'</select>';
  main.innerHTML='<div class="split"><h1>Companies</h1>'+btn(icon('plus')+'Add company','company','','btn primary')+'</div>'+switcher(true)+
  '<div class="metrics">'+[['Companies',list.length],['High fit',list.filter(c=>c.fit==='High fit').length],['Reviewed',list.filter(c=>c.review).length]].map(([label,n])=>'<div class="metric"><small>'+label+'</small><strong>'+n+'</strong></div>').join('')+'</div>'+
@@ -175,7 +175,7 @@ function reviewDialog(c){
  });
 }
 function linkContact(c){
- const choices=db.clients.filter(p=>!p.companyId);
+ const choices=db.clients.filter(p=>!p.deleted&&!p.companyId);
  if(!choices.length)return toast('No unassigned contacts. Add a contact or edit an existing one.');
  dialog('Link contact',select('ref','Contact',Object.fromEntries(choices.map(p=>[p.ref,p.name+' · '+p.email])))+'<p>Link to '+esc(c.name)+'. Portal access stays the same.</p>','Link contact',async data=>{
  const p=db.map.get(data.ref);
