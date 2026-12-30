@@ -322,6 +322,11 @@ async function handler(req,res,guide=false){
   const body=isPost?(typeof req.body==='string'||Buffer.isBuffer(req.body)?Object.fromEntries(new URLSearchParams(String(req.body))):req.body||{}):{};
   const action=body.action||'',ref=isPost?body.order:q.order;
   const destination=guide===true?'allison':q.view==='login'?'hub':q.signin==='owner'?'thumbprint':''
+  // Public entry always shows the same form, independent of sessions and client data.
+  if(destination==='hub'){
+   res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://neilcreative.com/admin")
+   if(!isPost)return send(portal.screen('email'))
+  }
   if(guide!==true&&destination!=='hub')await loadSettings();
   if(q.view==='portal'||destination){
    await initSession();

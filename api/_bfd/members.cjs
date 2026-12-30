@@ -141,16 +141,15 @@ async function member(req,res,ctx){
  const shared=a=>!destination&&team.has(a)
  const byEmail=a=>store.rows.filter(r=>a&&r.consent?.accepted&&email(r.consent.billing)===a)
  const codeKey=a=>'neil-private/member-auth/'+hash('email:'+a)+'.json'
- const workspaces=async a=>{
-  if(!a)return []
-  if(a===core.owner)return [['/admin','Admin dashboard'],['/allison?preview=1','Allison · Preview'],[directory,'Thumbprint · Preview']]
-  const list=[]
-  if(await guideEmail(a))list.push(['/allison','Brand guide'])
-  if(team.has(a)||byEmail(a).length)list.push([path,'Thumbprint Realty'])
-  return list
+ // Choose the destination on the server. Only a verified code can trigger navigation.
+ const destinationFor=async a=>{
+  if(!a)return null
+  if(a===core.owner)return '/admin'
+  if(await guideEmail(a))return '/allison'
+  if(team.has(a)||byEmail(a).length)return path
+  return null
  }
- const enter=list=>list.length===1?go(list[0][0]):list.length?send(portal.screen('choose','',list)):send(signIn())
- const eligible=async a=>hub?(await workspaces(a)).length>0:a===core.owner||(guide?guideEmail(a):shared(a)||byEmail(a).length>0)
+ const eligible=async a=>hub?!!(await destinationFor(a)):a===core.owner||(guide?guideEmail(a):shared(a)||byEmail(a).length>0)
  if(action==='leaveGuide'){
   res.setHeader('Set-Cookie',[set('guide',null,0),set('otp',null,0)]);return go('/allison')
  }
@@ -169,7 +168,7 @@ async function member(req,res,ctx){
      try{await mail(a,'Neil Creative sign-in code','Your Neil Creative sign-in code is '+code+'.\n\nIt expires in 10 minutes and works once. Enter it only on '+new URL(portal.origin(req)).hostname+'. If you did not request it, you can ignore this email.')}
      catch{return send(signIn(warning('Code delivery is unavailable. Please contact Neil Creative.')),503)}
     }
-   }else if(get('otp').a===a)return send(challenge(warning('Use your latest code or wait before requesting another.')))
+   }else if(get('otp').a===a&&get('otp').destination===destination)return send(hub?challenge():challenge(warning('Use your latest code or wait before requesting another.')))
   }
   res.setHeader('Set-Cookie',set('otp',{a,nonce,destination},600))
   return send(challenge())
@@ -185,26 +184,19 @@ async function member(req,res,ctx){
   if(ok){v.used=true;delete v.digest}
   if(!await save(k,v,old)||!ok)return fail()
   if(hub){
-   const list=await workspaces(a)
-   if(!list.length)return fail()
+   const next=await destinationFor(a)
+   if(!next)return fail()
    const identity={a,at:now,token:uid()}
-   const has=path=>list.some(([href])=>href===path)
-   res.setHeader('Set-Cookie',[set('otp',null,0),set('guide',has('/allison')?identity:null,has('/allison')?28800:0),
-    set('id',has(path)||a===core.owner?identity:null,has(path)||a===core.owner?28800:0),
+   const isGuide=next==='/allison'
+   res.setHeader('Set-Cookie',[set('otp',null,0),set('guide',isGuide?identity:null,isGuide?28800:0),
+    set('id',isGuide?null:identity,isGuide?0:28800),
     '__Host-nctpr=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0','allison_access=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0'])
-   return enter(list)
+   return go(next)
   }
   res.setHeader('Set-Cookie',[set('otp',null,0),set(guide&&a!==core.owner?'guide':'id',{a,at:now,token:uid()},28800)])
   if(destination)return go(target)
   if(a===core.owner)return go(directory)
   return back()
- }
- if(hub){
-  const idUser=get('id'),guideUser=get('guide')
-  const a=idUser.a||guideUser.a
-  if(!a)return send(signIn())
-  const list=await workspaces(a)
-  return enter(list.filter(([url])=>url==='/allison'?guideUser.a===a:idUser.a===a))
  }
  if(destination)return send(signIn())
  const role=q.preview==='1'?await viewer(req,secret,unlock):null
