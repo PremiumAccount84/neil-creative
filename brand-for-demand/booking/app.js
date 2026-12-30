@@ -516,20 +516,22 @@ function intakeList(){
 }
 function reviewIntake(r){
  const a=r.application;
+ const applicant=a.state==='pending'&&db.people.find(person=>person.items.some(item=>item.id===r.id));
+ const preview=applicant?'<a class="link" href="/workspace?preview='+encodeURIComponent(applicant.id)+'">View as applicant</a>':'';
  const choices=['pending','held','recommendAudit','recommendAdvisory'].includes(a.state)?['audit','advisory','recommendAudit','recommendAdvisory','held','declined']:[];
  if(a.state==='audit'&&itemsWhere(x=>x.id===a.childId&&x.auditCompletedAt).length)choices.push('advisory');
  if(r.delivery==='pending'&&!a.childId)choices.unshift('retry');
  const rows=a.data?window.BFDQuestions.rows(a.data):[['Name',r.name],['Email',r.email],['Mobile number',r.phone],['Interest',a.preference]];
  showDialog('Application', '<div class="request-review adv-review"><p>'+esc(stagesLabel[a.state])+' · '+esc(dateTime(a.at,S.zone))+'</p>'+
   (a.data?'<a class="link" href="/admin#companies/'+esc(a.companyId)+'">Company profile</a>':'<p>Contact details supplied at signup. No application submitted.</p>')+
-  summary(rows)+'<div class="adv-controls" style="flex-wrap:wrap">'+choices.map(k=>intakeButton(r,k)).join('')+'</div></div>');
+  (preview?'<p>'+preview+'</p>':'')+summary(rows)+'<div class="adv-controls" style="flex-wrap:wrap">'+choices.map(k=>intakeButton(r,k)).join('')+'</div></div>');
 }
 function requestsPage(){
   const applications=applicationItems().sort((a,b)=>advRank[a.item.phase]-advRank[b.item.phase]||b.item.created-a.item.created);
   const lastUpdate=r=>r.cancelledAt||r.withdrawnAt||r.approvedAt||r.declinedAt||r.created;
   const history=itemsWhere(r=>r.type==='audit'&&r.requestedStart&&r.status&&r.status!=='pending').sort((a,b)=>lastUpdate(b.item)-lastUpdate(a.item));
   return `<section class="admin client-admin requests-screen">
-    <div class="adminhead"><div>${title('Pipeline')}<p>${db.published?'Bookings open':'Waitlist on'} · <a class="link" href="/brand-for-demand/onboarding?review=1">Preview application</a> · <a class="link" href="/admin/contacts">Leads &amp; waitlist</a> · <a class="link" href="/admin#companies">Companies</a></p></div>${btn('Refresh','reload','app-preview')}</div>
+    <div class="adminhead"><div>${title('Pipeline')}<p>${db.published?'Bookings open':'Waitlist on'} · <a class="link" href="/brand-for-demand/onboarding?review=1">Preview application</a> · <a class="link" href="/workspace?review=application">Preview dashboard</a> · <a class="link" href="/admin/contacts">Leads &amp; waitlist</a> · <a class="link" href="/admin#companies">Companies</a></p></div>${btn('Refresh','reload','app-preview')}</div>
     ${copyAlert()}
     ${intakeList()}
     ${privateRequests()}

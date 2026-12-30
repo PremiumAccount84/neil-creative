@@ -171,7 +171,7 @@
    next.textContent=editing?'Save answer':q.key==='source'?'Review answers':'Continue';
   }else{
    panel.innerHTML='<h1 id="title" tabindex="-1">Review your answers</h1><p>Tap Edit to change an answer. '+(preview?'Preview only. Nothing will be sent.':'Your application will be reviewed. No booking or payment will be made.')+'</p><p class="credit">'+guidance(data.support)+'</p><div class="fields">'+schema.rows(data).map(([label,v,k])=>k==='email'?'<div class="row"><span><small>Verified email</small>'+esc(v)+'</span></div>':'<button type="button" class="row" data-edit="'+k+'"><span><small>'+esc(label)+'</small>'+esc(v)+'</span><b>Edit</b></button>').join('')+'</div>';
-   next.textContent=preview?'Finish preview':'Submit application';
+   next.textContent=preview?'Preview dashboard':'Submit application';
   }
   window.scrollTo(0,0);$('#title').focus({preventScroll:true});
  }
@@ -283,7 +283,10 @@
    key=({city:'zip',state:'zip',firstName:'name',lastName:'name'})[err.key]||err.key;
    editing=true;render();error.textContent=err.field?err.message:'Please check this answer.';return;
   }
-  if(preview){form.innerHTML='<h1>Preview complete</h1><p>Nothing was saved or sent.</p><a class="finish" href="/admin/pipeline">Back to pipeline</a>';return}
+  if(preview){
+   const service=['audit','advisory','unsure'][schema.choices.indexOf(data.support)];
+   location.assign('/workspace?review=application&service='+service);return;
+  }
   busy=true;back.disabled=next.disabled=true;next.textContent='Saving…';error.textContent='';
   try{
    clearTimeout(timer);

@@ -68,10 +68,11 @@ progress::-webkit-progress-value{background:var(--lime);border-radius:10px}
 progress::-moz-progress-bar{background:var(--lime)}
 :focus-visible{outline:2px solid var(--lime)}
 `
-function page(tab,body,preview='',heading=tabs[tab],applicant=false){
- const nav=Object.entries(applicant?{home:'Home',profile:'Profile'}:tabs).map(([key,name])=>'<a href="/workspace?tab='+key+(preview?'&amp;preview='+esc(preview):'')+'" '+(key===tab?'aria-current="page"':'')+'><svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[key]+'"/></svg>'+name+'</a>').join('')
- const exit=preview?href('/admin#clients','Exit preview','text'):'<form action="/login" method="post">'+hidden('action','logout')+'<button class="text">Sign out</button></form>'
- return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="'+(applicant?'#090a09':'#f5f6f3')+'"><title>'+esc(heading)+' · Neil Creative</title><style>'+css+(applicant?applicantCSS:'')+'</style></head><body><main><header><strong>'+(applicant?'Brand for Demand':'Neil Creative')+'</strong>'+exit+'</header><small>'+(preview?'Read-only preview':applicant?'Applicant portal':'Client portal')+'</small><h1>'+esc(heading)+'</h1>'+body+'</main><nav aria-label="Client">'+nav+'</nav></body></html>'
+function page(tab,body,preview='',heading=tabs[tab],applicant=false,demo=''){
+ const navQuery=demo?'&amp;review=application&amp;service='+demo:preview?'&amp;preview='+esc(preview):''
+ const nav=Object.entries(applicant?{home:'Home',profile:'Profile'}:tabs).map(([key,name])=>'<a href="/workspace?tab='+key+navQuery+'" '+(key===tab?'aria-current="page"':'')+'><svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[key]+'"/></svg>'+name+'</a>').join('')
+ const exit=demo||preview?href(demo||applicant?'/admin/pipeline':'/admin#clients','Exit preview','text'):'<form action="/login" method="post">'+hidden('action','logout')+'<button class="text">Sign out</button></form>'
+ return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="'+(applicant?'#090a09':'#f5f6f3')+'"><title>'+esc(heading)+' · Neil Creative</title><style>'+css+(applicant?applicantCSS:'')+'</style></head><body><main><header><strong>'+(applicant?'Brand for Demand':'Neil Creative')+'</strong>'+exit+'</header><small>'+(demo?'Dashboard preview · Sample data':preview?'Read-only preview':applicant?'Applicant portal':'Client portal')+'</small><h1>'+esc(heading)+'</h1>'+body+'</main><nav aria-label="Client">'+nav+'</nav></body></html>'
 }
 const failure=message=>page('home','<section><p>'+esc(message)+'</p>'+href('/workspace','Return to home')+help+'</section>','','Please review')
 // Contact edits must never transfer access to a different email.
@@ -114,6 +115,20 @@ async function hydrate(r,stripe){
   }while(after&&r.invoices.length<1000)
   if(after)r.partial=true
  }catch{r.partial=true}
+}
+function profileCard(name,email,phone,demo=false){
+ return '<section><h2>'+esc(name)+'</h2><p>'+esc(email)+'</p>'+(phone?line('Mobile',phone):'')+
+  (demo?'<p>This sample profile is read-only. Nothing was saved or sent.</p>':'<p>Use this address to sign in. Contact us to update your details or request help.</p>'+help)+'</section>'
+}
+// The public walkthrough only uses a service choice and synthetic account details.
+function dashboardDemo(q){
+ const services=['audit','advisory','unsure']
+ const service=services.includes(q.service)?q.service:'audit'
+ const preference=require('../../brand-for-demand/onboarding/questions.js').choices[services.indexOf(service)]
+ const tab=q.tab==='profile'?'profile':'home'
+ const application={state:'pending',at:Math.floor(Date.now()/3600000)*3600000,preference}
+ const body=tab==='profile'?profileCard('Jordan Lee','jordan@example.com','(617) 555-0142',true):applicationCard({application},true,tab)
+ return page(tab,body,'',tab==='profile'?tabs.profile:'Welcome, Jordan',true,service)
 }
 function applicationCard(r,preview,tab){
  const a=r.application,draft=a.state==='draft'
@@ -225,6 +240,10 @@ async function interview(store,r,body,send,go,access=null){
 async function open(req,res,{send,go,q,body,client,secret,unlock}){
  const preview=String(q.preview||''),postRequest=req.method==='POST'
  res.setHeader('Referrer-Policy','no-referrer')
+ if(q.review==='application'){
+  guard(!postRequest&&!preview,'This preview is read-only.',403)
+  return send(dashboardDemo(q))
+ }
  const session=viewer.identity(req,secret,unlock)||viewer.identity(req,secret,unlock,'guide')
  if(!preview&&portal.origin(req)!==portal.app)return go(portal.app+'/workspace')
  if(!preview&&!postRequest&&q.application==='check'){
@@ -291,7 +310,7 @@ async function open(req,res,{send,go,q,body,client,secret,unlock}){
  const p=db.people.find(p=>p.email===email)||access||meetings[0]
  let output=''
  if(tab==='profile'){
-  output='<section><h2>'+esc(p.name)+'</h2><p>'+esc(email)+'</p>'+(rows.find(r=>r.phone)?.phone?line('Mobile',rows.find(r=>r.phone).phone):'')+'<p>Use this address to sign in. Contact us to update your details or request help.</p>'+help+'</section>'
+  output=profileCard(p.name,email,rows.find(r=>r.phone)?.phone)
  }else{
   const list=rows.filter(r=>!r.application).map(r=>({...r}))
   const applications=rows.filter(r=>r.application&&!r.application.childId)
