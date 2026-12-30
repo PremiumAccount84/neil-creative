@@ -1,5 +1,5 @@
 'use strict';
-const {S,owner,newId,site,adminPath,bookPath,items,byId,storage,guard,digest,authenticated,signIn,credentials,google,starts,contact,submit,cookie,setCookie}=require('./_bfd/core.cjs');
+const {S,owner,newId,site,adminPath,bookPath,items,byId,storage,guard,digest,authenticated,signIn,credentials,google,starts,schedules,setHours,sessionAccess,contact,submit,cookie,setCookie}=require('./_bfd/core.cjs');
 const submissions=require('./_bfd/submissions.cjs');
 const env=process.env;
 const {production}=require('./_bfd/stripe.cjs');
@@ -97,7 +97,7 @@ async function perform(req,res){
   const g=await google(db).catch(()=>null);
   const [connected,payments,report]=await Promise.all([g?g.grid().catch(()=>null):null,paymentReady(store),submissions.status(db,g)]);
 
-  return send({now:Date.now(),grid:connected,settings:db.settings,products:db.products,people:db.people,version:db.version,published:db.published,connected:!!connected,gmail:!!g?.gmail,payments,...report});
+  return send({now:Date.now(),grid:connected,settings:db.settings,schedules:schedules(db),clientMeetings:db.clientMeetings||[],products:db.products,people:db.people,version:db.version,published:db.published,connected:!!connected,gmail:!!g?.gmail,payments,...report});
  }
  if(req.method==='GET'){
   const review=q.has('review')&&!!auth;
@@ -139,7 +139,7 @@ async function perform(req,res){
   const g=await google(db),grid=await g.grid(),times=starts(db,grid,true);
   if(b.action==='invitation')return send({times,product:pub(r.product),now:Date.now()});
   guard(times.includes(b.time),'Choose a new time. This time is unavailable.',409);
-  r.interview={start:b.time,end:b.time+30*S.minute,length:30,timezone:S.zone};r.phase='scheduled';delete r.invite;r.delivery='pending';
+  r.interview={start:b.time,end:b.time+30*S.minute,length:30,buffer:schedules(db).interview.buffer,timezone:S.zone};r.phase='scheduled';delete r.invite;r.delivery='pending';
   await commit();let sent=true;try{await deliver(store,r,g,null)}catch{sent=false}
   return send({ok:true,sent});
  }
@@ -154,7 +154,27 @@ async function perform(req,res){
   return send({ok:true});
  }
  if(b.action==='hours'){
-  guard(S.valid(b.settings),'Check availability settings.');db.settings=b.settings;await commit();return send({ok:true});
+  setHours(db,b.kind??'audit',b.settings);await commit();return send({ok:true});
+ }
+ if(['confirmSession','declineSession','retrySession'].includes(b.action)){
+  const r=(db.clientMeetings||[]).find(x=>x.id===b.id)
+  guard(r,'Unknown session.',404)
+  const g=await google(db)
+  if(b.action!=='retrySession'){
+   guard(r.status==='pending','This request was already reviewed.',409)
+   if(b.action==='confirmSession'){
+    const s=schedules(db).client
+    guard(sessionAccess(db,r.email)&&r.length===s.length&&starts(db,await g.grid(),'client').includes(r.requestedStart),'Access or availability changed. Decline this request and ask for a new time.',409)
+    Object.assign(r,{status:'approved',start:r.requestedStart,end:r.requestedStart+r.length*S.minute,buffer:s.buffer})
+   }else r.status='declined'
+   r.delivery='pending';await commit()
+  }else guard(r.delivery==='pending'&&['approved','declined'].includes(r.status),'Delivery is complete.',409)
+  try{
+   if(r.status==='approved'){await g.event(r);r.eventCreated=true}
+   else await g.mail(r.email,'Client session update','The requested time is unavailable. Please contact Neil Creative to arrange another session.')
+   r.delivery='sent';await commit()
+   return send({ok:true,sent:true})
+  }catch{return send({ok:true,sent:false})}
  }
  if(b.action==='publish'){
   if(b.active===true){
@@ -202,7 +222,7 @@ async function perform(req,res){
  }else if(b.action==='approve'){
   guard(r.status==='pending'&&r.length===db.settings.length);
   guard(starts(db,await (await google(db)).grid()).includes(r.requestedStart),'This time is no longer available.',409);
-  Object.assign(r,{approvedAt:now,approvedBy:owner,status:'approved',start:r.requestedStart,end:r.requestedStart+r.length*S.minute});
+  Object.assign(r,{approvedAt:now,approvedBy:owner,buffer:db.settings.buffer,status:'approved',start:r.requestedStart,end:r.requestedStart+r.length*S.minute});
  }else guard(false);
  const person=db.people.find(p=>p.items.includes(r));
  if(person&&['New','In review'].includes(person.stage))person.stage=r.deniedAt?'Closed':'In review';

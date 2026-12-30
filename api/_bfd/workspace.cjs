@@ -117,14 +117,29 @@ function card(r,preview,tab){
  if(tab==='services'&&r.payment&&(!monthly||status==='Active')&&/^https:\/\//.test(r.resource||'')&&!preview)html+=href(r.resource,'Open resources')
  return '<section id="r'+r.id+'">'+html+'</section>'
 }
-async function interview(store,r,body,send,go){
- guard(r?.phase==='invited'&&r.invite&&!r.deniedAt&&!r.cancelled,'That invitation is no longer active.',409)
+function sessionCard(row){
+ const when=date(row.requestedStart,true)
+ const status=row.status==='approved'?'Confirmed':'Pending approval'
+ return '<section><small>Client session · '+status+'</small><h2>'+when+'</h2><p>'+row.length+' min · Google Meet</p>'+
+    (row.status==='approved'&&safe(row.meeting,'meet.google.com')?href(row.meeting,'Open Google Meet'):'')+'</section>'
+}
+async function interview(store,r,body,send,go,access=null){
+ guard(access||r?.phase==='invited'&&r.invite&&!r.deniedAt&&!r.cancelled,'That invitation is no longer active.',409)
  const g=await core.google(store.db)
- const slots=core.starts(store.db,await g.grid(),true)
- if(body.action==='schedule'){
+ const cfg=core.schedules(store.db)[access?'client':'interview']
+ const slots=core.starts(store.db,await g.grid(),access?'client':'interview')
+ if(body.action==='schedule'||body.action==='clientSession'){
   const start=Number(body.time)
   guard(slots.includes(start),'This time is no longer available. Choose another time.',409)
-  r.interview={start,end:start+30*S.minute,length:30,timezone:S.zone}
+  if(access){
+   guard(Number(body.length)===cfg.length,'Session length changed. Please choose a time again.',409)
+   const row={...access,id:core.newId(),type:'session',product:{name:'Client session'},status:'pending',created:Date.now(),length:cfg.length,requestedStart:start}
+   ;(store.db.clientMeetings??=[]).unshift(row)
+   await store.commit()
+   try{await g.mail(core.owner,'Client session request','Review the requested time for '+access.email+' in your pipeline.\n'+core.site+'/admin/pipeline')}catch{console.warn('Session notification pending')}
+   return go('/workspace')
+  }
+  r.interview={start,end:start+30*S.minute,length:30,buffer:cfg.buffer,timezone:S.zone}
   r.phase='scheduled';delete r.invite;r.delivery='pending'
   await store.commit()
   try{await g.event(r);r.eventCreated=true;r.delivery='sent';r.sentAt=Date.now();await store.commit()}
@@ -138,6 +153,10 @@ async function interview(store,r,body,send,go){
   days.get(day).push(slot)
  }
  const choices=Array.from(days,([day,times])=>'<details><summary style="padding:14px 0;font-weight:650;cursor:pointer">'+esc(day)+'</summary>'+times.map(t=>'<label><input required type="radio" name="time" value="'+t+'">'+esc(new Date(t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:S.zone}))+'</label>').join('')+'</details>').join('')
+ if(access){
+  const request=post('clientSession',{id:'client'},hidden('length',cfg.length)+choices+'<button>Request session</button>')
+  return send(page('home','<section><h2>Client session</h2><p>'+cfg.length+' min · Eastern time · Google Meet</p><p>We’ll email you once your time is approved. No charge is made here.</p>'+(slots.length?request:'<p>No times are available.</p>'+help)+'</section>','','Choose a time'))
+ }
  return send(page('home','<section><h2>'+esc(r.product.name)+'</h2><p>Free 30-minute interview · Eastern time</p>'+(slots.length?post('schedule',r,choices+'<button>Confirm interview</button>'):'<p>No times available. Contact us to arrange a time.</p>'+help)+'</section>','','Choose a time'))
 }
 async function open(req,res,{send,go,q,body,client,secret,unlock}){
@@ -153,7 +172,13 @@ async function open(req,res,{send,go,q,body,client,secret,unlock}){
   email=db.people.find(p=>p.id===preview)?.email
  }
  const rows=records(db,email)
- if(!rows.length)return preview?send(failure('No client workspace available.'),404):go('/login')
+ const access=core.sessionAccess(db,email)
+ const meetings=(db.clientMeetings||[]).filter(x=>x.email===email&&['pending','approved'].includes(x.status)&&(x.end||x.requestedStart)>Date.now())
+ if(!rows.length&&!access&&!meetings.length)return preview?send(failure('No client workspace available.'),404):go('/login')
+ if(!preview&&(!postRequest&&q.client==='1'||postRequest&&body.action==='clientSession')){
+  guard(access&&!meetings.length&&(!postRequest||req.headers.origin===portal.app),'Session requests are unavailable or you already have an upcoming session.',409)
+  return interview(store,null,postRequest?body:{},send,go,access)
+ }
  const item=rows.find(r=>r.id===(postRequest?body.request:q.interview))
  if(postRequest){
   guard(req.headers.origin===portal.app&&item&&!preview,'Please sign in again.',403)
@@ -180,7 +205,7 @@ async function open(req,res,{send,go,q,body,client,secret,unlock}){
  }
  if(!preview&&(q.interview||postRequest))return interview(store,item,postRequest?body:{},send,go)
  const tab=Object.hasOwn(tabs,q.tab)?q.tab:'home'
- const p=db.people.find(p=>p.email===email)
+ const p=db.people.find(p=>p.email===email)||access||meetings[0]
  let output=''
  if(tab==='profile'){
   output='<section><h2>'+esc(p.name)+'</h2><p>'+esc(email)+'</p><p>Use this address to sign in. Contact us to update your details or request help.</p>'+help+'</section>'
@@ -199,17 +224,21 @@ async function open(req,res,{send,go,q,body,client,secret,unlock}){
    const amount=dueNow.reduce((n,r)=>n+r.product.amount,0)
    const payments=paid.flatMap(r=>r.invoices?.some(x=>x.status==='paid')?r.invoices.filter(x=>x.status==='paid').map(i=>({at:(i.status_transitions?.paid_at||i.created)*1000,amount:i.amount_paid})):[r.payment]).sort((a,b)=>b.at-a.at)
    const renewal=paid.filter(r=>r.plan?.status==='active'&&!r.plan.cancel_at_period_end).map(r=>({at:(r.plan.current_period_end||r.plan.items.data[0].current_period_end)*1000,amount:r.product.amount})).filter(r=>r.at>Date.now()).sort((a,b)=>a.at-b.at)[0]
-   output+='<section class="hero"><small>'+(amount?'Ready to pay':esc(priority.product.name))+'</small><h2>'+(amount?money(amount):esc(state(priority)))+'</h2>'+
+   if(priority)output+='<section class="hero"><small>'+(amount?'Ready to pay':esc(priority.product.name))+'</small><h2>'+(amount?money(amount):esc(state(priority)))+'</h2>'+
     (next?line(next.interview?'Next interview':'Next session',date(next.interview?.start||next.start,true)):'')+
     (payments.length?line('Last payment · '+date(payments[0].at),money(payments[0].amount)):'')+
     (renewal?line('Next renewal · '+date(renewal.at),money(renewal.amount)):'')+
     (preview?'':amount?href('/workspace?tab=billing','Review billing'):priority.phase==='invited'?href('/workspace?interview='+priority.id,'Book interview'):href('/workspace?tab=services','My services'))+'</section>'
-   if(!preview&&viewer.thumbprintEmails().has(email))output+=href('/thumbprint/portal','Open Thumbprint','btn soft')
+   if(!preview&&(viewer.thumbprintEmails().has(email)||session.from==='/thumbprint/portal'))output+=href('/thumbprint/portal','Open Thumbprint','btn soft')
    if(!preview&&core.cookie(req,'ncmguide')&&await viewer.guideEmail(email))output+=href('/allison','Open my brand guide','btn soft')
-   output+='<h3>Services & requests</h3>'
+   if(list.length)output+='<h3>Services & requests</h3>'
+  }
+  if(tab!=='billing'){
+   output+=meetings.map(row=>sessionCard(preview?{...row,meeting:null}:row)).join('')
+   if(access&&!meetings.length&&!preview)output+='<section class="hero"><small>Private booking</small><h2>Client session</h2><p>'+core.schedules(db).client.length+' min · Google Meet</p>'+href('/workspace?client=1','Request a time')+'</section>'
   }
   const shown=tab==='billing'?list.filter(r=>due(r)||r.payment):list
-  output+=shown.map(r=>card(r,preview,tab)).join('')||'<section><h2>No payments due</h2><p>Approved services and receipts will appear here.</p></section>'
+  if(shown.length||tab==='billing')output+=shown.map(r=>card(r,preview,tab)).join('')||'<section><h2>No payments due</h2><p>Approved services and receipts will appear here.</p></section>'
   if(tab==='services'&&!preview)output+=href(sheet,'Explore services','btn soft')
   if(tab==='billing')output+=help
  }

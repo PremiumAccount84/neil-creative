@@ -59,7 +59,7 @@
       const end=t+length*minute;
       if(stamp(end-1).slice(0,10)!==key||minutesOf(stamp(end-1).slice(11))!==wall+length-1)continue;
       if(grid.free.slice(i,i+total/15).includes('0'))continue;
-      if(bookings.some(r=>t<r.end+buffer*minute&&end+buffer*minute>r.start))continue;
+      if(bookings.some(r=>t<r.end+(r.buffer??buffer)*minute&&end+buffer*minute>r.start))continue;
       result.push(t);
       previousEnd=t+total*minute;
     }

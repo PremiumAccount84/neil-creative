@@ -166,16 +166,22 @@ function build(db,orders,sources,issues){
    payment(guide,{id:item.id,at:item.at,label:item.label+' · '+item.channel,amount:item.amount,currency:'usd',status:'Paid'})
   }
  }
+ for(const m of db.clientMeetings||[]){
+  const person=getPerson(m.email,m.name,m.email);
+  event(person,'Client session · '+m.status,m.created)
+ }
  for(const p of clients.values()){
+  p.canSchedule=!!core.sessionAccess(db,p.email);
+
   const extra=(db.officeContacts||[]).find(x=>x.ref===p.ref);
   if(extra){p.phone=extra.phone;p.company=extra.company;event(p,'Contact updated',extra.at)}
   for(const h of db.officeReminders||[])if(h.ref===p.ref)event(p,h.sent?'Payment reminder sent':'Reminder delivery unconfirmed',h.at);
   for(const d of p.due)d.last=(db.officeReminders||[]).find(h=>h.id===d.id)?.at;
   p.activity.sort((a,b)=>b.at-a.at)
  }
- const requests=core.items(db).filter(r=>!r.cancelled&&!r.deniedAt&&!r.payment&&
+ const requests=(db.clientMeetings||[]).filter(m=>m.status==='pending'||m.delivery==='pending').length+core.items(db).filter(r=>!r.cancelled&&!r.deniedAt&&!r.payment&&
     (r.status==='pending'||['applied','interviewed'].includes(r.phase)||r.phase==='scheduled'&&r.interview?.end<=Date.now())).length;
- const upcoming=core.items(db).filter(r=>!r.cancelled&&!r.deniedAt).map(r=>({at:r.interview?.start||r.start,label:r.interview?'Interview':r.product?.name,name:r.name})).filter(x=>x.at>Date.now()).sort((a,b)=>a.at-b.at).slice(0,3);
+ const upcoming=core.items(db).concat(db.clientMeetings||[]).filter(r=>!r.cancelled&&!r.deniedAt).map(r=>({at:r.interview?.start||r.start,label:r.interview?'Interview':r.product?.name,name:r.name})).filter(x=>x.at>Date.now()).sort((a,b)=>a.at-b.at).slice(0,3);
  return {requests,upcoming,published:!!db.published,clients:[...clients.values()],ledger:ledger.sort((a,b)=>b.at-a.at),products:db.products.map(({id,name,amount,flow,interval,revision,active,product})=>({id,name,amount,flow,interval,revision,active,product})),version:db.version,issues:[...issues],at:Date.now()}
 }
 async function snapshot(db,stripe){
@@ -253,7 +259,14 @@ module.exports=async function office(req,res){
   if(req.method==='GET')return send(await snapshot(db,stripe));
   const b=req.body;
   guard(b&&b.version===db.version&&typeof b.ref==='string'&&b.ref.length<=320,'Records changed. Refresh to continue.',409);
-  if(b.action==='resource'){
+  if(b.action==='sessionAccess'){
+   guard(validEmail(b.ref)&&b.ref===address(b.ref)&&b.ref!==core.owner&&typeof b.enable==='boolean','Check the client email.')
+   const person=(await snapshot(db,stripe)).clients.find(x=>x.ref===b.ref&&x.email===b.ref)
+   guard(person,'Refresh the client list.',409)
+   db.sessionAccess=(db.sessionAccess||[]).filter(x=>x.email!==b.ref)
+   if(b.enable)db.sessionAccess.push({email:b.ref,name:person.name})
+   await store.commit()
+  }else if(b.action==='resource'){
    const person=db.people.find(x=>x.id===b.person);
    const r=person?.items.find(x=>x.id===b.request&&x.payment&&x.email===person.email);
    guard(r&&typeof b.url==='string'&&b.url.length<1800,'Please refresh this client.',409);

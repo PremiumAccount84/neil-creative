@@ -148,7 +148,8 @@ async function member(req,res,ctx){
   if(await guideEmail(a))return '/allison'
   if(team.has(a)||byEmail(a).length)return path
   const workspace=require('./workspace.cjs')
-  return workspace.records((await core.storage()).db,a).length?'/workspace':null
+  const db=(await core.storage()).db
+  return workspace.records(db,a).length||core.sessionAccess(db,a)?'/workspace':null
  }
  const eligible=async a=>hub?!!(await destinationFor(a)):a===core.owner||(guide?guideEmail(a):shared(a)||byEmail(a).length>0)
  if(action==='leaveGuide'){
@@ -187,10 +188,13 @@ async function member(req,res,ctx){
   if(hub){
    let next=await destinationFor(a)
    if(!next)return fail()
-   const identity={a,at:now,token:uid()}
+   const identity={a,at:now,token:uid(),from:next}
    const isGuide=next==='/allison'
    if(isGuide||next===path){
-    try{if(require('./workspace.cjs').records((await core.storage()).db,a).length)next='/workspace'}catch{}
+    try{
+     const db=(await core.storage()).db
+     if(require('./workspace.cjs').records(db,a).length||core.sessionAccess(db,a))next='/workspace'
+    }catch{}
    }
    // Set only the verified identity here. Each area checks its own access list.
    res.setHeader('Set-Cookie',[set('otp',null,0),set('guide',isGuide?identity:null,isGuide?28800:0),

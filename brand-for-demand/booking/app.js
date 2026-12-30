@@ -111,7 +111,7 @@ async function sendAdmin(action,extras={},next=''){
   const updated=await api();
   if(updated.login)return location.reload();
   db=updated;REVIEW.now=db.now;REVIEW.grid=db.grid;
-  if(!keepDraft){draft=copy(db.settings);changed=false}
+  if(!keepDraft){draft=copy(rules());changed=false}
   if(modal.open)modal.close();
   if(next&&appTabs.some(([id])=>id===next))view=next;
   productDraft=removing=confirmDeny=reviewId='';
@@ -216,6 +216,15 @@ function toast(msg){
 }
 // A request has a preferred time. Only approval creates a booked interval.
 const auditLabels={pending:'Pending approval',approved:'Booked',declined:'Declined',withdrawn:'Withdrawn',cancelled:'Cancelled'};
+const categories={audit:'Audits',client:'Client sessions',interview:'Interviews'};
+let kind=Object.hasOwn(categories,params.get('hours'))?params.get('hours'):'audit';
+function rules(){
+ return db.schedules?.[kind]||(kind==='interview'?{...db.settings,length:30}:db.settings);
+}
+function schedulePicker(){
+ return '<div class="nc-pick" role="group" aria-label="Availability type">'+Object.entries(categories).map(([key,name])=>btn(name,'availability-kind','nc-option','data-kind="'+key+'" aria-pressed="'+(key===kind)+'"')).join('')+'</div>';
+}
+draft=copy(rules());
 function requestOf(requestId){
   if(!requestId)return null;
   for(const person of db.people){
@@ -229,11 +238,11 @@ function pendingAudits(){
     .sort((a,b)=>a.item.requestedStart-b.item.requestedStart||a.item.created-b.item.created);
 }
 function collectBookings(){
-  return db.people.flatMap(p=>p.items).flatMap(r=>{
+  return (db.clientMeetings||[]).filter(r=>r.status==='approved').concat(db.people.flatMap(p=>p.items).flatMap(r=>{
     if(r.type==='audit'&&r.status==='approved'&&r.start&&r.end&&!r.cancelled)return [r];
-    if(r.type==='advisory'&&r.interview?.start>=REVIEW.now)return [r.interview];
+    if(r.type==='advisory'&&r.interview)return [r.interview];
     return [];
-  });
+  }));
 }
 function reviewQueue(){
   const requests=pendingAudits();
@@ -342,7 +351,8 @@ const applicationItems=()=>itemsWhere(r=>r.type==='advisory'&&r.id&&Object.hasOw
 function application(id){
   return applicationItems().find(({item:r})=>r.id===id);
 }
-const decisionsDue=()=>pendingAudits().length+applicationItems().filter(({item:r})=>advRank[r.phase]===0).length;
+const privateQueue=()=> (db.clientMeetings||[]).filter(r=>r.status==='pending'||r.delivery==='pending');
+const decisionsDue=()=>privateQueue().length+pendingAudits().length+applicationItems().filter(({item:r})=>advRank[r.phase]===0).length;
 const applicantName=({person:p,item:r})=>r.name||p.name;
 const applicantEmail=({person:p,item:r})=>r.email||p.email;
 const applicantFirst=({person:p,item:r})=>r.firstName||p.firstName||p.name.split(' ')[0];
@@ -429,7 +439,7 @@ function chrome(){
   if(reviewMode)$('#navigation').innerHTML+='<div style="background:#202018;color:#fff;text-align:center;padding:8px 12px;font-size:13px;line-height:1.35"><strong style="color:#e6ff54">Advisor preview</strong> · No emails, charges or saved requests</div>';
   if(admin){
    const section=Object.keys(sections).find(k=>sections[k]===view);
-   if(section&&location.pathname!=='/admin/'+section)history.replaceState(null,'','/admin/'+section);
+   if(section)history.replaceState(null,'','/admin/'+section+(['calendar','settings'].includes(view)?'?hours='+kind:''));
    $('#navigation').innerHTML='<div class="nav"><a href="/admin">Neil Creative</a><a href="/admin/settings">Settings</a></div>';
   }
   $('#foot').innerHTML=admin?appNavigation():'<span>Neil Creative</span><span>Approval required</span>';
@@ -462,6 +472,19 @@ function submissionSettings(){
     ${db.tested?'<small>Test row and email sent</small>':''}
   </article>`;
 }
+function privateRequests(){
+ const queue=privateQueue();
+ if(!queue.length)return '';
+ return '<article class="box products"><h3>Client sessions</h3>'+queue.map(r=>{
+   const attrs='data-id="'+esc(r.id)+'"';
+   const available=r.length===db.schedules?.client.length&&S.available(db.schedules.client,REVIEW.grid,REVIEW.now,collectBookings()).includes(r.requestedStart);
+   const retry=r.delivery==='pending';
+   return '<div class="session-row"><b>'+esc(r.name)+'</b><small>'+esc(r.email)+'</small><p>'+esc(dateTime(r.requestedStart,S.zone))+' · '+r.length+' min</p>'+
+   (!retry&&!available?'<p>Time no longer available. Decline and arrange another time.</p>':'')+
+   '<div class="buttonrow">'+(retry?btn('Retry delivery','private-retrySession','secondary',attrs):
+   btn('Approve','private-confirmSession','primary',attrs+(available?'':' disabled'))+btn('Decline','private-declineSession','link',attrs))+'</div></div>'
+ }).join('')+'</article>';
+}
 function requestsPage(){
   const applications=applicationItems().sort((a,b)=>advRank[a.item.phase]-advRank[b.item.phase]||b.item.created-a.item.created);
   const lastUpdate=r=>r.cancelledAt||r.withdrawnAt||r.approvedAt||r.declinedAt||r.created;
@@ -469,6 +492,7 @@ function requestsPage(){
   return `<section class="admin client-admin requests-screen">
     <div class="adminhead"><div>${title('Pipeline')}<p>${db.published?'Bookings open':'Waitlist on'} · <a class="link" href="/brand-for-demand/book?review=1">Review forms</a> · <a class="link" href="/admin/contacts">Leads &amp; waitlist</a></p></div>${btn('Refresh','reload','app-preview')}</div>
     ${copyAlert()}
+    ${privateRequests()}
     <div class="request-columns">
       ${reviewQueue()}
       ${advisoryList(applications)}
@@ -483,13 +507,14 @@ const byTime=(a,b)=>a.item.requestedStart-b.item.requestedStart;
 function scheduleEntries(){
   const booked=itemsWhere(r=>r.type==='audit'&&r.requestedStart&&['approved','pending'].includes(r.status)&&!r.cancelled);
   const calls=applicationItems().filter(({item:r})=>r.interview?.start>=REVIEW.now).map(({person,item:r})=>({person,item:{...r.interview,requestedStart:r.interview.start,status:'approved',type:'interview',id:r.id,name:r.name}}));
-  return booked.concat(calls).sort(byTime);
+  return booked.concat(calls,(db.clientMeetings||[]).filter(m=>m.status!=='declined').map(item=>({item}))).sort(byTime);
 }
 function firstAgendaDate(){
   const next=scheduleEntries()[0]?.item.requestedStart||slots[0]||REVIEW.now;
   return S.dateKey(next,S.zone);
 }
 function agendaEntry({person:p,item:r}){
+  if(r.type==='session')return '<a class="agenda-entry" href="/admin/pipeline"><span class="person-info"><b>'+esc(r.name)+'</b><small>Client session · '+esc(timeText(r.requestedStart,S.zone))+' · '+r.length+' min</small></span>'+badge(r.status==='pending'?'Pending':'Booked')+'</a>';
   if(r.type==='interview')return `<button type="button" class="agenda-entry" data-act="adv-review" data-id="${esc(r.id)}"><span class="person-info"><b>${esc(r.name||p.name)}</b><small>${timeText(r.start,S.zone)} · ${r.length} min</small></span>${badge('Interview')}${ico('next')}</button>`;
   const pending=r.status==='pending';
   const attrs=pending?`data-act="review-audit" data-id="${esc(r.id)}"`:`data-client="${esc(p.id)}" data-entry="${esc(r.id)}"`;
@@ -498,11 +523,12 @@ function agendaEntry({person:p,item:r}){
     ${badge(pending?'Pending':'Booked')}${ico('next')}</button>`;
 }
 function calendarPage(){
+  const available=S.available(rules(),REVIEW.grid,REVIEW.now,collectBookings());
   if(!agendaDay)agendaDay=firstAgendaDate();
   const ym=agendaDay.slice(0,7),first=ym+'-01',end=shift(ym,1)+'-01';
   const entries=scheduleEntries();
   const flags=new Map(),mark=(date,status)=>{if(!flags.has(date))flags.set(date,new Set());flags.get(date).add(status)};
-  for(const t of slots)mark(S.dateKey(t,S.zone),'open');
+  for(const t of available)mark(S.dateKey(t,S.zone),'open');
   for(const {item:r} of entries)mark(S.dateKey(r.requestedStart,S.zone),r.status);
   const lower=today.slice(0,7),upper=lastDay.slice(0,7);
   const arrow=(key,icon,off)=>btn(ico(icon),'agenda-'+key,'icon',`aria-label="${key==='prev'?'Previous':'Next'} month" ${off?'disabled':''}`);
@@ -514,12 +540,13 @@ function calendarPage(){
     days+=`<button type="button" class="agenda-day" data-agenda="${date}" aria-pressed="${selected}" ${date===today?'aria-current="date"':''} ${off?'disabled':''} aria-label="${dayLabel(date,true)}${label?', '+label:''}"><b>${Number(date.slice(-2))}</b><span class="day-marks">${marks.map(st=>`<i class="day-dot ${st}"></i>`).join('')}</span></button>`;
   }
   const selected=entries.filter(({item:r})=>S.dateKey(r.requestedStart,S.zone)===agendaDay);
-  const openings=slots.filter(t=>S.dateKey(t,S.zone)===agendaDay);
+  const openings=available.filter(t=>S.dateKey(t,S.zone)===agendaDay);
   const next=entries.find(({item:r})=>r.status==='approved'&&S.dateKey(r.start,S.zone)!==agendaDay);
   const legend=[['approved','Booked'],['pending','Pending'],['open','Open']].map(([st,label])=>`<span><i class="day-dot ${st}"></i>${label}</span>`).join('');
   return `<section class="admin agenda-screen">
-    <div class="adminhead"><div>${title('Calendar')}<p>Audits & interviews · Eastern Time</p></div>
+    <div class="adminhead"><div>${title('Calendar')}<p>All bookings · Eastern time</p></div>
       <button type="button" data-view="settings" class="secondary settings-shortcut">${ico('admin')}Edit hours</button></div>
+    <small class="nc-caption">Show openings for</small>${schedulePicker()}
     <div class="agenda-layout">
       <article class="box planner"><div class="planner-head">
         ${arrow('prev','prev',ym<=lower)}<h3 aria-live="polite">${monthLabel(ym)}</h3>${arrow('next','next',ym>=upper)}</div>
@@ -528,7 +555,7 @@ function calendarPage(){
       <div class="day-stack">
         <article class="box agenda-details"><div class="agenda-heading"><h3 aria-live="polite">${dayLabel(agendaDay,true)}</h3>${btn('Today','agenda-today','link')}</div>
           ${selected.map(agendaEntry).join('')||'<p class="no-items">No sessions or requests for this day.</p>'}
-          <div class="open-starts"><b>Open times</b>${openings.length?`<div>${openings.map(t=>`<span>${timeText(t,S.zone)}</span>`).join('')}</div>`:'<p>No openings for this day.</p>'}</div>
+          <div class="open-starts"><b>Open times · ${categories[kind]}</b>${openings.length?`<div>${openings.map(t=>`<span>${timeText(t,S.zone)}</span>`).join('')}</div>`:'<p>No openings for this day.</p>'}</div>
         </article>
         ${next?`<button type="button" class="next-booking" data-agenda="${S.dateKey(next.item.start,S.zone)}">${ico('calendar')}<span class="person-info"><small>${S.dateKey(next.item.start,S.zone)>agendaDay?'Upcoming booking':'View booking'}</small><b>${esc(next.item.name||next.person.name)} · ${dayLabel(S.dateKey(next.item.start,S.zone))}</b></span>${ico('next')}</button>`:''}
         <small class="calendar-snapshot">Google Calendar · ${db.connected?'Connected':'Reconnect in Settings'}</small>
@@ -554,7 +581,7 @@ const adminPages={clients:crm,calendar:calendarPage,requests:requestsPage,settin
 function side(){
   const audit=view==='audit';
   return `<aside class="host">
-    <div class="portrait" role="img" aria-label="Christian Neil Jones"></div>
+    
     <div class="hostcopy">
       <div class="by">With Christian Neil Jones</div>
       <h1>${esc(selectedProduct()?.name||service[view])}</h1>
@@ -575,7 +602,7 @@ function render(scroll=true){
   else main.innerHTML=`<section id="content" class="question-app" aria-label="${esc(selectedProduct()?.name||service[view])}">${clientScreen()}</section>`;
   if(view==='settings')updateDraft(false);
   if(!isAdmin()&&keyNow()!=='calendar'){
-    $('#foot').innerHTML=`<div class="signature"><div class="portrait" role="img" aria-label="Christian Neil Jones"></div><div><b>Christian Neil Jones</b><span>${caption(selectedProduct())}</span></div></div><button class="preview-note" data-act="exit">Exit</button>`;
+    $('#foot').innerHTML=`<div class="signature"><div><b>Neil Creative</b><span>${caption(selectedProduct())}</span></div></div><button class="preview-note" data-act="exit">Exit</button>`;
   }
   if(scroll){window.scrollTo(0,0);main.querySelector('h2')?.focus({preventScroll:true})}
 }
@@ -910,18 +937,15 @@ function hours(key){
 }
 function availability(){
   const mins=n=>[n,n+' min'];
-  return `<section class="admin settings-screen"><div class="adminhead"><div>${title('Settings')}<p>Availability · Eastern Time</p></div>
+  return `<section class="admin settings-screen"><div class="adminhead"><div>${title('Availability')}<p>Eastern time · Separate hours for each service</p></div>
       ${btn('Refresh','reload','app-preview')}</div>
-    <article class="box products"><div class="product-head"><h3>${db.published?'Bookings open':'Waitlist on'}</h3>${btn(db.published?'On':'Off','publish','publish-toggle','role="switch" aria-label="Public bookings" aria-checked="'+!!db.published+'" '+(db.published||db.connected&&db.gmail&&db.payments&&db.sheetReady&&choices().length?'':'disabled'))}</div>
-    <p>Google Calendar · ${db.connected?'Connected':'Reconnect'}<br>Gmail · ${db.gmail?'Sending authorized':'Reconnect'}<br>Stripe · ${db.payments?'Prices verified':'Check connection'}</p>
-    <a class="link" href="/brand-for-demand/book?review=1">Review forms</a></article>
-    ${copyAlert()}${submissionSettings()}
-    <article class="box products"><a class="link" href="/admin#plans">Manage products &amp; plans</a></article>
+    ${schedulePicker()}
+    <p class="nc-info">${kind==='audit'?'New clients request a time. You approve it before payment.':kind==='client'?'Enable session requests in a client’s profile. You approve each time. No checkout is required.':'Invited applicants choose a free 30-minute interview.'} All calendars block confirmed appointments.</p>
     <div class="layout">
-      <article class="box rules"><h3>Booking settings</h3><p class="approval-rule">${ico('lock')} Manual approval required</p>
+      <article class="box rules"><h3>${categories[kind]}</h3>
         <div class="connection">${ico('calendar')}<div><b>Google Calendar</b><span>christian@neilcreative.com</span><small>${db.connected&&db.gmail?'Connected':'<a href="/api/bfd?login=connect">Reconnect Google</a>'}</small></div></div>
         <div class="pair">
-          ${setting('length','Session length',[30,45,60,75,90,120].map(mins))}
+          ${setting('length','Session length',(kind==='interview'?[30]:[30,45,60,75,90,120]).map(mins))}
           ${setting('buffer','Buffer after',[0,15,30,45,60].map(mins))}
           ${setting('notice','Minimum notice',[0,1,2,4,8,12,24,48,72].map(n=>[n,n===0?'None':n===1?'1 hour':n+' hours']))}
           ${setting('window','Book ahead',[7,14,21,30,42].map(n=>[n,n+' days']))}
@@ -935,8 +959,14 @@ function availability(){
         <form id="dateform" class="newdate"><input type="date" name="date" aria-label="Specific date" required min="${today}" max="${lastDay}" value="${S.addDays(today,1)}"><button class="secondary">Add date</button></form>
         ${Object.keys(draft.dates).sort().map(hours).join('')}
       </article>
-    </div><div class="crmfoot"><small>Neil Creative</small>${btn('Sign out','logout','link')}</div>
-    <div class="adminbottom">${btn('Discard edits','discard','link',changed?'':'disabled')}${btn('Save changes','save','primary',changed?'':'disabled')}</div>
+    </div>
+    <article class="box products"><div class="product-head"><h3>${db.published?'Bookings open':'Waitlist on'}</h3>${btn(db.published?'On':'Off','publish','publish-toggle','role="switch" aria-label="Public bookings" aria-checked="'+!!db.published+'" '+(db.published||db.connected&&db.gmail&&db.payments&&db.sheetReady&&choices().length?'':'disabled'))}</div>
+    <p>Google Calendar · ${db.connected?'Connected':'Reconnect'}<br>Gmail · ${db.gmail?'Sending authorized':'Reconnect'}<br>Stripe · ${db.payments?'Prices verified':'Check connection'}</p>
+    <a class="link" href="/brand-for-demand/book?review=1">Review forms</a></article>
+    ${copyAlert()}${submissionSettings()}
+    <article class="box products"><a class="link" href="/admin#plans">Manage products &amp; plans</a></article>
+    <div class="crmfoot"><small>Neil Creative</small>${btn('Sign out','logout','link')}</div>
+    <div class="adminbottom">${btn('Discard edits','discard','link',changed?'':'disabled')}${btn('Save '+categories[kind].toLowerCase(),'save','primary',changed?'':'disabled')}</div>
   </section>`;
 }
 function validateDraft(){
@@ -954,7 +984,7 @@ function ordered(){
   return cfg;
 }
 function updateDraft(redraw=true){
-  changed=JSON.stringify(draft)!==JSON.stringify(db.settings);
+  changed=JSON.stringify(draft)!==JSON.stringify(rules());
   if(redraw)main.innerHTML=availability();
   const cfg=ordered();
   const invalid=validateDraft()||!S.valid(cfg);
@@ -964,7 +994,7 @@ function updateDraft(redraw=true){
 function saveHours(){
   const bad=validateDraft(),cfg=ordered();
   if(bad||!S.valid(cfg)){bad?.scrollIntoView({block:'center'});return toast('Please fix the highlighted hours.')}
-  return sendAdmin('hours',{settings:cfg});
+  return sendAdmin('hours',{kind,settings:cfg});
 }
 function showDialog(heading,body){
   modal.innerHTML=`<div class="dialoghead"><h2 id="dialog-title">${heading}</h2>${btn(ico('x'),'close','icon','aria-label="Close"')}</div>${body}`;
@@ -974,7 +1004,7 @@ function showDialog(heading,body){
 function manage(action,d){
   const k=d.key;
   if(action==='save')return saveHours();
-  if(action==='discard'){draft=copy(db.settings);return updateDraft()}
+  if(action==='discard'){draft=copy(rules());return updateDraft()}
   if(action==='remove-date')delete draft.dates[k];
   else if(action==='remove-interval')ranges(k).splice(+d.i,1);
   else if(action==='add-interval'){
@@ -1133,6 +1163,18 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button,a[data-act]');if(!b||b.disabled)return;
   const d=b.dataset,act=d.act;
   if(busy)return;
+  if(admin&&act==='availability-kind'&&Object.hasOwn(categories,d.kind)){
+   if(kind===d.kind)return;
+   if(changed)return toast('Save or discard your current changes before switching.');
+   kind=d.kind;draft=copy(rules());agendaDay='';render(false);return
+  }
+  if(admin&&act?.startsWith('private-')){
+   const action=act.slice(8),r=privateQueue().find(x=>x.id===d.id);
+   if(!r||!['confirmSession','declineSession','retrySession'].includes(action))return;
+   const message=action==='confirmSession'?'Create a Google Meet invitation and email this client? No payment will be requested.':action==='declineSession'?'Email the client that this time is unavailable?':'Retry sending the calendar invitation or decision?';
+   return showDialog('Client session','<p>'+esc(r.name)+' · '+esc(dateTime(r.requestedStart,S.zone))+'</p><p>'+message+'</p>'+btn('Confirm','session-ok','primary','data-command="'+action+'" data-id="'+esc(r.id)+'"')+btn('Cancel','close','link'))
+  }
+  if(admin&&act==='session-ok'&&modal.open&&['confirmSession','declineSession','retrySession'].includes(d.command))return sendAdmin(d.command,{id:d.id});
   if(act==='exit')return location.assign(reviewMode?home+'/admin':home);
   if(act==='reload')return location.reload();
   if(act==='publish'&&admin){
@@ -1153,7 +1195,7 @@ document.addEventListener('click',e=>{
   if(d.view){
     if(d.view===view){window.scrollTo(0,0);return}
     if(view==='settings'&&changed){
-      showDialog('Save your changes?',`<p>Apply your edited hours to the client calendar?</p><div class="buttonrow">${btn('Save & continue','save-go','primary',`data-next="${d.view}"`)}${btn('Discard edits','discard-go','link',`data-next="${d.view}"`)}</div>`);return;
+      showDialog('Save your changes?',`<p>Save the changes to this schedule?</p><div class="buttonrow">${btn('Save & continue','save-go','primary',`data-next="${d.view}"`)}${btn('Discard edits','discard-go','link',`data-next="${d.view}"`)}</div>`);return;
     }
     return switchView(d.view);
   }
@@ -1196,8 +1238,8 @@ document.addEventListener('click',e=>{
   }
   if(act==='save-go'||act==='discard-go'){
     modal.close();
-    if(act==='save-go')return sendAdmin('hours',{settings:ordered()},d.next);
-    else{draft=copy(db.settings);changed=false}
+    if(act==='save-go')return sendAdmin('hours',{kind,settings:ordered()},d.next);
+    else{draft=copy(rules());changed=false}
     return switchView(d.next);
   }
   if(act==='next'||act==='prev'){

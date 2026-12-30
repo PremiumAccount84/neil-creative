@@ -28,3 +28,16 @@ html.nc .publish-toggle{border-radius:24px;display:flex;gap:9px;align-items:cent
 .ncrow small{font-size:13px;display:block;font-weight:450}
 .ncrow:hover{background:#f5f8ef}
 @media(max-width:690px){.hubgrid{grid-template-columns:1fr;gap:0}.hubcards{gap:10px}.hubcards a{padding:16px}.hubcards span{font-size:12px}}
+
+html.nc .nc-pick{display:grid;grid-template-columns:1fr 1.45fr 1.1fr;background:#e5e9e1;padding:4px;gap:2px;border-radius:17px;margin:10px 0 14px}
+html.nc .nc-pick button.nc-option{appearance:none;border:0;border-radius:13px;background:transparent;box-shadow:none;font:600 clamp(12px,3.15vw,15px)/1.18 -apple-system,BlinkMacSystemFont,Arial,sans-serif;color:#4b5549;min-height:44px;min-width:0;padding:6px 3px;letter-spacing:-.02em;justify-content:center}
+html.nc .nc-pick button.nc-option[aria-pressed=true]{background:white;color:#131711;box-shadow:0 1px 4px #10240122}
+html.nc .nc-info,html.nc .nc-caption{font-size:14px;color:#515d4d;line-height:1.5;margin-bottom:18px}
+html.nc .session-row{padding:16px 0;border-top:1px solid #dde2da;overflow-wrap:anywhere}
+html.nc .session-row small{display:block;color:#515d4d;margin:3px 0 8px}
+html.nc .session-row p{margin:0 0 12px}
+body .publish-toggle{display:inline-flex;align-items:center;gap:8px;background:none;border:none;color:#181b14;padding:4px;min-height:44px}
+body .publish-toggle:after{display:block;flex-shrink:0}
+html.nc .settings-screen .adminbottom{position:sticky;bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:4;margin:16px 0 0;padding:10px;background:#fff;border:1px solid #e3e6df;border-radius:20px;box-shadow:0 6px 24px #11290010;gap:6px}
+html.nc .settings-screen .adminbottom button{min-height:44px;padding:8px 12px;font-size:14px;white-space:normal;line-height:1.25}
+html.nc #toast{bottom:calc(170px + env(safe-area-inset-bottom,0px))}

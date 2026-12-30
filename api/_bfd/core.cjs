@@ -115,7 +115,7 @@ async function google(db){
  const api=(path,body,method='POST')=>call('https://www.googleapis.com/calendar/v3/'+path,method,body,result.access_token);
  const when=t=>new Date(t).toISOString();
  async function grid(){
-   const start=Math.floor(Date.now()/S.tick)*S.tick,end=start+(db.settings.window+2)*S.day;
+   const start=Math.floor(Date.now()/S.tick)*S.tick,end=start+44*S.day;
    const ret=await api('freeBusy',{timeMin:when(start),timeMax:when(end),items:[{id:owner}]});
    const data=ret.calendars?.[owner];guard(data&&!data.errors?.length,'Calendar unavailable.',503);
    return S.freeGrid(start,end,data.busy);
@@ -142,9 +142,26 @@ async function google(db){
  const sheet=(path,body)=>call('https://sheets.googleapis.com/v4/spreadsheets'+path,body?'POST':'GET',body,result.access_token);
  return {grid,event,mail,sheet,sheets:!!(result.scope||db.grantScopes)?.split(' ').includes(googleBase+'drive.file'),gmail:(result.scope||db.grantScopes)?.split(' ').includes(googleBase+'gmail.send')??false};
 }
-function starts(db,grid,interview=false,now=Date.now()){
- const occupied=items(db).flatMap(r=>r.status==='approved'?[r]:r.interview?[r.interview]:[]);
- return S.available({...db.settings,...(interview?{length:30}:{})},grid,now,occupied);
+// Keep the audit schedule in its original location for existing requests.
+// The first save freezes the other schedules so edits never propagate between them.
+function schedules(db){
+ return {audit:db.settings,client:db.clientHours||db.settings,interview:db.interviewHours||{...db.settings,length:30}}
+}
+function setHours(db,kind,settings){
+ guard(['audit','client','interview'].includes(kind)&&S.valid(settings)&&(kind!=='interview'||settings.length===30),'Check the schedule and try again.')
+ const all=schedules(db)
+ all[kind]=settings
+ db.settings=all.audit;db.clientHours=all.client;db.interviewHours=all.interview
+}
+function starts(db,grid,kind=false,now=Date.now()){
+ const all=schedules(db)
+ const s=all[kind===true?'interview':kind||'audit']
+ const occupied=items(db).flatMap(r=>r.cancelled?[]:r.status==='approved'?[r]:r.interview?[r.interview]:[])
+ occupied.push(...(db.clientMeetings||[]).filter(r=>r.status==='approved'))
+ return S.available(s,grid,now,occupied)
+}
+function sessionAccess(db,email){
+ return !!email&&email!==owner&&(db.sessionAccess||[]).find(row=>row.email===email)
 }
 const validEmail=s=>typeof s==='string'&&s.length<=254&&/^[a-z0-9._%+'-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(s);
 function field(data,k,max=120,optional=false){
@@ -178,5 +195,5 @@ function submit(db,b,grid,ip){
  if(person){person.items.unshift(r);if(['Waitlist','Closed'].includes(person.stage))person.stage='New'}else db.people.unshift({...who,id:newId(),items:[r],stage:'New',notes:'',follow:''});
  return r;
 }
-module.exports={S,owner,newId,site,adminPath,bookPath,empty,items,byId,storage,guard,digest,authenticated,signIn,credentials,google,starts,contact,submit,cookie,setCookie};
+module.exports={S,owner,newId,site,adminPath,bookPath,empty,items,byId,storage,guard,digest,authenticated,signIn,credentials,google,starts,schedules,setHours,sessionAccess,contact,submit,cookie,setCookie};
 
