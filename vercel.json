@@ -83,6 +83,224 @@
   ],
   "redirects": [
     {
+      "source": "/login",
+      "has": [
+        {
+          "type": "host",
+          "value": "neilcreative.com"
+        }
+      ],
+      "destination": "https://app.neilcreative.com/",
+      "permanent": false,
+      "missing": [
+        {
+          "type": "cookie",
+          "key": "__Host-ncmotp"
+        },
+        {
+          "type": "cookie",
+          "key": "__Host-ncmid"
+        },
+        {
+          "type": "cookie",
+          "key": "__Host-ncmguide"
+        },
+        {
+          "type": "cookie",
+          "key": "allison_access"
+        },
+        {
+          "type": "cookie",
+          "key": "__Host-nctpr"
+        }
+      ]
+    },
+    {
+      "source": "/allison",
+      "has": [
+        {
+          "type": "host",
+          "value": "neilcreative.com"
+        }
+      ],
+      "destination": "https://app.neilcreative.com/allison",
+      "permanent": false,
+      "missing": [
+        {
+          "type": "cookie",
+          "key": "__Host-ncmotp"
+        },
+        {
+          "type": "cookie",
+          "key": "__Host-ncmid"
+        },
+        {
+          "type": "cookie",
+          "key": "__Host-ncmguide"
+        },
+        {
+          "type": "cookie",
+          "key": "allison_access"
+        },
+        {
+          "type": "cookie",
+          "key": "__Host-nctpr"
+        },
+        {
+          "type": "cookie",
+          "key": "__Host-bfd"
+        }
+      ]
+    },
+    {
+      "source": "/allison/:page",
+      "has": [
+        {
+          "type": "host",
+          "value": "neilcreative.com"
+        }
+      ],
+      "destination": "https://app.neilcreative.com/allison/:page",
+      "permanent": false,
+      "missing": [
+        {
+          "type": "cookie",
+          "key": "__Host-ncmotp"
+        },
+        {
+          "type": "cookie",
+          "key": "__Host-ncmid"
+        },
+        {
+          "type": "cookie",
+          "key": "__Host-ncmguide"
+        },
+        {
+          "type": "cookie",
+          "key": "allison_access"
+        },
+        {
+          "type": "cookie",
+          "key": "__Host-nctpr"
+        },
+        {
+          "type": "cookie",
+          "key": "__Host-bfd"
+        }
+      ]
+    },
+    {
+      "source": "/thumbprint",
+      "has": [
+        {
+          "type": "host",
+          "value": "neilcreative.com"
+        }
+      ],
+      "destination": "https://app.neilcreative.com/thumbprint",
+      "permanent": false,
+      "missing": [
+        {
+          "type": "cookie",
+          "key": "__Host-ncmotp"
+        },
+        {
+          "type": "cookie",
+          "key": "__Host-ncmid"
+        },
+        {
+          "type": "cookie",
+          "key": "__Host-ncmguide"
+        },
+        {
+          "type": "cookie",
+          "key": "allison_access"
+        },
+        {
+          "type": "cookie",
+          "key": "__Host-nctpr"
+        },
+        {
+          "type": "cookie",
+          "key": "__Host-bfd"
+        }
+      ]
+    },
+    {
+      "source": "/thumbprint/portal",
+      "has": [
+        {
+          "type": "host",
+          "value": "neilcreative.com"
+        }
+      ],
+      "destination": "https://app.neilcreative.com/thumbprint/portal",
+      "permanent": false,
+      "missing": [
+        {
+          "type": "cookie",
+          "key": "__Host-ncmotp"
+        },
+        {
+          "type": "cookie",
+          "key": "__Host-ncmid"
+        },
+        {
+          "type": "cookie",
+          "key": "__Host-ncmguide"
+        },
+        {
+          "type": "cookie",
+          "key": "allison_access"
+        },
+        {
+          "type": "cookie",
+          "key": "__Host-nctpr"
+        },
+        {
+          "type": "cookie",
+          "key": "__Host-bfd"
+        }
+      ]
+    },
+    {
+      "source": "/thumbprint/terms",
+      "has": [
+        {
+          "type": "host",
+          "value": "neilcreative.com"
+        }
+      ],
+      "destination": "https://app.neilcreative.com/thumbprint/terms",
+      "permanent": false,
+      "missing": [
+        {
+          "type": "cookie",
+          "key": "__Host-ncmotp"
+        },
+        {
+          "type": "cookie",
+          "key": "__Host-ncmid"
+        },
+        {
+          "type": "cookie",
+          "key": "__Host-ncmguide"
+        },
+        {
+          "type": "cookie",
+          "key": "allison_access"
+        },
+        {
+          "type": "cookie",
+          "key": "__Host-nctpr"
+        },
+        {
+          "type": "cookie",
+          "key": "__Host-bfd"
+        }
+      ]
+    },
+    {
       "source": "/admin",
       "has": [
         {
