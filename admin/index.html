@@ -8,12 +8,14 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'self'">
 <title>Admin · Neil Creative</title>
 <link rel="stylesheet" href="/office/style.css">
+<link rel="stylesheet" href="/office/nav.css">
+<script defer src="/office/nav.js"></script>
 <script defer src="/office/app.js"></script>
 </head>
 <body>
 <header><div class="wrap"><a class="logo" href="/admin">Neil Creative<i></i></a><span class="label">Admin</span><div class="tools" id="actions"></div></div></header>
 <main class="wrap" id="main" tabindex="-1"><section class="intro"><p role="status">Checking your account…</p></section></main>
-<nav aria-label="Admin" hidden></nav>
+<nav class="ncnav" aria-label="Admin" hidden></nav>
 <dialog aria-labelledby="dialogTitle"></dialog>
 <div role="status" id="toast" hidden></div>
 </body>

@@ -1,7 +1,9 @@
 
 (async()=>{
  'use strict';
- const params=new URLSearchParams(location.search),admin=location.pathname.endsWith('/admin'),invite=location.hash.match(/^#interview\/([0-9a-f]{32})\/([0-9a-f]{64})$/);
+ const params=new URLSearchParams(location.search),admin=location.pathname.endsWith('/admin')||location.pathname.startsWith('/admin/'),invite=location.hash.match(/^#interview\/([0-9a-f]{32})\/([0-9a-f]{64})$/);
+ const sections={pipeline:'requests',calendar:'calendar',contacts:'clients',settings:'settings'};
+ if(admin){document.documentElement.classList.add('nc');document.title='Admin · Neil Creative'}
  const endpoint='/api/bfd',home='/brand-for-demand',bookURL=home+'/book';
  const reviewMode=!admin&&!invite&&params.has('review');
  const base=document.querySelector('#main');
@@ -15,7 +17,7 @@
    return result;
  }
  const invitation=invite?{id:invite[1],token:invite[2]}:null;
- if(!admin&&!invite&&!reviewMode&&params.get('return')==='checkout')return landing('Thank you','You can close this page. We’ll verify your payment with Stripe. For questions, email christian@neilcreative.com.');
+ if(!admin&&!invite&&!reviewMode&&params.get('return')==='checkout')return landing('Thank you','Check your portal for payment confirmation.','https://app.neilcreative.com/workspace','Open portal');
  let initial;
  try{
    initial=await api(!admin&&invite?{action:'invitation',...invitation}:null);
@@ -150,7 +152,7 @@ function advisorAction(d){
   return showDialog('Deny application?',`<p>${esc(r.name)} will receive a decision email.</p><div class="buttonrow">${advAction('Confirm denial','deny-confirm',r)}${btn('Cancel','close','link')}</div>`);
  }
  if(d.act==='adv-deny-confirm'&&confirmDeny===r.id&&modal.open)return sendAdmin('deny',{id:r.id});
- if(d.act==='adv-accept'&&r.phase==='interviewed')return showDialog('Accept client?',`<p>Send ${esc(r.name)} a private payment link for ${rate(r.product)}?${r.product.interval==='month'?' Billing renews monthly once they subscribe.':''}</p><div class="buttonrow">${advAction('Send pay link','accept-confirm',r)}${btn('Cancel','close','link')}</div>`);
+ if(d.act==='adv-accept'&&r.phase==='interviewed')return showDialog('Accept client?',`<p>Send ${esc(r.name)} a portal link to pay for ${rate(r.product)}?${r.product.interval==='month'?' Billing renews monthly once they subscribe.':''}</p><div class="buttonrow">${advAction('Send portal link','accept-confirm',r)}${btn('Cancel','close','link')}</div>`);
  if(d.act==='adv-accept-confirm'&&modal.open)return sendAdmin('accept',{id:r.id});
  const action={'adv-invite':'invite','adv-complete':'complete','adv-message':'retry'}[d.act];
  if(action)return sendAdmin(action,{id:r.id});
@@ -185,7 +187,7 @@ async function guestAction(d){
   try{
    const result=await api({action:'schedule',...invitation,time:slotChoice});
    history.replaceState(null,'',bookURL);
-   return landing('Interview booked',esc(dateTime(slotChoice,tz))+(result.sent?'. Your invitation is on its way.':'. We’ll follow up with meeting details.'));
+   return landing('Interview booked',esc(dateTime(slotChoice,tz))+(result.sent?'. Your invitation is on its way.':'. We’ll follow up with meeting details.'),'https://app.neilcreative.com/workspace','Open portal');
   }catch(e){toast(e.message);return}
   finally{busy=false}
  }
@@ -264,7 +266,7 @@ function queueAction(id,act){
   if(act==='queue-decline')return decisionPrompt(id,'declined');
   refresh();
   if(r.length!==db.settings.length||!slots.includes(r.requestedStart))return showRequest(id);
-  showDialog('Approve booking?',`<p>Reserve ${esc(dateTime(r.requestedStart,S.zone))} for ${esc(r.name||person.name)}’s ${caption(r.product||originals[0])}? This sends a calendar invitation and a personal payment link.</p>
+  showDialog('Approve booking?',`<p>Reserve ${esc(dateTime(r.requestedStart,S.zone))} for ${esc(r.name||person.name)}’s ${caption(r.product||originals[0])}? This sends a calendar invitation and a portal link.</p>
     <div class="buttonrow">${btn('Approve & send pay link','approve-audit','primary',`data-id="${esc(id)}"`)}${btn('Go back','close','link')}</div>`);
 }
 
@@ -417,11 +419,7 @@ function interviewPage(pair){
     </section>`;
 }
 function appNavigation(){
-  const count=decisionsDue();
-  return `<nav class="dock" aria-label="Admin"><div class="dock-items">${appTabs.map(([key,icon,label])=>{
-    const badge=key==='requests'&&count?`<b class="dock-count" aria-label="${count} pending decision${count===1?'':'s'}">${count>99?'99+':count}</b>`:'';
-    return `<button type="button" class="dock-item" data-view="${key}" ${key===view?'aria-current="page"':''}><span class="dock-icon">${ico(icon)}${badge}</span><span class="dock-text">${label}</span></button>`;
-  }).join('')}</div></nav>`;
+ return '<nav class="ncnav" aria-label="Admin">'+officeNav(view==='settings'?'home':view,decisionsDue())+'</nav>';
 }
 function chrome(){
   const admin=isAdmin(),services=choices();
@@ -429,6 +427,11 @@ function chrome(){
   $('#navigation').innerHTML=`<div class="nav${admin?' admin-nav':''}"><div class="brand">Brand <i>for</i> Demand</div>
     ${tabs}<a class="switch" href="${reviewMode?home+'/admin':home}">${ico('x')}${admin?'Exit admin':reviewMode?'Back to admin':'Exit'}</a></div>`;
   if(reviewMode)$('#navigation').innerHTML+='<div style="background:#202018;color:#fff;text-align:center;padding:8px 12px;font-size:13px;line-height:1.35"><strong style="color:#e6ff54">Advisor preview</strong> · No emails, charges or saved requests</div>';
+  if(admin){
+   const section=Object.keys(sections).find(k=>sections[k]===view);
+   if(section&&location.pathname!=='/admin/'+section)history.replaceState(null,'','/admin/'+section);
+   $('#navigation').innerHTML='<div class="nav"><a href="/admin">Neil Creative</a><a href="/admin/settings">Settings</a></div>';
+  }
   $('#foot').innerHTML=admin?appNavigation():'<span>Neil Creative</span><span>Approval required</span>';
 }
 function pendingLink(){
@@ -464,7 +467,7 @@ function requestsPage(){
   const lastUpdate=r=>r.cancelledAt||r.withdrawnAt||r.approvedAt||r.declinedAt||r.created;
   const history=itemsWhere(r=>r.type==='audit'&&r.requestedStart&&r.status&&r.status!=='pending').sort((a,b)=>lastUpdate(b.item)-lastUpdate(a.item));
   return `<section class="admin client-admin requests-screen">
-    <div class="adminhead"><div>${title('Requests')}<p>${db.published?'Bookings open':'Waitlist on'} · <a class="link" href="/brand-for-demand/book?review=1">Review forms</a></p></div>${btn('Refresh','reload','app-preview')}</div>
+    <div class="adminhead"><div>${title('Pipeline')}<p>${db.published?'Bookings open':'Waitlist on'} · <a class="link" href="/brand-for-demand/book?review=1">Review forms</a> · <a class="link" href="/admin/contacts">Leads &amp; waitlist</a></p></div>${btn('Refresh','reload','app-preview')}</div>
     ${copyAlert()}
     <div class="request-columns">
       ${reviewQueue()}
@@ -830,7 +833,7 @@ function clientScreen(){
   if(key==='review')return review();
   if(key!=='done')return intake();
   if(reviewMode)return receipt('Test complete','Your answers passed validation. Nothing was saved, sent or booked.','<a class="primary adv-link" href="/brand-for-demand/admin">Back to admin</a>');
-  return receipt(view==='advisory'?'Application received':'Request received',view==='advisory'?'Christian will review your application and email you about next steps.':'Your time is pending approval. Christian will email you when he reviews your request.','<a class="primary adv-link" href="/brand-for-demand">Done</a>');
+  return receipt(view==='advisory'?'Application received':'Request received',view==='advisory'?'Sign in with your application email to track your request. We’ll email you when it’s reviewed.':'Your time is pending approval. Sign in with your booking email to track your request.','<a class="primary adv-link" href="https://app.neilcreative.com/workspace">Open my portal</a>');
 }
 function selectAnswer(key,index){
   const value=questions[key]?.options?.[index];
@@ -909,11 +912,11 @@ function availability(){
   const mins=n=>[n,n+' min'];
   return `<section class="admin settings-screen"><div class="adminhead"><div>${title('Settings')}<p>Availability · Eastern Time</p></div>
       ${btn('Refresh','reload','app-preview')}</div>
-    <article class="box products"><div class="product-head"><h3>${db.published?'Bookings open':'Waitlist on'}</h3>${btn(db.published?'Pause bookings':'Open bookings','publish','primary',db.published||db.connected&&db.gmail&&db.payments&&db.sheetReady&&choices().length?'':'disabled')}</div>
+    <article class="box products"><div class="product-head"><h3>${db.published?'Bookings open':'Waitlist on'}</h3>${btn(db.published?'On':'Off','publish','publish-toggle','role="switch" aria-label="Public bookings" aria-checked="'+!!db.published+'" '+(db.published||db.connected&&db.gmail&&db.payments&&db.sheetReady&&choices().length?'':'disabled'))}</div>
     <p>Google Calendar · ${db.connected?'Connected':'Reconnect'}<br>Gmail · ${db.gmail?'Sending authorized':'Reconnect'}<br>Stripe · ${db.payments?'Prices verified':'Check connection'}</p>
     <a class="link" href="/brand-for-demand/book?review=1">Review forms</a></article>
     ${copyAlert()}${submissionSettings()}
-    ${productPanel()}
+    <article class="box products"><a class="link" href="/admin#plans">Manage products &amp; plans</a></article>
     <div class="layout">
       <article class="box rules"><h3>Booking settings</h3><p class="approval-rule">${ico('lock')} Manual approval required</p>
         <div class="connection">${ico('calendar')}<div><b>Google Calendar</b><span>christian@neilcreative.com</span><small>${db.connected&&db.gmail?'Connected':'<a href="/api/bfd?login=connect">Reconnect Google</a>'}</small></div></div>
@@ -1227,12 +1230,13 @@ document.addEventListener('click',e=>{
   render();
 });
 
-if(admin)view='requests';
+if(admin)view=sections[location.pathname.split('/').pop()]||'requests';
 else if(invite)view='guest';
 else{
  const p=choices().find(x=>x.id===params.get('service'))||choices()[0];
  view=p?.flow||'audit';if(p)chosenProducts[view]=p.id;
 }
 refresh();render(false);
+window.addEventListener('beforeunload',e=>{if(admin&&changed){e.preventDefault();e.returnValue=''}});
 window.addEventListener('pageshow',e=>{if(e.persisted&&admin)location.reload()});
 })().catch(()=>{document.querySelector('#main').innerHTML='<div class="guest-card">Please refresh to reconnect. <a href="/brand-for-demand">Return to Neil Creative</a></div>'});

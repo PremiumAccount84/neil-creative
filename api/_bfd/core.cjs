@@ -107,7 +107,7 @@ async function signIn(req,res,url,store){
  guard(db.grant,'Connect Calendar, Gmail and Google Sheets to finish setup.',403);
  const login=newId()+newId();
  db.sessions=[...(db.sessions||[]).filter(x=>x.until>Date.now()).slice(-6),{hash:digest(login),until:Date.now()+7*86400000}];
- await commit();go(adminPath,[setCookie('bfd',login,604800),setCookie('bfd-state','',0)]);
+ await commit();go('/admin',[setCookie('bfd',login,604800),setCookie('bfd-state','',0)]);
 }
 async function google(db){
  guard(credentials()&&db.grant,'Calendar connection required.',503);
@@ -123,10 +123,14 @@ async function google(db){
  async function event(r){
    const slot=r.interview||r,id='bfd'+r.id;
    const data={id,summary:r.interview?'Advisory interview':r.product.name,start:{dateTime:when(slot.start)},end:{dateTime:when(slot.end)},attendees:[{email:r.email}],conferenceData:{createRequest:{requestId:id,conferenceSolutionKey:{type:'hangoutsMeet'}}}};
-   try{await api('calendars/primary/events?sendUpdates=all&conferenceDataVersion=1',data)}
+   try{
+    const created=await api('calendars/primary/events?sendUpdates=all&conferenceDataVersion=1',data);
+    if(created?.hangoutLink)r.meeting=created.hangoutLink;
+   }
    catch(e){
     if(e.providerStatus!==409)throw e;
     const existing=await api('calendars/primary/events/'+id,null,'GET');
+    if(existing.hangoutLink)r.meeting=existing.hangoutLink;
     guard(existing.status!=='cancelled'&&Date.parse(existing.start.dateTime)===slot.start&&existing.attendees?.some(a=>a.email===r.email),'Recheck the calendar event.',409);
    }
  }

@@ -11,6 +11,26 @@
       "destination": "/api/tpr?view=login"
     },
     {
+      "source": "/workspace",
+      "destination": "/api/tpr?view=workspace"
+    },
+    {
+      "source": "/admin/pipeline",
+      "destination": "/brand-for-demand/booking/index.html"
+    },
+    {
+      "source": "/admin/calendar",
+      "destination": "/brand-for-demand/booking/index.html"
+    },
+    {
+      "source": "/admin/settings",
+      "destination": "/brand-for-demand/booking/index.html"
+    },
+    {
+      "source": "/admin/contacts",
+      "destination": "/brand-for-demand/booking/index.html"
+    },
+    {
       "source": "/login",
       "destination": "/api/tpr?view=login"
     },
@@ -82,6 +102,17 @@
     }
   ],
   "redirects": [
+    {
+      "source": "/admin/:section",
+      "has": [
+        {
+          "type": "host",
+          "value": "app.neilcreative.com"
+        }
+      ],
+      "destination": "https://neilcreative.com/admin/:section",
+      "permanent": false
+    },
     {
       "source": "/login",
       "has": [

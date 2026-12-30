@@ -29,7 +29,7 @@ async function bytes(req,max){
 }
 const current=(db,b)=>guard(db.version===b.version,'Please refresh. Another change was saved.',409);
 function recipientLink(r){
- return site+bookPath+'#interview/'+r.id+'/'+r.invite;
+ return 'https://app.neilcreative.com/workspace';
 }
 async function deliver(store,r,g,auth){
  const {commit}=store;
@@ -38,16 +38,16 @@ async function deliver(store,r,g,auth){
   if(!r.eventCreated){await g.event(r);r.eventCreated=true;await commit()}
  }
  if(r.phase==='invited'){
-  await send('Your Brand for Demand interview','I’d like to hear more about your business. Choose a time for a free 30-minute interview here.\n\n'+recipientLink(r));
+  await send('Your Brand for Demand interview','I’d like to hear more about your business. Sign in with this email address to choose a free 30-minute interview in your portal.\n\n'+recipientLink(r));
  }else if((r.phase==='payment'||r.status==='approved')&&!r.payment){
-  const url=await billing(store).checkout(auth,r.id);
+  const url='https://app.neilcreative.com/workspace';
   const price=(r.product.amount/100).toLocaleString('en-US',{style:'currency',currency:'USD'});
   const when=r.type==='audit'?new Date(r.start).toLocaleString('en-US',{timeZone:S.zone,dateStyle:'full',timeStyle:'short'})+' Eastern time':'';
-  await send(r.type==='audit'?'Your booking has been approved':'Welcome to Executive Advisory',
+  await send(r.type==='audit'?'Your booking has been approved':'Your application has been approved',
     (when?'Your session is confirmed for '+when+'. Your calendar invitation includes a Google Meet link.':'I’d love to work with you. You’re accepted.')+
     '\n\n'+r.product.name+' · '+price+(r.product.interval==='month'?' per month. Your subscription automatically renews each month until cancelled.':' one time.')+
-    '\n\nUse this personal link to pay securely by card or Apple Pay where available.\n'+url+
-    '\n\nIf the link expires, reply to this email for a new one.');
+    '\n\nSign in with this email to review your service and pay securely by card or Apple Pay where available.\n'+url+
+    '\n\nYou can return to the portal anytime to check your service and billing.');
  }else if(['declined','screenedOut'].includes(r.phase)||r.status==='declined'){
   await send('An update on your request','Thank you for your interest in '+r.product.name+'. I’m unable to move forward with this request.');
  }
@@ -113,7 +113,13 @@ async function perform(req,res){
  const ip=req.headers['x-vercel-forwarded-for']||req.headers['x-real-ip']||'unknown';
  if(b.action==='waitlist'){
   const r=submissions.waitlist(db,b,ip);
-  if(r)await submissions.capture(store,r);
+  if(r){
+   if(db.published&&b.service==='implementation'){
+    r.inquiry=true;
+    const p=db.people.find(p=>p.items.includes(r));if(p?.stage==='Waitlist')p.stage='New';
+   }
+   await submissions.capture(store,r)
+  }
   return send({ok:true});
  }
  if(b.action==='submit'){

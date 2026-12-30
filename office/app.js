@@ -14,7 +14,7 @@ const empty=t=>'<div class="empty">'+esc(t)+'</div>';
 const pair=(t,v)=>'<div><dt>'+esc(t)+'</dt><dd>'+v+'</dd></div>';
 const route=()=>location.hash.slice(1).split('/');
 const navigate=(page)=>{if(location.hash==='#'+page)render();else location.hash=page};
-const pages={clients:'Clients',payments:'Payments',plans:'Products',more:'More'};
+const pages={home:'Home',clients:'Clients',payments:'Payments',plans:'Products',more:'More'};
 let db,person,saveTask,working=false,toastId,loading=false,filter='',query='';
 function toast(t){const n=$('#toast');clearTimeout(toastId);n.textContent=t;n.hidden=false;toastId=setTimeout(()=>n.hidden=true,4500)}
 async function call(url,body){
@@ -26,7 +26,7 @@ async function call(url,body){
 }
 function signIn(){
  db=person=null;modal.close();nav.hidden=true;$('#actions').innerHTML='';
- main.innerHTML='<section class="intro"><div class="kicker">'+icon('lock')+' Owner access</div><h1>Clients & payments</h1><p>Sign in with your Neil Creative Google account. When the booking dashboard opens, return to this tab.</p><a id="login" target="_blank" rel="noopener noreferrer" href="/api/bfd?login=owner" class="btn primary">Continue with Google</a></section>';
+ main.innerHTML='<section class="intro"><div class="kicker">'+icon('lock')+' Owner access</div><h1>Neil Creative Admin</h1><p>Sign in with your Neil Creative Google account. When the booking dashboard opens, return to this tab.</p><a id="login" target="_blank" rel="noopener noreferrer" href="/api/bfd?login=owner" class="btn primary">Continue with Google</a></section>';
  $('#login').onclick=()=>{
    if(!$('#continue'))$('#login').insertAdjacentHTML('afterend','<button id="continue" class="btn" data-act="refresh">I’ve signed in</button>')
  }
@@ -45,14 +45,16 @@ async function load(){
 function render(scroll=true){
  if(!db)return;
  modal.close();person=null;
- const [tab,key]=route(),view=pages[tab]?tab:'clients';
+ const [tab,key]=route(),view=Object.hasOwn(pages,tab)?tab:'home';
  nav.hidden=false;
- nav.innerHTML=Object.entries(pages).map(([k,v])=>'<a href="#'+k+'" '+(view===k?'aria-current="page"':'')+'>'+icon(k)+v+'</a>').join('');
+ nav.innerHTML=officeNav(view==='plans'?'payments':view==='more'?'home':view,db.requests);
  $('#actions').innerHTML='<small class="desktop">Updated '+esc(date(db.at,true))+'</small>'+tool('Refresh records','refresh')+tool('Sign out','exit');
  const p=key&&db.clients.find(q=>key===clientKey(q));
  if(view==='clients'&&p)profile(p);
+ else if(view==='home')overview();
  else if(view==='more')more();
  else listScreen(view);
+ if(view==='payments')main.querySelector('.split').insertAdjacentHTML('afterend','<div class="links"><a class="btn" href="#plans">Products & plans</a></div>');
  if(db.issues.length)main.insertAdjacentHTML('beforeend','<div class="notice warn"><b>Some records may be missing</b><p>'+esc(db.issues.join(' '))+'</p><a href="https://dashboard.stripe.com/payments" target="_blank" rel="noopener">Open Stripe</a></div>');
  if(scroll){window.scrollTo(0,0);main.focus({preventScroll:true})}
 }
@@ -65,7 +67,7 @@ function listScreen(view){
  const action=clients?btn(icon('plus')+'Add client','new','','btn primary'):products?btn(icon('plus')+'Add product','product','','btn primary'):link('https://dashboard.stripe.com/payments','Stripe ↗');
  const options=clients?['All clients','Client portals','Payment due','Active plans','Prospects']:products?['All products','Monthly','One-time','Archived']:['All payments','Paid','Pending','Failed','Refunded'];
  if(!options.includes(filter))filter=options[0];
- const counts=clients?'<div class="metrics">'+metric('Clients',db.clients.length,'All clients')+metric('Portals',db.clients.filter(p=>p.portal).length,'Client portals')+metric('Payment due',db.clients.filter(p=>p.due.length).length,'Payment due')+'</div>':'';
+ const counts=clients?'<div class="metrics">'+metric('Clients',db.clients.length,'All clients')+metric('Portals',db.clients.filter(p=>p.portal||p.workspace).length,'Client portals')+metric('Payment due',db.clients.filter(p=>p.due.length).length,'Payment due')+'</div>':'';
  main.innerHTML='<div class="split"><h1>'+title+'</h1>'+action+'</div>'+counts+'<p class="sub">'+(clients?'Open a client to see their services, activity and payments.':products?'Manage booking offers. Existing subscriptions keep their agreed pricing.':'Payment history from Stripe and verified service orders.')+'</p>'+
  (db.issues.length&&view!=='plans'?'<a class="quiet" href="#more">Some Stripe records are unavailable. View connection details.</a>':'')+
  '<div class="field"><input type="search" aria-label="Search" placeholder="Search '+(clients?'clients':products?'products':'transactions')+'" value="'+esc(query)+'"><select aria-label="Filter">'+options.map(x=>'<option '+(filter===x?'selected':'')+'>'+x+'</option>').join('')+'</select></div><section class="panel" id="rows"></section>';
@@ -80,7 +82,7 @@ function rows(view){
  if(view==='clients'){
   for(const p of db.clients){
    if(!match(p.name,p.email,p.company,p.portal?.title,p.portal?.area,p.phone,...p.services.map(x=>x.name)))continue;
-   if(filter==='Client portals'&&!p.portal||filter==='Payment due'&&!p.due.length||filter==='Active plans'&&!p.services.some(s=>s.sub)||filter==='Prospects'&&(p.portal||p.stage==='Active'||p.services.length||p.due.length))continue;
+   if(filter==='Client portals'&&!p.portal&&!p.workspace||filter==='Payment due'&&!p.due.length||filter==='Active plans'&&!p.services.some(s=>s.sub)||filter==='Prospects'&&(p.portal||p.stage==='Active'||p.services.length||p.due.length))continue;
    const state=p.due.length?tag('Payment due','warn'):p.portal?tag('Client portal','good'):p.services.length?tag(p.services.some(s=>s.sub)?'Plan':'Paid','good'):tag(p.stage||'Contact');
    out+='<button type="button" class="row" data-act="client" data-key="'+esc(p.ref)+'"><span class="avatar">'+initials(p)+'</span><span class="grow"><b>'+esc(p.name)+'</b><small>'+esc(p.portal?[p.portal.title!==p.name.split(' ')[0]?p.portal.title:'',p.company].filter(Boolean).join(' · '):p.company||p.email||p.activity[0]?.text||'')+'</small></span><span class="last">'+state+'<small class="desktop">'+date(p.activity[0]?.at)+'</small></span>'+icon('right')+'</button>'
   }
@@ -89,7 +91,7 @@ function rows(view){
  }else{
   for(const p of db.products){
    if(!match(p.name)||filter==='Monthly'&&(p.interval!=='month'||!p.active)||filter==='One-time'&&(p.interval!=='once'||!p.active)||filter==='Archived'&&p.active)continue;
-   out+='<div class="pad"><div class="split"><div><h3>'+esc(p.name)+'</h3><small>'+esc(fee(p))+' · '+(p.flow==='audit'?'Booking':'Application')+'</small></div>'+tag(p.active?'Available':'Archived',p.active?'good':'')+'</div><div class="links">'+(p.active?btn('Edit','product',p.id)+btn('Archive','archive',p.id,'quiet'):btn('Restore','restore',p.id))+'</div></div>'
+   out+='<div class="pad"><div class="split"><div><h3>'+esc(p.name)+'</h3><small>'+esc(fee(p))+' · '+(p.flow==='audit'?'Booking':'Application')+'</small></div>'+tag(p.active?'Available':'Archived',p.active?'good':'')+'</div><div class="links">'+(p.active?'<a class="btn" href="/brand-for-demand/book?'+(db.published?'':'review=1&amp;')+'service='+encodeURIComponent(p.id)+'">'+(db.published?'Open form':'Preview form')+'</a>'+btn('Copy link','copyOffer',p.id)+btn('Edit','product',p.id)+btn('Archive','archive',p.id,'quiet'):btn('Restore','restore',p.id))+'</div></div>'
   }
   if(filter==='All products'&&!query)out+='<div class="pad"><h3>Custom service plans</h3><p>Monthly pricing follows the client’s selected scope. Open an order to see its services and rates.</p><div class="links">'+link('/thumbprint/manage','Service orders')+link('https://dashboard.stripe.com/products','Stripe catalog ↗')+'</div></div>'
  }
@@ -102,15 +104,27 @@ function tx(t,showName=false){
 function profile(p){
  person=p;
  const portal=p.portal?'<section class="panel"><div class="split"><h2>Client portal</h2>'+tag('Owner access','good')+'</div><div class="stack"><div><b>'+esc(p.portal.title)+'</b><small>'+esc(p.portal.area)+'</small></div><small>'+esc(location.host+p.portal.url)+'</small><div class="links"><a class="btn primary" target="_blank" rel="noopener noreferrer" href="'+esc(p.portal.url)+'?preview=1">View as Client</a>'+(p.portal.key==='thumbprint'?'<a class="btn" target="_blank" rel="noopener noreferrer" href="/thumbprint/portal?preview=1">Membership</a>':'')+btn('Copy link','copyPortal')+'</div></div></section>':'';
+ const workspace=p.workspace?'<section class="panel"><h2>Brand for Demand</h2><div class="pad"><a class="btn" href="/workspace?preview='+esc(p.local)+'">View as Client</a> <a class="btn" href="/admin/pipeline">Pipeline</a></div></section>':'';
  const phase=p.phase?'<section class="panel"><div class="pad"><h2>Phase III</h2>'+(p.phase.unavailable?'<p>Billing unavailable. Refresh before recording a payment.</p>':'<p>'+money(p.phase.amount)+' · '+(p.phase.paid?'Paid via '+esc(p.phase.paid):'Payment required')+'</p>'+(p.phase.paid?'':p.phase.open?'<p>Stripe checkout in progress. Check again when it expires.</p>':btn('Mark as paid via Zelle','zelle','','btn primary')))+'</div></section>':''
  const contact='<section class="panel"><div class="split"><h2>Contact</h2>'+btn('Edit','contact','','quiet')+'</div><dl class="stack">'+pair('Email',p.email?'<a href="mailto:'+esc(encodeURIComponent(p.email).replace('%40','@'))+'">'+esc(p.email)+'</a>':'Unavailable')+pair('Phone',p.phone?'<a href="tel:'+esc(p.phone.replace(/[^+0-9]/g,''))+'">'+esc(p.phone)+'</a>':'—')+pair('Company',esc(p.company||'—'))+(p.site?pair('Website',esc(p.site)):'')+(p.stage?pair('Stage',esc(p.stage)):'')+(p.notes?pair('Notes',esc(p.notes)):'')+'</dl></section>';
  const due=p.due.map((d,k)=>'<div class="pad"><div class="split"><b>'+esc(d.label)+'</b>'+tag(esc(fee(d)),'warn')+'</div><small>'+esc(d.email||'Missing billing email')+(d.due?' · Due '+date(d.due):'')+'</small>'+(d.last?'<small>Last reminder attempt '+date(d.last,true)+'</small>':'')+'<div class="links">'+(d.disabled?'<small>Awaiting automatic collection or an invoice link.</small>':!d.email?'<small>Contact the billing owner to confirm the email.</small>':d.last&&Date.now()-d.last<86400000?'<small>Reminders are limited to once every 24 hours.</small>':btn('Send payment reminder','reminder',k,'btn primary'))+(d.type==='invoice'?link('https://dashboard.stripe.com/invoices/'+encodeURIComponent(d.id),'Invoice ↗'):'')+'</div></div>').join('');
  const plans=p.services.map(s=>'<div class="pad"><h3>'+esc(s.name)+'</h3><p>'+esc(fee(s))+' · '+esc(s.status)+'</p>'+(s.until?'<small>'+(s.ending?'Ends ':'Current period ends ')+date(s.until)+'</small>':'')+(s.sub?'<div class="links">'+link('https://dashboard.stripe.com/subscriptions/'+encodeURIComponent(s.sub),'Manage subscription ↗')+'</div>':'')+'</div>').join('');
  const orders=p.orders.map(o=>'<details><summary>Service order · '+date(o.at)+' · '+(o.paid?'Paid':'Pending')+'</summary>'+o.lines.map(l=>'<div class="row"><span class="grow"><b>'+esc(l.name)+'</b><small>'+esc(l.work)+'</small></span><b>'+money(l.amount)+'</b></div>').join('')+'<p>Months 1–6 · '+money(o.monthly)+'/mo<br>Month 7 onward · '+money(o.standard)+'/mo<br>One-time setup · '+money(o.setup)+'</p>'+link('/thumbprint/manage?order='+encodeURIComponent(o.id),'Review order')+'</details>').join('');
- main.innerHTML=btn(icon('back')+'Clients','back','','quiet')+'<div class="split"><h1>'+esc(p.name)+'</h1>'+(p.customers?.length?link('https://dashboard.stripe.com/customers/'+encodeURIComponent(p.customers[0]),'Stripe ↗'):'')+'</div><div class="grid"><div>'+portal+phase+contact+'<section class="panel"><h2>Recent activity</h2><ol class="timeline">'+(p.activity.length?p.activity.slice(0,12).map(x=>'<li>'+esc(x.text)+'<small>'+date(x.at,true)+'</small></li>').join(''):'<li>No activity recorded yet.</li>')+'</ol></section></div><div><section class="panel"><h2>Payments due</h2>'+(due||empty(db.issues.length?'No verified balance available.':'No open payments.'))+'</section><section class="panel"><h2>Plans & services</h2>'+(plans||orders?plans+orders:empty('No services recorded.'))+'</section><section class="panel"><h2>Transaction history</h2>'+(db.ledger.filter(t=>t.ref===p.ref).map(t=>tx(t)).join('')||empty('No transactions recorded.'))+'</section></div></div>'
+ main.innerHTML=btn(icon('back')+'Clients','back','','quiet')+'<div class="split"><h1>'+esc(p.name)+'</h1>'+(p.customers?.length?link('https://dashboard.stripe.com/customers/'+encodeURIComponent(p.customers[0]),'Stripe ↗'):'')+'</div><div class="grid"><div>'+portal+workspace+(p.deliverables||[]).map(d=>'<section class="panel"><div class="pad"><b>'+esc(d.name)+'</b><small>'+date(d.at)+'</small>'+btn(d.resource?'Edit resource link':'Add resource link','resource',d.id)+'</div></section>').join('')+phase+contact+'<section class="panel"><h2>Recent activity</h2><ol class="timeline">'+(p.activity.length?p.activity.slice(0,12).map(x=>'<li>'+esc(x.text)+'<small>'+date(x.at,true)+'</small></li>').join(''):'<li>No activity recorded yet.</li>')+'</ol></section></div><div><section class="panel"><h2>Payments due</h2>'+(due||empty(db.issues.length?'No verified balance available.':'No open payments.'))+'</section><section class="panel"><h2>Plans & services</h2>'+(plans||orders?plans+orders:empty('No services recorded.'))+'</section><section class="panel"><h2>Transaction history</h2>'+(db.ledger.filter(t=>t.ref===p.ref).map(t=>tx(t)).join('')||empty('No transactions recorded.'))+'</section></div></div>'
+}
+function overview(){
+ const sums=db.ledger.filter(t=>t.currency==='usd'&&t.status==='Paid'&&t.at>=Date.now()-30*86400000).reduce((total,t)=>total+t.amount,0);
+ const pending=db.clients.filter(p=>p.due.length);
+ const row=(url,title,caption)=>'<a class="ncrow" href="'+esc(url)+'"><span>'+esc(title)+(caption?'<small>'+esc(caption)+'</small>':'')+'</span>'+'<span aria-hidden="true">›</span>'+'</a>';
+ main.innerHTML='<div class="split"><h1>Overview</h1><a class="btn" href="/admin/settings">Settings</a></div>'+
+ '<div class="hubcards"><a href="#payments"><span>Paid · last 30 days</span><strong>'+money(sums)+'</strong><span>USD payments</span></a>'+
+ '<a href="/admin/pipeline"><span>Needs review</span><strong>'+(db.requests||0)+'</strong><span>Open pipeline</span></a></div>'+
+ '<div class="hubgrid"><div><section class="panel"><h2>Up next</h2>'+((db.upcoming||[]).map(r=>row('/admin/calendar',r.name,r.label+' · '+date(r.at,true))).join('')||row('/admin/calendar','No upcoming bookings','View calendar'))+'</section>'+
+ '<section class="panel"><h2>Payments due</h2>'+(pending.slice(0,4).map(p=>row('#'+detailPath(p),p.name,p.due.map(x=>fee(x)).join(' · '))).join('')||'<div class="pad">You’re all caught up.</div>')+'</section></div>'+
+ '<section class="panel"><h2>Manage</h2>'+row('/admin/settings','Booking availability',db.published?'Bookings open':'Waitlist on')+row('#plans','Products & plans','Pricing and enrollment links')+row('/admin/contacts','Leads & follow-ups','Applications, inquiries and waitlist')+row('/thumbprint/manage','Service orders')+row('#more','Connections & tools')+'</section></div>';
 }
 function more(){
- main.innerHTML='<h1>More</h1><section class="panel"><div class="pad"><h2>Bookings & requests</h2><p>Manage your calendar, approvals and account connections.</p><div class="links">'+link('/brand-for-demand/admin','Booking admin ↗')+link('/thumbprint/manage','Service orders ↗')+'</div></div><div class="pad"><h2>Stripe</h2><p>Review all charges and invoices or update an existing subscription.</p><div class="links">'+link('https://dashboard.stripe.com/payments','Payments ↗')+link('https://dashboard.stripe.com/invoices','Invoices ↗')+link('https://dashboard.stripe.com/subscriptions','Subscriptions ↗')+'</div></div><div class="pad"><h2>Account</h2><p>Last updated '+date(db.at,true)+'.</p><div class="links">'+btn('Refresh','refresh')+btn('Sign out','exit')+'</div></div></section>'
+ main.innerHTML='<h1>More</h1><section class="panel"><div class="pad"><h2>Bookings & requests</h2><p>Manage your calendar, approvals and account connections.</p><div class="links">'+'<a class="btn" href="/admin/pipeline">Pipeline</a><a class="btn" href="/admin/settings">Settings</a>'+link('/thumbprint/manage','Service orders ↗')+'</div></div><div class="pad"><h2>Stripe</h2><p>Review all charges and invoices or update an existing subscription.</p><div class="links">'+link('https://dashboard.stripe.com/payments','Payments ↗')+link('https://dashboard.stripe.com/invoices','Invoices ↗')+link('https://dashboard.stripe.com/subscriptions','Subscriptions ↗')+'</div></div><div class="pad"><h2>Account</h2><p>Last updated '+date(db.at,true)+'.</p><div class="links">'+btn('Refresh','refresh')+btn('Sign out','exit')+'</div></div></section>'
 }
 const input=(key,label,value='',attrs='')=>'<label>'+label+'<input name="'+key+'" value="'+esc(value)+'" '+attrs+'></label>';
 const select=(key,label,options,value)=>'<label>'+label+'<select name="'+key+'">'+Object.entries(options).map(([id,name])=>'<option value="'+esc(id)+'" '+(id===value?'selected':'')+'>'+esc(name)+'</option>').join('')+'</select></label>';
@@ -137,11 +151,20 @@ function act(a,k){
  if(a==='back')return navigate('clients');
  if(a==='filter'){filter=k;query='';return render(false)}
  if(a==='client'){modal.close();return navigate(detailPath(db.map.get(k)))}
+ if(a==='resource'){
+  const d=person.deliverables.find(row=>row.id===k);
+  return dialog('Client resources','<p>'+esc(d.name)+' · '+esc(person.email)+'</p>'+input('url','Resource or folder URL',d.resource,'type="url" maxlength="1799"')+'<p>Use an HTTPS link shared with this client. Clear it to remove access from the portal.</p>','Save link',async data=>{await office('resource',{url:data.url.trim(),person:person.local,request:k});return 'Resources updated'})
+ }
  if(a==='copyPortal'&&person?.portal){
   const url=location.origin+person.portal.url;
   const fallback=()=>dialog('Client portal link','<input aria-label="Portal link" readonly value="'+esc(url)+'">');
   if(!navigator.clipboard)return fallback();
   return navigator.clipboard.writeText(url).then(()=>toast('Portal link copied')).catch(fallback)
+ }
+ if(a==='copyOffer'){
+  const url='https://neilcreative.com/brand-for-demand/book?service='+encodeURIComponent(k);
+  if(navigator.clipboard)return navigator.clipboard.writeText(url).then(()=>toast(db.published?'Link copied':'Link copied · bookings are paused')).catch(()=>dialog('Enrollment link','<input readonly value="'+esc(url)+'">'));
+  return dialog('Enrollment link','<p>'+(db.published?'New visitors can use this form.':'This form opens when bookings are enabled.')+'</p><input aria-label="Enrollment link" readonly value="'+esc(url)+'">')
  }
  if(a==='new'){
   const choices=Object.fromEntries(db.products.filter(p=>p.active).map(p=>[p.id,p.name]));

@@ -327,6 +327,11 @@ async function handler(req,res,guide=false){
    res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://neilcreative.com/admin")
    if(!isPost)return send(portal.screen('email'))
   }
+  if(q.view==='workspace'&&guide!==true){
+   check(process.env.VERCEL_ENV==='production','Please use the live portal.',403)
+   await initSession()
+   return await require('./workspace.cjs').open(req,res,{send,go,q,body,client,secret:sessionKey(),unlock})
+  }
   if(guide!==true&&destination!=='hub')await loadSettings();
   if(q.view==='portal'||destination){
    await initSession();
@@ -391,6 +396,10 @@ async function handler(req,res,guide=false){
   if(r.session&&!r.paid){const latest=await refresh(r,store,client());if(latest?.status==='complete'&&!r.paid)return send(page('Payment processing','<p>Refresh this page for confirmation. Please do not submit another payment.</p>'))}
   return send(viewOrder(r))
  }catch(e){
+  if((req.query?.view||new URL(req.url,base).searchParams.get('view'))==='workspace'){
+   console.warn('Client workspace',e.name,e.status||e.statusCode||'unavailable')
+   return send(require('./workspace.cjs').failure(e.safe?e.message:'We could not confirm your latest details. Please refresh before continuing.'),e.safe?e.status:503)
+  }
   if(!e.public)console.error('tpr',e.type||e.name,e.code||e.statusCode||'error');
   return send(page('Please review', '<p role="alert">'+escape(e.public?e.message:'We couldn’t finish this step. Please refresh or contact Neil Creative before trying again.')+'</p><a href="/thumbprint">Return to services</a>'),e.public?e.status:503)
  }

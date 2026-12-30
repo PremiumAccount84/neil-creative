@@ -147,7 +147,8 @@ async function member(req,res,ctx){
   if(a===core.owner)return '/admin'
   if(await guideEmail(a))return '/allison'
   if(team.has(a)||byEmail(a).length)return path
-  return null
+  const workspace=require('./workspace.cjs')
+  return workspace.records((await core.storage()).db,a).length?'/workspace':null
  }
  const eligible=async a=>hub?!!(await destinationFor(a)):a===core.owner||(guide?guideEmail(a):shared(a)||byEmail(a).length>0)
  if(action==='leaveGuide'){
@@ -184,10 +185,14 @@ async function member(req,res,ctx){
   if(ok){v.used=true;delete v.digest}
   if(!await save(k,v,old)||!ok)return fail()
   if(hub){
-   const next=await destinationFor(a)
+   let next=await destinationFor(a)
    if(!next)return fail()
    const identity={a,at:now,token:uid()}
    const isGuide=next==='/allison'
+   if(isGuide||next===path){
+    try{if(require('./workspace.cjs').records((await core.storage()).db,a).length)next='/workspace'}catch{}
+   }
+   // Set only the verified identity here. Each area checks its own access list.
    res.setHeader('Set-Cookie',[set('otp',null,0),set('guide',isGuide?identity:null,isGuide?28800:0),
     set('id',isGuide?null:identity,isGuide?0:28800),
     '__Host-nctpr=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0','allison_access=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0'])
@@ -319,4 +324,4 @@ async function member(req,res,ctx){
  const cancel=stop||cancellation||plan?.cancel_at_period_end?'<p>Cancellation is on file. See Activity for details.</p>':'<details><summary>Cancel membership</summary><p>All six initial payments remain due. Billing ends '+(end?'on '+when(end):'after the minimum term or current paid period, whichever is later')+'. Your last paid month stays covered. This ends all services including hosting. Arrange migration before coverage ends.</p>'+button('request',field('kind','cancel')+'<label><input type="checkbox" name="confirm" value="yes" required style="width:20px;display:inline;vertical-align:middle;margin-right:8px">I want to end this membership.</label><button class="danger">Confirm cancellation</button>')+'</details>'
  return account((active?'<section><h2>Manage membership</h2>'+request('add','Which services would you like to add?','You’ll review and approve the new price before billing changes.')+request('pause','When would you like to pause and resume?','Billing continues until Neil Creative approves your request.')+cancel+'</section>':'')+'<section><h2>Contact Neil Creative</h2>'+(first?request('support','How can we help?','We’ll reply to your billing email. Please leave out payment details.'):'')+link('mailto:'+core.owner,'Email support','btn alt')+'</section>')
 }
-module.exports={member,cutoff,history}
+module.exports={member,cutoff,history,configuration}

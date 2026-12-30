@@ -38,7 +38,7 @@ function verifyPrice(price,p,live,active=true){
 // Application authentication and the record IDs come from the trusted admin route.
 function integration({stripe,store,requireAdvisor,live=false,webhookSecret,returnUrl}){
   const url=new URL(returnUrl);
-  requireThat(url.protocol==='https:'&&!url.username&&!url.password&&(!live||url.origin==='https://neilcreative.com'),'Invalid checkout return URL');
+  requireThat(url.protocol==='https:'&&!url.username&&!url.password&&(!live||['https://neilcreative.com','https://app.neilcreative.com'].includes(url.origin)),'Invalid checkout return URL');
   async function admin(auth){
     const who=await requireAdvisor(auth);
     requireThat(who?.emailVerified===true&&who.email===owner&&who.role==='advisor','Advisor access required');
@@ -81,10 +81,22 @@ function integration({stripe,store,requireAdvisor,live=false,webhookSecret,retur
     });
   }
   async function checkout(auth,id){
-    await admin(auth);requireThat(textId(id),'Invalid request');
+    await admin(auth);
+    return createSession(id);
+  }
+  async function memberCheckout(email,id,consent){
+    requireThat(email&&consent?.accepted===true&&consent.email===email,'Sign in and review the payment terms');
+    return createSession(id,consent);
+  }
+  async function createSession(id,consent){
+    requireThat(textId(id),'Invalid request');
     return store.lockRequest(id,async(r,save)=>{
       approved(r);requireThat(id===r.id,'Wrong request');
       const p=r.product;
+      if(consent){
+        requireThat(r.email===consent.email&&p.price===consent.price&&p.amount===consent.amount&&p.interval===consent.interval,'Offer changed');
+        if(!r.memberConsent)await save({...r,memberConsent:consent});
+      }
       if(r.type==='audit')requireThat(r.start>Date.now(),'Requested time is past');
       verifyPrice(await stripe.prices.retrieve(p.price),p,live);
       let attempt=1;
@@ -96,9 +108,18 @@ function integration({stripe,store,requireAdvisor,live=false,webhookSecret,retur
         attempt=r.session.attempt+1;
       }
       const metadata={bfd_request:id,bfd_price:p.price,bfd_service:p.flow};
+      // Only reuse a Stripe customer previously confirmed for this same verified applicant.
+      const person=store.db?.people.find(x=>x.email===r.email&&x.items.includes(r));
+      const previous=person?.items.find(x=>x.email===r.email&&x.payment?.status==='paid'&&x.payment.customer);
+      let customer;
+      if(previous&&consent){
+        const saved=await stripe.customers.retrieve(previous.payment.customer);
+        if(!saved.deleted&&saved.livemode===live&&saved.email?.toLowerCase()===r.email)customer=saved.id;
+      }
       const data={
         mode:mode(p),payment_method_types:['card'],line_items:[{price:p.price,quantity:1}],
-        client_reference_id:id,customer_email:r.email,success_url:url.href,metadata,
+        client_reference_id:id,...(customer?{customer}:{customer_email:r.email,...(p.interval==='once'?{customer_creation:'always'}:{})}),
+        success_url:url.href,cancel_url:url.origin+'/workspace?tab=billing',metadata,
         ...(p.interval==='month'?{subscription_data:{metadata}}:{payment_intent_data:{metadata}})
       };
       const s=await stripe.checkout.sessions.create(data,idKey(id,attempt,'checkout'));
@@ -130,7 +151,7 @@ function integration({stripe,store,requireAdvisor,live=false,webhookSecret,retur
         (p.interval==='month'?asId(s.subscription):asId(s.payment_intent)),'Unverified payment');
       verifyPrice(line.price,p,live,false);
       const payment={status:'paid',currency:'usd',amount:p.amount,reservationId:id,sessionId:s.id,eventId:event.id,
-        subscription:asId(s.subscription)||null,paymentIntent:asId(s.payment_intent)||null,at:Date.now()};
+        customer:asId(s.customer)||null,subscription:asId(s.subscription)||null,paymentIntent:asId(s.payment_intent)||null,at:Date.now()};
       await save({...r,payment,delivery:"sent",...(r.type==='advisory'?{phase:'paid'}:{})});
       return {paid:true,id};
     });
@@ -142,14 +163,14 @@ function integration({stripe,store,requireAdvisor,live=false,webhookSecret,retur
     }
     return true;
   }
-  return {productChange,checkout,receive,validateCatalog};
+  return {productChange,checkout,memberCheckout,receive,validateCatalog};
 }
 function production(options,env=process.env){
   requireThat(env.VERCEL_ENV==='production'&&
     /^rk_live_/.test(env.BFD_STRIPE_SECRET_KEY||'')&&/^whsec_/.test(env.BFD_STRIPE_WEBHOOK_SECRET||''),'Stripe writes disabled or not configured');
   const Stripe=require('stripe');
   return integration({...options,live:true,stripe:new Stripe(env.BFD_STRIPE_SECRET_KEY,{maxNetworkRetries:2}),
-    webhookSecret:env.BFD_STRIPE_WEBHOOK_SECRET,returnUrl:'https://neilcreative.com/brand-for-demand/book?return=checkout'});
+    webhookSecret:env.BFD_STRIPE_WEBHOOK_SECRET,returnUrl:'https://app.neilcreative.com/workspace?return=checkout'});
 }
 module.exports={account,owner,catalog,production,integration,newId:()=>randomBytes(16).toString('hex')};
 

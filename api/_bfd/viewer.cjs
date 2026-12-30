@@ -51,4 +51,4 @@ function strip(role,other='',label=''){
  const exit=role==='admin'?'<a href="/admin#clients">Admin</a>':'<form method="post" action="/thumbprint/portal" style="margin:0;padding:0;width:auto"><input type="hidden" name="action" value="logout"><button style="color:white;background:none;border:0;font:inherit;margin:0;padding:8px 0;width:auto;cursor:pointer">Sign out</button></form>'
  return '<div style="position:relative;z-index:10;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:6px 16px;background:#172015;color:#cbff72;font:600 13px/1.4 system-ui;min-height:40px"><span>Client preview</span>'+(other?'<a style="color:white" href="'+other+'">'+label+'</a>':'')+exit.replace('<a href','<a style="color:white" href')+'</div>'
 }
-module.exports={thumbprintEmails,thumbprintMember,guideRecord,guideEmail,viewer,strip,directory,production}
+module.exports={identity,thumbprintEmails,thumbprintMember,guideRecord,guideEmail,viewer,strip,directory,production}

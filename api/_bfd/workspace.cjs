@@ -1,0 +1,218 @@
+'use strict'
+const core=require('./core.cjs')
+const {guard,S}=core
+const portal=require('./portal.cjs')
+const viewer=require('./viewer.cjs')
+const stripeOps=require('./stripe.cjs')
+const esc=x=>String(x??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]))
+const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:n%100?2:0}).format(n/100)
+const date=(ms,time=false)=>new Date(ms).toLocaleString('en-US',{timeZone:S.zone,month:'short',day:'numeric',year:'numeric',...(time?{hour:'numeric',minute:'2-digit',timeZoneName:'short'}:{})})
+const id=o=>typeof o==='string'?o:o?.id
+const tabs={home:'Home',services:'Services',billing:'Billing',profile:'Profile'}
+const icons={home:'M3 10 12 3l9 7v11h-6v-7H9v7H3z',services:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',billing:'M2 5h20v14H2zM2 10h20M6 15h4',profile:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a8 5 0 0 1 16 0v2'}
+const href=(url,title,cls='btn')=>'<a class="'+esc(cls)+'" href="'+esc(url)+'">'+esc(title)+'</a>'
+const help=href('mailto:'+core.owner,'Contact Neil Creative','text')
+const safe=(url,host)=>{try{return new URL(url).origin==='https://'+host?url:null}catch{return null}}
+const line=(text,value)=>'<div class="line"><span>'+esc(text)+'</span><b>'+esc(value)+'</b></div>'
+const hidden=(name,value)=>'<input type="hidden" name="'+name+'" value="'+esc(value)+'">'
+const post=(action,r,contents)=>'<form method="post" action="/workspace">'+hidden('action',action)+hidden('request',r.id)+contents+'</form>'
+const sheet='https://neilcreative.com/brand-for-demand#services'
+const css=`
+*{box-sizing:border-box}body{margin:0;background:#f5f6f3;color:#151812;font:16px/1.46 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.016em}
+main{max-width:680px;margin:auto;padding:calc(16px + env(safe-area-inset-top)) 20px calc(118px + env(safe-area-inset-bottom))}
+header,.line,nav,.top{display:flex;align-items:center;justify-content:space-between;gap:12px}header{padding:0 0 14px;border-bottom:1px solid #dce0d8;margin-bottom:30px}
+header strong{font-size:21px;letter-spacing:-.065em}header strong:after{content:'';display:inline-block;background:#b9ef54;width:9px;height:9px;margin-left:4px}
+h1,h2,h3,p{margin:0;overflow-wrap:anywhere}h1{font-size:clamp(32px,6vw,45px);line-height:1.02;letter-spacing:-.06em;margin-bottom:22px}
+h2{font-size:23px;letter-spacing:-.045em;line-height:1.18}h3{letter-spacing:-.035em;margin:24px 0 10px}
+small{display:block;text-transform:uppercase;letter-spacing:.12em;font-weight:700;color:#56604d;font-size:11px;margin-bottom:9px}
+section{background:white;border:1px solid #e6eae2;border-radius:24px;margin:13px 0;padding:21px;overflow-wrap:anywhere}
+p{color:#51584c;margin-top:9px}.hero{background:#c0fa5d;border:none;padding:25px}.hero p,.hero small{color:#344523}.hero h2{font-size:clamp(27px,6vw,37px);letter-spacing:-.055em}
+.line{padding-top:12px;margin-top:12px;border-top:1px solid #161e111a;font-size:15px;align-items:baseline}.line b{text-align:right}.line span{color:#4b5347}
+.top{align-items:flex-start;flex-wrap:wrap}.pill{border-radius:20px;font-size:12px;background:#eff4ea;padding:6px 11px;font-weight:650}
+a,button,select{color:inherit;font:inherit;letter-spacing:inherit}a,button{font-weight:650;border:0;text-decoration:none;cursor:pointer;min-height:44px;background:none;padding:0}
+.btn,button:not(.text){display:flex;align-items:center;justify-content:center;background:#161a14;color:white;width:100%;border-radius:16px;padding:15px;margin-top:17px}
+.soft{background:#e9ede5;color:#171b14}.text{display:inline-flex;align-items:center;font-size:14px;text-decoration:underline;text-underline-offset:4px}
+select{display:block;width:100%;max-width:100%;background:white;border:1px solid #bbb;border-radius:14px;padding:13px;margin-top:8px}
+label{display:flex;align-items:center;gap:14px;margin-top:18px;font-weight:600}input[type=checkbox]{appearance:none;flex:none;width:51px;height:31px;margin:0;padding:3px;border-radius:20px;background:#b9bfb5;cursor:pointer}input[type=checkbox]:before{content:"";display:block;width:25px;height:25px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0002}input:checked[type=checkbox]{background:#45830e}input:checked[type=checkbox]:before{transform:translateX(20px)}
+nav{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom));width:min(94%,470px);left:50%;transform:translateX(-50%);background:#161a14;color:white;box-shadow:0 10px 28px #20271520;border-radius:24px;gap:3px;padding:7px}
+nav a{display:grid;flex:1;justify-items:center;align-content:center;gap:3px;font-size:12px;border-radius:17px;padding:8px 0}
+nav a[aria-current]{background:#c0fa5d;color:#161a14}svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+:focus-visible{outline:3px solid #699931;outline-offset:3px}@media(max-width:380px){main{padding-inline:14px}section,.hero{padding:17px}}
+`
+function page(tab,body,preview='',heading=tabs[tab]){
+ const nav=Object.entries(tabs).map(([key,name])=>'<a href="/workspace?tab='+key+(preview?'&amp;preview='+esc(preview):'')+'" '+(key===tab?'aria-current="page"':'')+'><svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[key]+'"/></svg>'+name+'</a>').join('')
+ const exit=preview?href('/admin#clients','Exit preview','text'):'<form action="/login" method="post">'+hidden('action','logout')+'<button class="text">Sign out</button></form>'
+ return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>'+esc(heading)+' · Neil Creative</title><style>'+css+'</style></head><body><main><header><strong>Neil Creative</strong>'+exit+'</header><small>'+(preview?'Read-only preview':'Client portal')+'</small><h1>'+esc(heading)+'</h1>'+body+'</main><nav aria-label="Client">'+nav+'</nav></body></html>'
+}
+const failure=message=>page('home','<section><p>'+esc(message)+'</p>'+href('/workspace','Return to home')+help+'</section>','','Please review')
+// Contact edits must never transfer access to a different email.
+function records(db,email){
+ if(!email||email===core.owner)return []
+ return (db.people||[]).flatMap(p=>p.email===email?p.items.filter(r=>r.email===email&&r.id&&!r.sample&&(r.inquiry||['audit','advisory'].includes(r.type))):[]).sort((a,b)=>b.created-a.created)
+}
+function due(r){
+ return !r.payment&&!r.cancelled&&!r.deniedAt&&r.approvedBy===core.owner&&(r.type==='audit'?r.status==='approved'&&r.start>Date.now():r.type==='advisory'&&r.phase==='payment')
+}
+function state(r){
+ if(r.cancelled||r.deniedAt||['screenedOut','declined'].includes(r.phase)||r.status==='declined')return 'Closed'
+ if(r.payment){
+  if(r.payment.subscription)return ({active:'Active',trialing:'Trial',past_due:'Payment due',canceled:'Ended',unpaid:'Payment due',paused:'Paused'})[r.plan?.status]||'Check billing'
+  return r.end&&r.end<Date.now()?'Completed':'Paid'
+ }
+ if(due(r))return 'Ready to pay'
+ if(r.phase==='invited')return 'Choose a time'
+ if(r.phase==='scheduled')return r.interview.end>Date.now()?'Interview scheduled':'Awaiting review'
+ if(r.type==='audit'&&r.requestedStart<=Date.now())return 'New time needed'
+ return r.inquiry?'Inquiry received':'In review'
+}
+async function hydrate(r,stripe){
+ if(!r.payment?.subscription)return
+ const sub=r.payment.subscription
+ try{
+  const plan=await stripe.subscriptions.retrieve(sub)
+  if(plan.id!==sub||!plan.livemode||plan.metadata?.bfd_request!==r.id||id(plan.items?.data?.[0]?.price)!==r.product.price||r.payment.customer&&id(plan.customer)!==r.payment.customer)return
+  r.plan=plan
+  let after
+  r.invoices=[]
+  do{
+   const list=await stripe.invoices.list({subscription:sub,limit:100,...(after?{starting_after:after}:{})})
+   r.invoices.push(...list.data.filter(x=>x.livemode&&x.status!=='draft'&&x.currency==='usd'&&id(x.customer)===id(plan.customer)&&id(x.parent?.subscription_details?.subscription||x.subscription)===sub))
+   after=list.has_more?list.data.at(-1)?.id:null
+  }while(after&&r.invoices.length<1000)
+  if(after)r.partial=true
+ }catch{r.partial=true}
+}
+function card(r,preview,tab){
+ const title=esc(r.product.name),status=state(r),monthly=r.product.interval==='month'
+ const price=r.inquiry?'Custom scope':money(r.product.amount)+(monthly?' / month':' one time')
+ let html='<div class="top"><h2>'+title+'</h2><span class="pill">'+status+'</span></div><p>'+price+'</p>'
+ const meeting=r.interview||r,at=meeting.start||r.requestedStart
+ if(status!=='Closed'&&at)html+=line(r.interview?'Interview':r.status==='approved'?'Session':'Requested',date(at,true))
+ if(status==='In review')html+='<p>We’ll email you when your request has been reviewed.</p>'
+ if(status==='Inquiry received')html+='<p>We’ll follow up to confirm scope and pricing.</p>'
+ if(status==='New time needed')html+='<p>Contact us to arrange a new time.</p>'+help
+ if(status==='Choose a time'&&!preview)html+=href('/workspace?interview='+r.id,'Schedule a free interview')
+ if((r.payment||r.phase==='scheduled')&&status!=='Closed'&&meeting.end>Date.now()&&safe(r.meeting,'meet.google.com')&&!preview)html+=href(r.meeting,'Open Google Meet')
+ if(due(r)&&!preview){
+  if(tab!=='billing')html+=href('/workspace?tab=billing#r'+r.id,'Review and pay')
+  else{
+   const agreement=monthly?'I agree to the monthly price and automatic renewal each month until I cancel.':'I agree to the service and one-time price shown above.'
+   html+='<p>'+(monthly?'Your first payment is due today. To stop renewal, contact Neil Creative before your next payment.':'Payment is due today for the approved session.')+'</p>'+help+
+   post('pay',r,hidden('price',r.product.price)+'<label><input type="checkbox" name="agree" value="yes" role="switch" required>'+agreement+'</label><button>Continue to Stripe · '+money(r.product.amount)+'</button>')
+  }
+ }
+ if(r.payment){
+  const plan=r.plan,until=plan?.current_period_end||plan?.items?.data?.[0]?.current_period_end
+  if(until&&['active','trialing'].includes(plan.status))html+=line(plan.cancel_at_period_end?'Ends':'Next billing date',date(until*1000))
+  if(r.payment.subscription&&(!plan||r.partial))html+='<p>Some billing details are unavailable. Please check again later.</p>'
+  if(tab==='billing'){
+   if(!r.invoices?.some(i=>i.status==='paid'))html+=line('Paid · '+date(r.payment.at),money(r.payment.amount))
+   for(const inv of r.invoices||[]){
+    html+=line(date(inv.created*1000)+' · '+inv.status,money(inv.status==='paid'?inv.amount_paid:inv.amount_due))
+    if(!preview&&safe(inv.hosted_invoice_url,'invoice.stripe.com'))html+=href(inv.hosted_invoice_url,'View invoice','text')
+   }
+   if(!preview&&plan&&r.payment.customer&&['active','past_due','trialing'].includes(plan.status))html+=post('card',r,'<button>Update payment method</button>')+href('mailto:'+core.owner+'?subject='+encodeURIComponent('Cancel '+r.product.name),'Request cancellation','text')
+  }
+ }
+ if(tab==='services'&&r.payment&&(!monthly||status==='Active')&&/^https:\/\//.test(r.resource||'')&&!preview)html+=href(r.resource,'Open resources')
+ return '<section id="r'+r.id+'">'+html+'</section>'
+}
+async function interview(store,r,body,send,go){
+ guard(r?.phase==='invited'&&r.invite&&!r.deniedAt&&!r.cancelled,'That invitation is no longer active.',409)
+ const g=await core.google(store.db)
+ const slots=core.starts(store.db,await g.grid(),true)
+ if(body.action==='schedule'){
+  const start=Number(body.time)
+  guard(slots.includes(start),'This time is no longer available. Choose another time.',409)
+  r.interview={start,end:start+30*S.minute,length:30,timezone:S.zone}
+  r.phase='scheduled';delete r.invite;r.delivery='pending'
+  await store.commit()
+  try{await g.event(r);r.eventCreated=true;r.delivery='sent';r.sentAt=Date.now();await store.commit()}
+  catch{console.warn('Calendar delivery pending')}
+  return go('/workspace')
+ }
+ const days=new Map()
+ for(const slot of slots){
+  const day=date(slot)
+  if(!days.has(day))days.set(day,[])
+  days.get(day).push(slot)
+ }
+ const choices=Array.from(days,([day,times])=>'<details><summary style="padding:14px 0;font-weight:650;cursor:pointer">'+esc(day)+'</summary>'+times.map(t=>'<label><input required type="radio" name="time" value="'+t+'">'+esc(new Date(t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:S.zone}))+'</label>').join('')+'</details>').join('')
+ return send(page('home','<section><h2>'+esc(r.product.name)+'</h2><p>Free 30-minute interview · Eastern time</p>'+(slots.length?post('schedule',r,choices+'<button>Confirm interview</button>'):'<p>No times available. Contact us to arrange a time.</p>'+help)+'</section>','','Choose a time'))
+}
+async function open(req,res,{send,go,q,body,client,secret,unlock}){
+ const preview=String(q.preview||''),postRequest=req.method==='POST'
+ res.setHeader('Referrer-Policy','no-referrer')
+ const session=viewer.identity(req,secret,unlock)||viewer.identity(req,secret,unlock,'guide')
+ if(!preview&&portal.origin(req)!==portal.app)return go(portal.app+'/workspace')
+ if(!preview&&!session)return go('/login')
+ const store=await core.storage(),{db}=store
+ let email=session?.a
+ if(preview){
+  guard(!postRequest&&core.authenticated(req,db),'Owner access required.',403)
+  email=db.people.find(p=>p.id===preview)?.email
+ }
+ const rows=records(db,email)
+ if(!rows.length)return preview?send(failure('No client workspace available.'),404):go('/login')
+ const item=rows.find(r=>r.id===(postRequest?body.request:q.interview))
+ if(postRequest){
+  guard(req.headers.origin===portal.app&&item&&!preview,'Please sign in again.',403)
+  if(body.action==='pay'){
+   const p=item.product
+   guard(body.agree==='yes'&&body.price===p.price&&due(item),'Review the latest price and accept the payment terms.',409)
+   const billing=stripeOps.production({store,requireAdvisor:async()=>null})
+   const url=await billing.memberCheckout(email,item.id,{accepted:true,email,at:Date.now(),price:p.price,amount:p.amount,interval:p.interval,terms:'service-1'})
+   guard(safe(url,'checkout.stripe.com'),'Checkout unavailable.',503)
+   return go(url)
+  }
+  if(body.action==='card'){
+   const stripe=client(),r={...item}
+   await hydrate(r,stripe)
+   guard(r.plan&&r.payment.customer&&id(r.plan.customer)===r.payment.customer,'Please contact us to update this payment method.',409)
+   const customer=await stripe.customers.retrieve(r.payment.customer)
+   guard(!customer.deleted&&customer.livemode&&customer.email?.toLowerCase()===email,'Please confirm your billing address with support.',409)
+   const url=portal.app+'/workspace?tab=billing'
+   const s=await stripe.billingPortal.sessions.create({customer:customer.id,configuration:require('./members.cjs').configuration,return_url:url,flow_data:{type:'payment_method_update',after_completion:{type:'redirect',redirect:{return_url:url}}}})
+   guard(safe(s.url,'billing.stripe.com'),'Billing unavailable.',503)
+   return go(s.url)
+  }
+  guard(body.action==='schedule','Unknown action.')
+ }
+ if(!preview&&(q.interview||postRequest))return interview(store,item,postRequest?body:{},send,go)
+ const tab=Object.hasOwn(tabs,q.tab)?q.tab:'home'
+ const p=db.people.find(p=>p.email===email)
+ let output=''
+ if(tab==='profile'){
+  output='<section><h2>'+esc(p.name)+'</h2><p>'+esc(email)+'</p><p>Use this address to sign in. Contact us to update your details or request help.</p>'+help+'</section>'
+ }else{
+  const list=rows.map(r=>({...r}))
+  const paid=list.filter(r=>r.payment)
+  if(paid.some(r=>r.payment.subscription)){
+   const stripe=client()
+   await Promise.all(paid.map(r=>hydrate(r,stripe)))
+  }
+  if(q.return==='checkout')output='<section><h2>Back from checkout</h2><p>Only confirmed payments appear below. If your payment is pending, refresh before trying again.</p>'+href('/workspace?tab=billing','Refresh billing','text')+'</section>'
+  if(tab==='home'){
+   const next=list.filter(r=>!r.cancelled&&!r.deniedAt&&(r.interview?.start||r.start)>Date.now()).sort((a,b)=>(a.interview?.start||a.start)-(b.interview?.start||b.start))[0]
+   const dueNow=list.filter(due)
+   const priority=dueNow[0]||list.find(r=>state(r)==='Choose a time')||next||list[0]
+   const amount=dueNow.reduce((n,r)=>n+r.product.amount,0)
+   const payments=paid.flatMap(r=>r.invoices?.some(x=>x.status==='paid')?r.invoices.filter(x=>x.status==='paid').map(i=>({at:(i.status_transitions?.paid_at||i.created)*1000,amount:i.amount_paid})):[r.payment]).sort((a,b)=>b.at-a.at)
+   const renewal=paid.filter(r=>r.plan?.status==='active'&&!r.plan.cancel_at_period_end).map(r=>({at:(r.plan.current_period_end||r.plan.items.data[0].current_period_end)*1000,amount:r.product.amount})).filter(r=>r.at>Date.now()).sort((a,b)=>a.at-b.at)[0]
+   output+='<section class="hero"><small>'+(amount?'Ready to pay':esc(priority.product.name))+'</small><h2>'+(amount?money(amount):esc(state(priority)))+'</h2>'+
+    (next?line(next.interview?'Next interview':'Next session',date(next.interview?.start||next.start,true)):'')+
+    (payments.length?line('Last payment · '+date(payments[0].at),money(payments[0].amount)):'')+
+    (renewal?line('Next renewal · '+date(renewal.at),money(renewal.amount)):'')+
+    (preview?'':amount?href('/workspace?tab=billing','Review billing'):priority.phase==='invited'?href('/workspace?interview='+priority.id,'Book interview'):href('/workspace?tab=services','My services'))+'</section>'
+   if(!preview&&viewer.thumbprintEmails().has(email))output+=href('/thumbprint/portal','Open Thumbprint','btn soft')
+   if(!preview&&core.cookie(req,'ncmguide')&&await viewer.guideEmail(email))output+=href('/allison','Open my brand guide','btn soft')
+   output+='<h3>Services & requests</h3>'
+  }
+  const shown=tab==='billing'?list.filter(r=>due(r)||r.payment):list
+  output+=shown.map(r=>card(r,preview,tab)).join('')||'<section><h2>No payments due</h2><p>Approved services and receipts will appear here.</p></section>'
+  if(tab==='services'&&!preview)output+=href(sheet,'Explore services','btn soft')
+  if(tab==='billing')output+=help
+ }
+ return send(page(tab,output,preview,tab==='home'?'Welcome'+(p.firstName?', '+p.firstName:''):tabs[tab]))
+}
+module.exports={records,open,failure,state,due}

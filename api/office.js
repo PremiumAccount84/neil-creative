@@ -71,6 +71,10 @@ function build(db,orders,sources,issues){
   p.notes=person.notes||'';p.follow=person.follow||'';
   for(const r of person.items){
    if(r.id)byRequest.set(r.id,p);
+   if(r.payment&&r.id&&r.email===person.email){
+    (p.deliverables??=[]).push({id:r.id,name:r.product.name,resource:r.resource||'',at:r.created});
+   }
+   if(r.id&&r.email===person.email&&(r.inquiry||['audit','advisory'].includes(r.type))&&!r.sample)p.workspace=true;
    const label=r.product?.name||'Service inquiry';
    p.site=p.site||r.site||'';p.company=p.company||r.company||'';p.phone=p.phone||r.phone||'';
    event(p,label+' · '+(r.phase||r.status||'Added'),r.created);
@@ -169,7 +173,10 @@ function build(db,orders,sources,issues){
   for(const d of p.due)d.last=(db.officeReminders||[]).find(h=>h.id===d.id)?.at;
   p.activity.sort((a,b)=>b.at-a.at)
  }
- return {clients:[...clients.values()],ledger:ledger.sort((a,b)=>b.at-a.at),products:db.products.map(({id,name,amount,flow,interval,revision,active,product})=>({id,name,amount,flow,interval,revision,active,product})),version:db.version,issues:[...issues],at:Date.now()}
+ const requests=core.items(db).filter(r=>!r.cancelled&&!r.deniedAt&&!r.payment&&
+    (r.status==='pending'||['applied','interviewed'].includes(r.phase)||r.phase==='scheduled'&&r.interview?.end<=Date.now())).length;
+ const upcoming=core.items(db).filter(r=>!r.cancelled&&!r.deniedAt).map(r=>({at:r.interview?.start||r.start,label:r.interview?'Interview':r.product?.name,name:r.name})).filter(x=>x.at>Date.now()).sort((a,b)=>a.at-b.at).slice(0,3);
+ return {requests,upcoming,published:!!db.published,clients:[...clients.values()],ledger:ledger.sort((a,b)=>b.at-a.at),products:db.products.map(({id,name,amount,flow,interval,revision,active,product})=>({id,name,amount,flow,interval,revision,active,product})),version:db.version,issues:[...issues],at:Date.now()}
 }
 async function snapshot(db,stripe){
  const issues=new Set();
@@ -215,8 +222,8 @@ async function remind(store,stripe,auth,b){
   url=safeLink(inv.hosted_invoice_url,'invoice.stripe.com')
  }else if(b.type==='booking'){
   const r=core.byId(db,b.id);email=r.email;amount=r.product.amount;label=r.product.name;monthly=r.product.interval==='month';verify();
-  const billing=require('./_bfd/stripe.cjs').production({store,requireAdvisor:async actor=>actor});
-  url=safeLink(await billing.checkout(auth,b.id),'checkout.stripe.com')
+  guard(!r.payment&&r.approvedBy===core.owner&&!r.cancelled&&!r.deniedAt&&((r.status==='approved'&&r.start>Date.now())||r.phase==='payment'),'Payment is no longer pending.',409);
+  url='https://app.neilcreative.com/workspace?tab=billing'
  }else if(b.type==='order'){
   const order=(await readOrders()).find(o=>o.id===b.id);
   guard(order?.session&&!order.paid,'Order is no longer pending.',409);
@@ -246,7 +253,17 @@ module.exports=async function office(req,res){
   if(req.method==='GET')return send(await snapshot(db,stripe));
   const b=req.body;
   guard(b&&b.version===db.version&&typeof b.ref==='string'&&b.ref.length<=320,'Records changed. Refresh to continue.',409);
-  if(b.action==='zelle'){
+  if(b.action==='resource'){
+   const person=db.people.find(x=>x.id===b.person);
+   const r=person?.items.find(x=>x.id===b.request&&x.payment&&x.email===person.email);
+   guard(r&&typeof b.url==='string'&&b.url.length<1800,'Please refresh this client.',409);
+   if(b.url){
+    let target;try{target=new URL(b.url)}catch{}
+    guard(target?.protocol==='https:'&&!target.username&&!target.password,'Use a secure HTTPS link.');
+    r.resource=target.href
+   }else delete r.resource;
+   await store.commit()
+  }else if(b.action==='zelle'){
    const record=await require('./_bfd/viewer.cjs').guideRecord()
    guard(record?.email&&auth.emailVerified&&auth.email===core.owner,'Sign in as the owner.',403)
    await require('./_bfd/coaching.cjs').zelle(store,record,b,auth)

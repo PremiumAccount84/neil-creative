@@ -1115,7 +1115,7 @@
     const alternate = document.querySelector('#alternative');
     let sending = false;
     let attempt;
-    received.addEventListener('click', () => booking.close());
+    received.addEventListener('click', () => received.dataset.quote==='yes'?location.assign('https://app.neilcreative.com/workspace'):booking.close());
     const notes = {};
     let selected;
     function setService(key) {
@@ -1123,8 +1123,11 @@
       selected = key;
       const [type, prompt] = details[key];
       document.querySelector('#booking-type').textContent = type;
-      document.querySelector('#booking-title').textContent = 'Join the waitlist.';
-      document.querySelector('#booking-copy').textContent = 'I’ll email you when a spot opens.';
+      const quote=key==='implementation'&&booking.dataset.open==='yes';
+      sendLabel.textContent=quote?'Send request':'Join Waitlist';
+      form.querySelector('.hint').textContent=quote?'We’ll agree on scope and price before work starts.':'Joining the waitlist is free.';
+      document.querySelector('#booking-title').textContent = quote?'Request a quote.':'Join the waitlist.';
+      document.querySelector('#booking-copy').textContent = quote?'Tell me what you want to build.':'I’ll email you when a spot opens.';
       document.querySelector('#prompt').textContent = prompt;
       document.querySelector('#alternative').hidden = true;
       fields.context.value = notes[key] || '';
@@ -1163,8 +1166,9 @@
         return;
       }
       const [, question, service] = details[selected];
-      const subject = 'Brand for Demand waitlist - ' + service;
-      const opening = 'I’d like to join the waitlist.';
+      const quote=selected==='implementation'&&booking.dataset.open==='yes';
+      const subject = (quote?'Project inquiry - ':'Brand for Demand waitlist - ') + service;
+      const opening = quote?'I’d like to request a quote.':'I’d like to join the waitlist.';
       const name = fields.client.value.trim();
       const email = fields.email.value.trim();
       const message = fields.context.value.trim();
@@ -1185,7 +1189,7 @@
       }
       sending = true;
       alternate.hidden = true;
-      sendLabel.textContent = 'Joining…';
+      sendLabel.textContent = 'Sending…';
       for (const control of form.elements) control.disabled = true;
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 27000);
@@ -1200,7 +1204,7 @@
         } catch {}
         if (receipt?.ok) {
           if (!(await receipt.json()).ok) throw new Error('Please try again.');
-        } else if(!receipt || receipt.status>=500 || receipt.status===404) {
+        } else if(!quote&&(!receipt || receipt.status>=500 || receipt.status===404)) {
           // Keep the original waitlist available during an outage.
           const response = await fetch(SUPABASE_URL + '/rest/v1/rpc/submit_questionnaire', {
             method: 'POST', signal: AbortSignal.timeout(10000),
@@ -1220,9 +1224,9 @@
         form.hidden = true;
         selected = null;
         for (const key of Object.keys(notes)) delete notes[key];
-        document.querySelector('#booking-title').textContent = 'You’re on the waitlist.';
-        document.querySelector('#booking-copy').textContent = 'Thanks, ' + first + '. I’ll email you when a spot opens.';
-        received.hidden = false;
+        document.querySelector('#booking-title').textContent = quote?'Request received.':'You’re on the waitlist.';
+        document.querySelector('#booking-copy').textContent = quote?'I’ll follow up by email about scope and pricing.':'Thanks, ' + first + '. I’ll email you when a spot opens.';
+        received.dataset.quote=quote?'yes':'no';received.textContent=quote?'Open my portal':'Done';received.hidden = false;
         if (!booking.open) booking.showModal();
         booking.scrollTop = 0;
         received.focus();
@@ -1236,7 +1240,7 @@
       } finally {
         clearTimeout(timeout);
         sending = false;
-        sendLabel.textContent = 'Join Waitlist';
+        sendLabel.textContent = quote?'Send request':'Join Waitlist';
         for (const control of form.elements) control.disabled = false;
       }
     });
@@ -1474,6 +1478,29 @@
 <script>
 fetch('/api/bfd?status=1',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{
  if(!data?.open)return;
+ document.querySelector('#booking').dataset.open='yes';
+ const planBox=document.querySelector('#plans');
+ for(const key of ['audit','advisory']){
+  if(!data.products.some(p=>p.id===key)){
+   document.querySelectorAll('#'+key+',#process-'+key+',a[href="#'+key+'"],[data-book="'+key+'"]').forEach(e=>{e.hidden=true;e.style.display='none'});
+  }
+ }
+ for(const link of document.querySelectorAll('[data-book="implementation"]')){
+  const text=Array.from(link.childNodes).find(n=>n.nodeType===3&&n.textContent.trim());
+  if(text)text.textContent='Request a quote ';
+ }
+ for(const p of data.products.filter(p=>!['audit','advisory'].includes(p.id))){
+  const card=document.createElement('article');card.className='plan';
+  const title=document.createElement('h3');title.textContent=p.name;
+  const price=document.createElement('p');price.className='price';
+  const value=document.createElement('strong');value.textContent=(p.amount/100).toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:p.amount%100?2:0});
+  const term=document.createElement('small');term.textContent=p.interval==='month'?' per month':' one time';
+  price.append(value,term);
+  const text=document.createElement('p');text.className='need';
+  text.textContent=p.flow==='audit'?'Choose a time for review.':'Apply for an introductory interview.';
+  const cta=document.createElement('a');cta.className='action';cta.href='/brand-for-demand/book?service='+encodeURIComponent(p.id);
+  cta.textContent=p.flow==='audit'?'Request a time':'Apply now';card.append(title,text,price,cta);planBox.append(card);
+ }
  // The waitlist stays intact until the advisor explicitly opens bookings.
  const setText=(selector,text)=>document.querySelectorAll(selector).forEach(node=>node.textContent=text);
  for(const p of data.products.filter(p=>['audit','advisory'].includes(p.id))){
@@ -1488,12 +1515,12 @@ fetch('/api/bfd?status=1',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d
   setText('a[href="#'+key+'"] > span:not(:has(small))',fee+(monthly?'/mo':' once'));
   const steps=p.flow==='audit'?[
    ['Request a time.','Choose a time and share your main business priority.'],
-   ['Wait for approval.','I’ll review your request. If approved, you’ll get a Google Meet invitation and a personal payment link.'],
+   ['Wait for approval.','I’ll review your request. If approved, you’ll get a Google Meet invitation and a link to pay in your portal.'],
    ['Know what to fix first.','We’ll compare what your brand promises with what customers get and agree on the first change.']
   ]:[
    ['Apply for an interview.','Tell me about your business and the decision you’re facing.'],
    ['Talk it through.','If invited, you’ll receive a private link to schedule a free 30-minute interview.'],
-   ['Get a decision.','If accepted, you’ll receive a personal link to pay '+fee+suffix+'.'+(monthly?' Your subscription renews monthly until canceled.':'')]
+   ['Get a decision.','If accepted, you’ll receive a portal link to pay '+fee+suffix+'.'+(monthly?' Your subscription renews monthly until canceled.':'')]
   ];
   steps.forEach(([heading,detail],i)=>{
     const row='#process-'+key+' .steps li:nth-child('+(i+1)+') ';
