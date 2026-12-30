@@ -36,11 +36,11 @@ h2{font:400 27px/1.1 Georgia,serif;margin:18px 0 12px}.sum{font-size:33px;font-w
 `
 function shell(role,tab){
  const preview=role==='owner'||role==='admin'
- const titlebar=preview?strip(role,'/thumbprint/portal?preview=1','Portals'):'<div class="reader"><b>Private guide</b><form action="/allison?logout=1" method="post"><button>Sign out</button></form></div>'
+ const titlebar=preview?strip(role,'/thumbprint/portal?preview=1','Portals').replace('</span>', '</span><nc-theme></nc-theme>'):'<div class="reader"><b>Neil Creative</b><nc-theme></nc-theme><form action="/allison?logout=1" method="post"><button>Sign out</button></form></div>'
  const selected=tabs.find(t=>t[0]===tab)?.[0]||'home'
  const route=key=>app+'?reader=1&tab='+key+(key==='home'?'#contents':'')
  const nav=tabs.map(([key,title,d])=>`<a data-tab="${key}" href="${escape(route(key))}" target="guide" ${key===selected?'aria-current="page"':''}><i><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="${d}"/></svg></i><span>${title}</span></a>`).join('')
- return start+'<title>Private guide · Neil Creative</title><style>'+style+'</style></head><body class="shell">'+titlebar+
+ return start+'<title>Private guide · Neil Creative</title><style>'+style+'</style><link rel="stylesheet" href="/office/theme.css"><script src="/office/theme.js" data-portal="guide"></script></head><body class="shell">'+titlebar+
   '<iframe name="guide" title="Private brand guide" '+(preview?'sandbox="allow-scripts allow-same-origin"':'')+'></iframe><footer><nav aria-label="Client portal">'+nav+'</nav></footer>'+ `
 <script>
 const frame=document.querySelector('iframe'),links=[...document.querySelectorAll('nav a')]
@@ -72,10 +72,10 @@ openPhase()
 }
 function bill(html){
  // Keep the signed invoice and its payment instructions in the original guide.
- return html.replace('</head>','<style>.book.b3>.tools,.book.b3>.panel:not(#pricing):not(#payment),#pricing .folio{display:none!important}</style></head>')
+ return html.replace('</head>','<style>.book.b3>.tools,.book.b3>.panel:not(#pricing):not(#payment),#pricing .folio{display:none!important}</style><link rel="stylesheet" href="/office/theme.css"><script src="/office/theme.js" data-portal="guide"></script></head>')
 }
 function documentPage(title,body){
- return start+'<title>'+escape(title)+'</title><style>'+style+'</style></head><body><main><small>Neil Creative</small><h1>'+escape(title)+'</h1>'+body+'</main></body></html>'
+ return start+'<title>'+escape(title)+'</title><style>'+style+'</style><link rel="stylesheet" href="/office/theme.css"><script src="/office/theme.js" data-portal="guide"></script></head><body><main><small>Neil Creative</small><h1>'+escape(title)+'</h1>'+body+'</main></body></html>'
 }
 const contact=()=>'<a class="cta" href="mailto:'+escape(core.owner)+'">Contact Neil Creative</a>'
 function history(db,email){

@@ -311,7 +311,7 @@ async function handler(req,res,guide=false){
  res.setHeader('X-Robots-Tag','noindex, nofollow');
  res.setHeader('Referrer-Policy','same-origin');
  res.setHeader('X-Content-Type-Options','nosniff');
- res.setHeader('Content-Security-Policy',"default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://checkout.stripe.com https://billing.stripe.com");
+ res.setHeader('Content-Security-Policy',"default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'unsafe-inline' https://neilcreative.com/office/theme.js https://app.neilcreative.com/office/theme.js; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://checkout.stripe.com https://billing.stripe.com");
  function send(html,code=200){res.statusCode=code;res.setHeader('Content-Type','text/html; charset=utf-8');res.end(req.method==='HEAD'?'':html)}
  function go(url){res.writeHead(303,{Location:url});res.end()}
  try{
@@ -324,7 +324,7 @@ async function handler(req,res,guide=false){
   const destination=guide===true?'allison':q.view==='login'?'hub':q.signin==='owner'?'thumbprint':''
   // Public entry always shows the same form, independent of sessions and client data.
   if(destination==='hub'){
-   res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://neilcreative.com/admin")
+   res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'self' 'unsafe-inline'; script-src https://neilcreative.com/office/theme.js https://app.neilcreative.com/office/theme.js; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://neilcreative.com/admin")
    if(!isPost)return send(portal.screen('email'))
   }
   if(q.view==='workspace'&&guide!==true){

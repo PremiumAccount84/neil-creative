@@ -1,0 +1,89 @@
+/* Shared Neil Creative portal surfaces and controls */
+html[data-theme]{
+  color-scheme:light;
+  --canvas:#f5f6f3;--card:#fff;--subtle:#e9ede6;--stroke:#dee3da;
+  --text:#151914;--secondary:#535e51;--action:#bcfa55;--on-action:#141a10;
+  --positive:#355b15;--tint:#e6f6d5;--danger:#9f301f;
+  --ui:-apple-system,BlinkMacSystemFont,"Helvetica Neue","Segoe UI",Arial,sans-serif;
+  --ink:var(--text);--gray:var(--secondary);--rule:var(--stroke);--green:var(--action);
+  --sand:var(--canvas);--paper:var(--card);--soft:var(--subtle);--muted:var(--secondary);
+  --line:var(--stroke);--lime:var(--action);--sans:var(--ui);
+  color:var(--text);background:var(--canvas)
+}
+html[data-theme=dark]{
+  color-scheme:dark;--canvas:#0b0d0b;--card:#171a17;--subtle:#272c26;--stroke:#343a33;
+  --text:#f7f9f5;--secondary:#b6beb2;--positive:#bcfa55;--tint:#28361e;--danger:#ffad9e
+}
+html[data-theme] body{background:var(--canvas);color:var(--text);font-family:var(--ui);-webkit-font-smoothing:antialiased}
+[data-theme] nc-theme{display:block;flex:0 0 44px;margin-left:auto}
+html[data-theme] nc-theme button{
+  display:grid;place-items:center;cursor:pointer;color:var(--text);background:var(--subtle);
+  width:44px;min-height:44px;height:44px;padding:0;border:0;border-radius:50%;margin:0;box-shadow:none
+}
+html[data-theme] nc-theme button:active{transform:scale(.96)}
+html[data-theme] nc-theme svg{width:21px;height:21px;display:block;color:inherit}
+[data-theme] :focus-visible{outline:2px solid var(--positive);outline-offset:3px}
+[data-theme] :is(header,.reader){gap:10px;border-color:var(--stroke)}
+[data-theme] :is(header strong,header b,header>a:first-child,.reader>b){font:750 clamp(16px,4.8vw,21px)/1.15 var(--ui);letter-spacing:-.055em}
+[data-theme] :is(header strong,header b,.reader>b,header>a:first-child):after{content:"";display:inline-block;background:var(--action);width:9px;height:9px;margin-left:4px}
+[data-theme] header form{margin:0}
+[data-theme] header :is(.text,.quiet){font:600 14px/1.25 var(--ui);text-decoration:none;color:var(--text)}
+[data-theme] :is(h1,.adminhead h2){font:700 clamp(32px,6vw,44px)/1.09 var(--ui);letter-spacing:-.055em}
+:is([data-portal=client],[data-portal=member],[data-portal=guide],[data-portal=login]) :is(p,small,dt,time,.line span,.hero small,.hero p){color:var(--secondary)}
+[data-theme] :is([role=alert],.error,.danger){color:var(--danger)}
+[data-theme] :is(input:not([type=checkbox],[type=radio]),textarea,select){color:var(--text);background:var(--card);border-color:var(--stroke)}
+[data-theme] input::placeholder,[data-theme] textarea::placeholder{color:var(--secondary);opacity:1}
+[data-theme] :is(.line,.responses,.responses dt,.row,dl>div,.accept){border-color:var(--stroke)}
+:is([data-portal=member],[data-portal=client],[data-portal=guide]) :is(section,.hero,article,dl){
+  background:var(--card);border:1px solid var(--stroke);border-radius:21px;color:var(--text)
+}
+:is([data-portal=member],[data-portal=client],[data-portal=guide]) :is(h2,.sum){font:650 clamp(20px,4vw,25px)/1.16 var(--ui);letter-spacing:-.04em;color:var(--text)}
+:is([data-portal=member],[data-portal=client],[data-portal=guide],[data-portal=login]) :is(.primary,.btn,button:not(.text,.quiet,.reader button,nc-theme button)){
+  background:var(--action);color:var(--on-action);border-radius:28px
+}
+[data-theme] :is(.payment>h2,.sum,.payment>small,.hero .amount){text-align:center;font-variant-numeric:tabular-nums}
+[data-theme] :is(.payment>h2,.sum){font-size:clamp(30px,7vw,38px)}
+[data-portal=client] :is(.pill,.btn.soft),[data-portal=member] :is(.pill,.note,.alt,.muted),[data-portal=guide] .paid{color:var(--positive);background:var(--tint)}
+[data-portal=member] a:not(.btn,nav a),[data-portal=guide] .cta{color:var(--text)}
+[data-portal=member] .hero .line{display:grid;justify-items:center;justify-content:center;text-align:center;gap:6px;border-color:var(--stroke)}
+[data-portal=member] .hero .line strong,[data-portal=member] .hero .line:last-child strong{color:var(--text);font-size:28px;font-variant-numeric:tabular-nums}
+[data-portal=member] .hero time,[data-portal=member] .hero small{color:var(--secondary)}
+[data-portal=client] header,[data-portal=member] header{padding-bottom:12px;margin:0 0 26px;border-bottom:1px solid var(--stroke)}
+[data-portal=client] main,[data-portal=member] main{padding-top:calc(12px + env(safe-area-inset-top));padding-inline:clamp(14px,4.5vw,28px)}
+[data-portal=guide] .reader{padding:8px 16px}
+[data-portal=guide] footer{padding:8px 0 calc(10px + env(safe-area-inset-bottom));background:var(--canvas);border:0;box-shadow:none}
+[data-portal=member] nav{background:transparent;border:0;padding:0;bottom:calc(10px + env(safe-area-inset-bottom))}
+[data-portal=client] nav,[data-portal=member] .dock,[data-portal=guide] nav,html[data-theme] nav.ncnav:not([hidden]){
+  width:min(95%,490px);background:#171b16;border:1px solid #323930;color:white;gap:3px;padding:6px;border-radius:24px;box-shadow:0 5px 20px #080e071a
+}
+[data-portal=client] nav:has(a:nth-child(2):last-child){max-width:320px}
+[data-portal=client] nav a,[data-portal=member] .dock a,[data-portal=guide] nav a{
+  color:#fff;display:flex;flex:1 1 0;min-width:0;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  font:600 clamp(10px,2.9vw,12px)/1.2 var(--ui);padding:6px 0;min-height:58px;border-radius:17px
+}
+html[data-theme] nav a[aria-current]{color:var(--on-action);background:var(--action)}
+html[data-theme] nav a[aria-current] svg{stroke:currentColor}
+[data-portal=guide] nav a i,[data-portal=guide] nav a[aria-current] i{background:none;height:22px}
+[data-portal=apply]{--bg:var(--canvas);--panel:var(--card);--accent:var(--action)}
+[data-portal=apply] :is(footer,header){border-color:var(--stroke)}
+[data-portal=apply] :is(#next,.finish,.segments input:checked+span){color:var(--on-action)}
+[data-portal=apply] .choice:has(:checked){border-color:var(--positive);background:var(--tint)}
+[data-portal=apply] .choice:has(:checked) .service small{color:var(--positive)}
+[data-portal=apply] .choice input[type=radio]:checked{border-color:var(--positive);background:var(--positive);box-shadow:inset 0 0 0 4px var(--tint)}
+[data-portal=apply] .choice input[name=offering]:checked:before{border-color:var(--on-action)}
+[data-portal=apply] #error:not(:empty){color:var(--danger)}
+@media(max-width:370px){
+  [data-theme] header{gap:6px}
+  [data-theme] header :is(.text,.quiet,#accountLink){font-size:13px}
+  [data-theme] header strong,[data-theme] header>a:first-child{font-size:15px}
+}
+[data-portal=apply] h1[tabindex="-1"]:focus{outline:none}
+[data-portal=client] section.payment>p{text-align:center}
+[data-portal=client] .payment label{color:var(--text)}
+[data-portal=login] p[role=alert]{color:var(--danger)}
+
+[data-portal=apply] :is(.row b,.existing summary){color:var(--positive)}
+[data-portal=apply] :is(input,textarea){caret-color:var(--positive)}
+[data-portal=apply] ::selection{color:var(--on-action)}
+[data-portal=guide] iframe{background:var(--canvas)}
+[data-portal=guide] .sum{color:var(--text)}

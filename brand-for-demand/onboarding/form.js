@@ -184,7 +184,7 @@
    next.textContent=preview?'Preview verification':'Email me a code';
   }else if(q){
    panel.innerHTML=(registration()?'<small>'+(preview?'Application preview':'Application')+'</small>':editing?'<small>Edit answer</small>':'<div class="progress"><span>Application · '+i+' of '+(list.length-1)+'</span><progress aria-label="Progress" value="'+i+'" max="'+(list.length-1)+'"></progress></div>')+'<h1 id="title" tabindex="-1">'+esc(q.title)+'</h1>'+
-    (q.hint?'<p>'+esc(q.hint)+'</p>':'')+(i===0?'<p>'+(preview?'Preview only. No application will be sent.':'Join the waitlist for free. Payment and scheduling open after approval.')+'</p>':'')+
+    (q.hint?'<p>'+esc(q.hint)+'</p>':'')+(i===0?'<p>'+(preview?'Preview only. No application will be sent.':'Applying is free. You’ll need approval before you can pay or book.')+'</p>':'')+
     '<div class="fields">'+fields(q)+'</div>'+(q.key==='support'?'<p class="credit" id="credit" role="status">'+(data.support?guidance(data.support):'')+'</p>':'');
    next.textContent=editing?'Save answer':q.key==='source'?'Review answers':'Continue';
   }else if(upgrade){

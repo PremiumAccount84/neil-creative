@@ -122,7 +122,7 @@ function overview(){
  const pending=db.clients.filter(p=>p.due.length);
  const row=(url,title,caption)=>'<a class="ncrow" href="'+esc(url)+'"><span>'+esc(title)+(caption?'<small>'+esc(caption)+'</small>':'')+'</span>'+'<span aria-hidden="true">›</span>'+'</a>';
  main.innerHTML='<div class="split"><h1>Overview</h1><a class="btn" href="/admin/settings">Settings</a></div>'+
- '<div class="hubcards"><a href="#payments"><span>Paid · last 30 days</span><strong>'+money(sums)+'</strong><span>USD payments</span></a>'+
+ '<div class="hubcards"><a href="#payments"><span>Paid · last 30 days</span><strong class="'+(money(sums).length>7?'long-total':'')+'">'+money(sums)+'</strong><span>USD payments</span></a>'+
  '<a href="/admin/pipeline"><span>Needs review</span><strong>'+(db.requests||0)+'</strong><span>Open pipeline</span></a></div>'+
  '<div class="hubgrid"><div><section class="panel"><h2>Up next</h2>'+((db.upcoming||[]).map(r=>row('/admin/calendar',r.name,r.label+' · '+date(r.at,true))).join('')||row('/admin/calendar','No upcoming bookings','View calendar'))+'</section>'+
  '<section class="panel"><h2>Payments due</h2>'+(pending.slice(0,4).map(p=>row('#'+detailPath(p),p.name,p.due.map(x=>fee(x)).join(' · '))).join('')||'<div class="pad">You’re all caught up.</div>')+'</section></div>'+

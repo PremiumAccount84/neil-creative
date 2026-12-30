@@ -27,6 +27,6 @@ ${signup?`
 small,p{color:#b4b6b0}h1{font-weight:650}input{background:#161715;border-color:#42453f}
 .primary,.primary:hover{background:#e4fc55;color:#090a09}p[role]{color:#ffaea5}:focus-visible{outline-color:#e4fc55}
 `:''}
-</style></head><body><header><a href="${site}">Neil Creative</a></header><main><small>${signup?'Brand for Demand':'Client portal'}</small><h1>${title}</h1><p>${note}</p>${message}${content}${verify?'<a class="text" href="/login">Use another email or request a new code</a>':''}</main></body></html>`
+</style><link rel="stylesheet" href="/office/theme.css"><script src="/office/theme.js" data-portal="login"></script></head><body><header><a href="${site}">Neil Creative</a><nc-theme></nc-theme></header><main><small>${signup?'Brand for Demand':'Client portal'}</small><h1>${title}</h1><p>${note}</p>${message}${content}${verify?'<a class="text" href="/login">Use another email or request a new code</a>':''}</main></body></html>`
 }
 module.exports={origin,screen,app,site,codeNotice}

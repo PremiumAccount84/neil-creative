@@ -41,3 +41,72 @@ body .publish-toggle:after{display:block;flex-shrink:0}
 html.nc .settings-screen .adminbottom{position:sticky;bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:4;margin:16px 0 0;padding:10px;background:#fff;border:1px solid #e3e6df;border-radius:20px;box-shadow:0 6px 24px #11290010;gap:6px}
 html.nc .settings-screen .adminbottom button{min-height:44px;padding:8px 12px;font-size:14px;white-space:normal;line-height:1.25}
 html.nc #toast{bottom:calc(170px + env(safe-area-inset-bottom,0px))}
+
+/* Admin and Pipeline use the shared portal palette. */
+[data-portal=office] header .tools{margin-left:0}
+[data-portal=office] header .icon{height:44px;width:44px;border-radius:50%;background:var(--subtle)}
+[data-portal=office] :is(.hubcards a,.metric){
+  display:grid;grid-template-rows:1fr auto;justify-items:center;text-align:center;align-items:center;
+  min-width:0;gap:6px;padding-inline:8px;container-type:inline-size
+}
+[data-portal=office] .hubcards a{grid-template-rows:1fr auto 1fr}
+[data-portal=office] :is(.hubcards a,.metric) strong{margin:0;font-variant-numeric:tabular-nums;line-height:1.2}
+[data-portal=office] .hubcards strong{font-size:clamp(22px,18cqw,42px);letter-spacing:-.045em}
+[data-portal=office] .hubcards a:first-child{color:var(--on-action)}
+[data-portal=office] :is(.panel,.intro,.metric:not(:first-child),dialog,.ncrow,.hubcards a:not(:first-child)){background:var(--card);border-color:var(--stroke)}
+[data-portal=office] :is(.switcher,.checks,.avatar,.btn:not(.primary,.dark),.ncrow:hover,button.row:hover){background:var(--subtle)}
+[data-portal=office] :is(.switcher [aria-current],.checks input:checked+span){background:var(--card)}
+[data-portal=office] .checks [value=yes]:checked+span{background:var(--action);color:var(--on-action)}
+[data-portal=office] .checks [value=no]:checked+span{background:#ffdf9e;color:#362800}
+[data-portal=office] .quiet{color:var(--text)}
+[data-portal=office] .dark{background:var(--text);color:var(--canvas)}
+[data-portal=office] dialog .error{color:var(--danger)}
+[data-theme=dark] .pill:not(.warn,.bad){background:var(--tint);color:var(--positive)}
+html.nc[data-theme] #navigation{background:var(--canvas)}
+html.nc[data-theme] .admin{background:none;color:var(--text)}
+html.nc[data-theme] #main:has(.admin){width:min(91%,1100px);margin-inline:auto;padding-bottom:16px}
+html.nc[data-theme] #main .admin .box,html.nc .settings-screen .adminbottom,html.nc[data-theme] dialog{
+  background:var(--card);color:var(--text);border-color:var(--stroke);border-radius:21px
+}
+html.nc[data-theme] .adminhead p,html.nc[data-theme] :is(.session-row small,.nc-info,.nc-caption,.person-info small,.day-key,.inbox-heading>span,.adv-who small,.audit-time small){color:var(--secondary)}
+html.nc[data-theme] :is(.session-row,.day-key,.adv-row,.inbox-heading,.adv-closed,.audit-row,.agenda-entry,.inbox-person,.client,.product-row){border-color:var(--stroke)}
+html.nc[data-theme] :is(.publish-toggle,.nc-pick .nc-option,.scope,.link,.secondary,.app-preview){color:var(--text)}
+html.nc[data-theme] :is(.nc-pick,.client-scope,.inbox-person:hover,.agenda-entry:hover,.agenda-day:hover:not(:disabled):not([aria-pressed=true]),.avatar){background:var(--subtle)}
+html.nc[data-theme] :is(.nc-pick .nc-option[aria-pressed=true],.secondary,.app-preview){background:var(--card);color:var(--text);border-color:var(--stroke)}
+html.nc[data-theme] :is(.primary:not(:disabled),.scope[aria-pressed=true],.secondary[aria-pressed=true],.adv-kicker,.adv-pill,.approval-link b){color:var(--on-action);background:var(--action)}
+html.nc[data-theme] :is(.primary svg,.review-link,.approval-link){color:inherit}
+html.nc[data-theme] .toggle input:checked+i{background:#477c14}
+html.nc[data-theme] .toggle input:checked+i:before{background:white}
+html.nc[data-theme] .day-dot:not(.open,.pending){background:currentColor}
+html.nc[data-theme] .requests-screen{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:24px 0 0}
+html.nc .requests-screen .adminhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 3px}
+html.nc .requests-screen .pipeline-state{display:flex;align-items:center;gap:7px;margin:6px 0 0;font-size:14px}
+.pipeline-state:before{content:"";width:8px;height:8px;background:#6ba62b;border-radius:50%}
+.pipeline-links{display:flex;gap:10px}
+.pipeline-links a,.requests-screen .previews{background:var(--card);color:var(--text);border:1px solid var(--stroke);border-radius:16px}
+.pipeline-links a{flex:1;display:grid;place-items:center;text-align:center;font-size:14px;font-weight:600;min-height:46px;text-decoration:none}
+html.nc .requests-screen .previews{padding:0 17px;margin:0}
+.requests-screen .previews summary{min-height:50px;font-size:15px}
+.requests-screen .previews p{margin:0;border-top:1px solid var(--stroke)}
+.requests-screen .previews .link{display:flex;align-items:center;min-height:46px;text-decoration:none}
+html.nc .requests-screen .request-columns{gap:14px}
+html.nc #main .requests-screen .box{margin:0;min-width:0;padding-inline:clamp(15px,4vw,22px)}
+html.nc .requests-screen .inbox-heading{min-height:56px;gap:9px}
+html.nc .requests-screen .inbox-heading :is(h2,h3),html.nc .requests-screen .box>h3{font:650 clamp(18px,4.7vw,21px)/1.15 var(--ui);letter-spacing:-.035em}
+html.nc .requests-screen .inbox-heading b{display:grid;place-items:center;min-width:28px;height:28px;padding:0 7px;font:650 14px/1 var(--ui);font-variant-numeric:tabular-nums;background:var(--action);color:var(--on-action)}
+html.nc .requests-screen .box:has(>.no-items,>.inbox-empty) .inbox-heading b{background:var(--subtle);color:var(--secondary)}
+html.nc .requests-screen :is(.box .no-items,.inbox-empty){padding:14px 0;margin:0;font-size:14px}
+html.nc .requests-screen .inbox-empty p{margin:0;font-size:14px}
+@media(max-width:700px){
+  [data-portal=office] header .label,[data-portal=office] header .desktop{display:none}
+  [data-portal=office] header :is(.wrap,.tools){gap:5px}
+  [data-portal=office] header .logo,html.nc #navigation a:first-child{font-size:clamp(18px,5vw,21px)}
+  html.nc body:has(.requests-screen){height:100vh;height:100dvh;min-height:0;overflow:hidden;padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+  html.nc body:has(.requests-screen) #navigation{flex:none}
+  html.nc[data-theme] #main:has(.requests-screen){flex:1;min-height:0;overflow-y:auto;scroll-padding:12px;scrollbar-width:none}
+}
+html.nc .requests-screen .inbox-empty p{color:var(--secondary)}
+[data-portal=office] .notice.warn p{color:inherit}
+[data-portal=office] a.btn{padding-inline:15px}
+[data-portal=office] .ncrow{padding-inline:0}
+[data-portal=office] .hubcards strong.long-total{font-size:clamp(15px,13cqw,38px)}

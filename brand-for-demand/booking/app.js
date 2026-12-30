@@ -445,7 +445,7 @@ function chrome(){
   if(admin){
    const section=Object.keys(sections).find(k=>sections[k]===view);
    if(section)history.replaceState(null,'','/admin/'+section+(['calendar','settings'].includes(view)?'?hours='+kind:''));
-   $('#navigation').innerHTML='<div class="nav"><a href="/admin">Neil Creative</a><a href="/admin/settings">Settings</a></div>';
+   $('#navigation').innerHTML='<div class="nav"><a href="/admin">Neil Creative</a><nc-theme></nc-theme><a href="/admin/settings">Settings</a></div>';
   }
   $('#foot').innerHTML=admin?appNavigation():'<span>Neil Creative</span><span>Approval required</span>';
 }
@@ -533,8 +533,12 @@ function requestsPage(){
   const lastUpdate=r=>r.cancelledAt||r.withdrawnAt||r.approvedAt||r.declinedAt||r.created;
   const history=itemsWhere(r=>r.type==='audit'&&r.requestedStart&&r.status&&r.status!=='pending').sort((a,b)=>lastUpdate(b.item)-lastUpdate(a.item));
   return `<section class="admin client-admin requests-screen">
-    <div class="adminhead"><div>${title('Pipeline')}<p>${db.published?'Bookings open':'Waitlist on'} · <a class="link" href="/brand-for-demand/onboarding?review=1">Preview application</a> · <a class="link" href="/admin/contacts">Leads &amp; waitlist</a> · <a class="link" href="/admin#companies">Companies</a></p></div>${btn('Refresh','reload','app-preview')}</div>
-    <details class="adv-closed"><summary>Preview dashboard</summary>
+    <div class="adminhead"><div>${title('Pipeline')}<p class="pipeline-state">${db.published?'Bookings open':'Waitlist on'}</p></div>${btn('Refresh','reload','app-preview')}</div>
+    <div class="pipeline-links">
+     <a href="/admin/contacts">Leads &amp; waitlist</a><a href="/admin#companies">Companies</a>
+    </div>
+    <details class="adv-closed previews"><summary>Preview dashboard</summary>
+     <p><a class="link" href="/brand-for-demand/onboarding?review=1">Preview application</a></p>
      <p><a class="link" href="/workspace?review=application">Under review</a></p>
      <p><a class="link" href="/workspace?review=application&amp;stage=approved">Brand Audit approved</a></p>
      <p><a class="link" href="/workspace?review=application&amp;stage=enroll">Executive Advisory approved</a></p>
