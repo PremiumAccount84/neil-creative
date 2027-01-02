@@ -178,9 +178,9 @@ html[data-portal=client] body nav svg{width:21px;height:21px}
 
 /* Keep the search and contact filters within easy reach. */
 html[data-portal=office] .field.contact-search:has(input[type=search]){grid-template-columns:minmax(0,1fr) 46px;margin:12px 0 0}
-[data-portal=office] .filter-picker{position:relative;display:grid;place-items:center;cursor:pointer;margin:0;background:var(--card);border:1px solid var(--stroke);border-radius:12px}
+[data-portal=office] .filter-picker{position:relative;height:46px;display:grid;place-items:center;cursor:pointer;margin:0;background:var(--card);border:1px solid var(--stroke);border-radius:12px}
 [data-portal=office] .filter-picker svg{height:21px;width:21px;stroke:var(--text);stroke-width:1.8;fill:none;stroke-linecap:round}
-html[data-portal=office] .filter-picker select{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+html[data-portal=office] .field.contact-search .filter-picker select{position:absolute;inset:0;opacity:0;width:100%;height:100%;padding:0;margin:0;cursor:pointer}
 [data-portal=office] .filter-picker:focus-within{outline:2px solid var(--positive)}
 [data-portal=office] #currentFilter:not(:empty){font-size:14px;font-weight:600;margin-bottom:10px;color:var(--positive)}
 html[data-portal=office] .pulse{margin:8px 0 10px;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}
