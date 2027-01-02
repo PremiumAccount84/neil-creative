@@ -1,0 +1,203 @@
+/* Brand for Demand. Only the office, business application and branded workspace link this file. */
+html[data-portal]:is([data-portal=office],[data-portal=booking],[data-portal=client],[data-portal=apply]){
+ --canvas:#f8f7f4;--card:#fff;--subtle:#eeede9;--stroke:#e0dfd9;--text:#191a17;--secondary:#64655e;
+ --action:#d8fa59;--on-action:#1c210e;--positive:#42601a;--tint:#edf6d7;
+ --amber-bg:#fff0cf;--amber-text:#7d4907;--blue-bg:#e7f0fb;--blue-text:#225888;
+ --late-bg:#ffe8e1;--late-text:#972e1e;--corner:16px;--space:clamp(14px,4vw,22px);
+ --ui:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif
+}
+html[data-portal][data-theme=dark]{
+ --canvas:#161715;--card:#222320;--subtle:#30312e;--stroke:#40413c;--text:#f9f8f4;--secondary:#c3c4ba;
+ --positive:#dbf888;--tint:#323e20;--amber-bg:#473618;--amber-text:#ffda90;
+ --blue-bg:#213448;--blue-text:#b4daff;--late-bg:#4a2823;--late-text:#ffb6a7
+}
+html[data-portal] body{letter-spacing:-.016em;-webkit-text-size-adjust:100%}
+html[data-portal] :is(button,a,summary){touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+html[data-portal] :is(button,a):active{opacity:.79}
+html[data-portal] :is(h1,.adminhead h2){font:700 clamp(31px,5vw,40px)/1.1 var(--ui);letter-spacing:-.052em}
+html[data-portal] nc-theme button{border:1px solid var(--stroke);background:var(--card)}
+html[data-portal] :is(header strong,header>a:first-child):after,
+[data-portal=office] header .logo i,html.nc[data-portal=booking] #navigation a:first-child:after{
+ display:inline-block;border-radius:50%;width:8px;height:8px;background:var(--action);margin:0 0 0 3px
+}
+[data-portal=office] header .logo i{margin:0;transform:translateY(4px)}
+html[data-portal=office] .wrap,html.nc[data-portal=booking] #navigation .nav,html.nc[data-portal=booking] #main:has(.admin){width:min(91%,1000px)}
+html[data-portal=office] header .wrap,html.nc[data-portal=booking] #navigation .nav{height:68px;min-height:68px}
+[data-portal=office] header{padding-top:env(safe-area-inset-top)}
+html[data-portal=office] header .icon{width:44px;height:44px;background:var(--card);border:1px solid var(--stroke)}
+[data-portal=office] header :is(.tools,.wrap){gap:8px}
+[data-portal=office] main{padding-top:26px}
+[data-portal=office] :is(.panel,.intro,dialog),html.nc[data-portal=booking] #main .admin .box{border-radius:var(--corner)}
+[data-portal=office] :is(.split,.field,.links){gap:10px}
+[data-portal=office] :is(.btn,a.btn),html.nc[data-portal=booking] .adminhead button{border-radius:12px;min-height:44px}
+[data-portal=office] .panel>h2,[data-portal=office] .panel>.split h2{font-size:18px;letter-spacing:-.032em}
+[data-portal=office] .panel>h2{padding:17px 0 13px}
+[data-portal=office] .hubgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+[data-portal=office] .hubgrid>div{min-width:0}
+[data-portal=office] .hubgrid>.panel{align-self:start}
+[data-portal=office] .hubgrid .panel{margin-top:14px}
+[data-portal=office] .ncrow{min-height:55px;font-size:15px;padding-block:12px;letter-spacing:-.02em}
+[data-portal=office] .ncrow>span:last-child{font-size:22px;font-weight:400;color:var(--secondary)}
+[data-portal=office] :is(.metrics,.hubcards){grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 0}
+[data-portal=office] .hubcards{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:20px}
+html[data-portal=office] :is(.hubcards a,.metric){
+ display:flex;flex-direction:column;justify-content:center;align-items:center;min-width:0;gap:5px;
+ padding:14px 4px;min-height:84px;background:var(--card);color:var(--text);
+ border-radius:var(--corner);border:1px solid var(--stroke);font-variant-numeric:tabular-nums
+}
+html[data-portal=office] .hubcards a{min-height:98px}
+html[data-portal=office] .hubcards a:first-child,html[data-portal=office] .metric[aria-pressed=true]{
+ background:var(--action);color:var(--on-action);border-color:transparent
+}
+html[data-portal=office] :is(.hubcards span,.metric small){font-size:clamp(12px,3.2vw,14px);font-weight:550;letter-spacing:-.015em;color:var(--secondary)}
+html[data-portal=office] :is(.hubcards a:first-child span,.metric[aria-pressed=true] small){color:inherit}
+html[data-portal=office] .metric strong{order:-1;font-size:26px}
+html[data-portal=office] .hubcards strong{font-size:clamp(19px,17cqw,32px)}
+html[data-portal=office] .hubcards strong.long-total{font-size:clamp(14px,12cqw,28px)}
+[data-portal=office] .switcher{max-width:none;margin:18px 0 0;border-radius:14px}
+[data-portal=office] .switcher a{min-height:44px;font-size:15px;font-weight:550}
+[data-portal=office] .switcher a:not([aria-current]){color:var(--secondary)}
+[data-portal=office] .field:has(input[type=search]){display:grid;grid-template-columns:minmax(0,1fr) minmax(132px,30%);margin:14px 0}
+html[data-portal=office] :is(.field,.crm-filters) :is(input[type=search],select){min-width:0;max-width:100%;height:46px;font-size:16px;padding:0 12px;border-radius:12px}
+[data-portal=office] .crm-filters{margin-top:14px}
+[data-portal=office] :is(.people-list,.companyRows){margin-top:0;padding-inline:var(--space)}
+html[data-portal=office] .person-row{
+ display:grid;grid-template-columns:40px minmax(0,1fr) auto 16px;align-items:center;gap:12px;
+ padding:13px 0;min-height:74px;font-weight:400;text-align:left;color:var(--text);width:100%
+}
+[data-portal=office] .person-row>svg{width:16px;height:16px;color:var(--secondary)}
+[data-portal=office] .person-row .last{display:grid;justify-items:end;gap:4px;max-width:135px}
+[data-portal=office] .person-row .last small{margin:0;font-size:12px}
+[data-portal=office] .person-row .grow>*,html.nc .client .person>span:last-child>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-portal=office] .person-row .grow b,html.nc .client .person b{font-size:16px;letter-spacing:-.025em;font-weight:600}
+[data-portal=office] .person-row .grow small,html.nc .client .person small{font-size:13px;margin-top:3px;color:var(--secondary)}
+html[data-portal=office] .person-row .avatar,html.nc[data-portal=booking] .client .avatar{
+ width:40px;height:40px;display:grid;place-items:center;border-radius:50%;background:var(--subtle);font:600 13px var(--ui);color:var(--text)
+}
+html[data-portal=office] .person-row .pill,html.nc[data-portal=booking] .client .badge,[data-portal=client] .pill{
+ display:inline-flex;align-items:center;gap:6px;max-width:100%;font:600 12px/1.2 var(--ui);
+ border-radius:100px;padding:6px 10px;color:var(--secondary);background:var(--subtle);text-align:left
+}
+html[data-portal] :is(.person-row .pill,.client .badge,.top .pill):before{
+ content:"";flex:none;width:6px;height:6px;background:currentColor;border-radius:50%
+}
+html[data-portal=office] .person-row .pill.good,html.nc[data-portal=booking] .client :is(.Active,.Booked){background:var(--tint);color:var(--positive)}
+html[data-portal=office] .person-row .pill.warn,html.nc[data-portal=booking] .client :is(.Follow-up,.Pending){background:var(--amber-bg);color:var(--amber-text)}
+html[data-portal=office] .person-row .pill.fresh,html.nc[data-portal=booking] .client .New{background:var(--blue-bg);color:var(--blue-text)}
+html[data-portal=office] .person-row .pill.attention{background:var(--late-bg);color:var(--late-text)}
+html[data-portal=office] .person-row .follow-date.attention,html.nc[data-portal=booking] .client .overdue{color:var(--danger);font-weight:600}
+/* Booking and lead management share the same contact rhythm. */
+html.nc[data-portal=booking] .client-scope{max-width:none}
+html.nc[data-portal=booking] #queue .client{border-radius:0;padding:13px 0;min-height:74px;color:var(--text)}
+html.nc[data-portal=booking] #queue .client .person{width:100%;min-width:0;gap:12px}
+html.nc[data-portal=booking] #queue :is(.service,.follow,.listhead){color:var(--secondary);font-size:13px}
+html.nc[data-portal=booking] #queue .overdue{color:var(--danger)}
+html.nc[data-portal=booking] .client-admin .filters{gap:8px}
+html.nc[data-portal=booking] .client-admin .filters :is(input,select){width:100%;font-size:16px;min-height:46px;border-radius:12px}
+html.nc[data-portal=booking] #main .adminhead h2{font-size:clamp(30px,5vw,40px)}
+html.nc[data-portal=booking] .adminhead .primary{border-radius:12px}
+html.nc[data-portal=booking] .client-scope .scope[aria-pressed=true]{background:var(--card);color:var(--text);box-shadow:0 1px 3px #1111}
+html.nc[data-portal=booking] #main .requests-screen .adminhead{min-height:50px}
+html.nc[data-portal=booking] .requests-screen .inbox-heading b{border-radius:9px}
+html.nc[data-portal=booking] #main .requests-screen .pipeline-grid>.box{align-self:stretch}
+/* Branded business workspaces only. */
+html[data-portal=client] main{max-width:660px;padding-inline:clamp(16px,5vw,28px)}
+html[data-portal=client] header{min-height:56px;padding-bottom:12px;margin-bottom:26px}
+html[data-portal=client] header strong{font-size:clamp(16px,4.6vw,20px)}
+html[data-portal=client] header .text{min-height:44px;text-decoration:none;white-space:nowrap;font-size:14px}
+html[data-portal=client] main>small{font-size:11px;letter-spacing:.11em;color:var(--secondary)}
+html[data-portal=client] main>h1{margin:0 0 22px;text-wrap:balance}
+html[data-portal=client] main section{border-radius:var(--corner);padding:clamp(17px,5vw,26px);margin:14px 0}
+html[data-portal=client] section .top{align-items:center;margin-bottom:14px}
+html[data-portal=client] .top small{margin:0;letter-spacing:.09em}
+html[data-portal=client] .hero>h2{font-size:clamp(24px,5.5vw,30px);letter-spacing:-.045em}
+html[data-portal=client] .hero>h2.amount{font-size:34px}
+html[data-portal=client] .hero p{font-size:15px;line-height:1.52;margin-top:8px}
+html[data-portal=client] .line{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:12px;align-items:baseline;padding-top:14px;margin-top:14px;font-size:14px}
+html[data-portal=client] .line b{font-weight:600;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+html[data-portal=client] .line span{text-align:left}
+html[data-portal=client] main :is(.btn,button:not(.text,header button)),html[data-portal=apply] #next{border-radius:14px;min-height:52px}
+html[data-portal=client] main .btn.soft{color:var(--text);background:var(--subtle)}
+html[data-portal=client] progress,html[data-portal=client] progress::-webkit-progress-bar{background:var(--subtle)}
+html[data-portal=client] .responses summary{padding:13px 0 3px}
+html[data-portal=client] .responses dt{color:var(--secondary);opacity:1}
+html[data-portal=apply] .choice{border-radius:14px}
+/* Compact, equally sized touch targets above the phone safe area. */
+html[data-theme] body nav.ncnav:not([hidden]),html[data-portal=client] body nav[aria-label=Client]{
+ display:flex;align-items:stretch;justify-content:center;width:min(94%,490px);bottom:calc(10px + env(safe-area-inset-bottom));
+ gap:2px;padding:5px;background:var(--card);color:var(--text);border:1px solid var(--stroke);border-radius:22px;
+ box-shadow:0 5px 22px #17171712,0 1px 5px #17171708
+}
+html[data-theme] body nav.ncnav a,html[data-portal=client] body nav[aria-label=Client] a{
+ display:flex;flex:1 1 0;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;
+ font:550 clamp(10px,2.85vw,12px)/1.2 var(--ui);letter-spacing:-.01em;min-height:57px;padding:6px 0;
+ border-radius:16px;background:transparent;color:var(--secondary)
+}
+html[data-theme] body nav.ncnav a[aria-current],html[data-portal=client] body nav[aria-label=Client] a[aria-current]{background:var(--action);color:var(--on-action);font-weight:650}
+html[data-theme] body nav.ncnav b{background:var(--text);color:var(--card);right:8%;min-width:16px;border-radius:9px;text-align:center}
+html[data-portal=client] body nav[aria-label=Client]:has(a:nth-child(2):last-child){max-width:312px}
+html[data-portal=client] body nav svg{width:21px;height:21px}
+@media(max-width:800px){
+ [data-portal=office] .hubcards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ [data-portal=office] .hubgrid{grid-template-columns:minmax(0,1fr);gap:0}
+ [data-portal=office] .hubcards a{min-height:88px}
+ html.nc[data-portal=booking] .client-admin #queue .listhead,html.nc[data-portal=booking] #queue .client>svg{display:none}
+ html.nc[data-portal=booking] #queue .client{grid-template-columns:minmax(0,1fr) minmax(0,33%);gap:3px 8px;align-items:center}
+ html.nc[data-portal=booking] #queue .client .person{grid-column:1;grid-row:1}
+ html.nc[data-portal=booking] #queue .client .service{grid-column:1;grid-row:2;padding-left:52px}
+ html.nc[data-portal=booking] #queue .client .service small{display:none}
+ html.nc[data-portal=booking] #queue .client .badge{grid-column:2;grid-row:1;justify-self:end}
+ html.nc[data-portal=booking] #queue .client .follow{grid-column:2;grid-row:2;justify-self:end}
+}
+@media(max-width:520px){
+ [data-portal=office] .metrics,[data-portal=office] .hubcards{gap:8px}
+ html[data-portal=office] .person-row{grid-template-columns:36px minmax(0,1fr) auto 13px;gap:8px;min-height:72px}
+ html[data-portal=office] .person-row .avatar{width:36px;height:36px}
+ [data-portal=office] .person-row .last{max-width:110px}
+ html[data-portal=office] .person-row .pill,html.nc[data-portal=booking] .client .badge{padding:5px 7px;gap:4px;font-size:11px}
+ [data-portal=office] .person-row .last small{font-size:11px}
+ html[data-portal=office] :is(.people-list,.companyRows){padding-inline:12px}
+ html[data-portal=office] .field:has(input[type=search]){gap:8px;grid-template-columns:minmax(0,1fr) 42%}
+ html[data-portal=office] .crm-filters select{font-size:14px;padding-inline:5px}
+ html[data-portal=office] .metric{min-height:76px;padding:10px 2px}
+ html[data-portal=office] .split>h1{font-size:29px}
+ html[data-portal=office] .split>.primary{padding:0 12px}
+ html.nc[data-portal=booking] .client-admin .filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ html.nc[data-portal=booking] .client-admin .filters label{grid-column:1/-1}
+}
+@media(max-width:370px){
+ html[data-portal=office] .person-row{grid-template-columns:32px minmax(0,1fr) auto}
+ html[data-portal=office] .person-row>svg{display:none}
+ html[data-portal=office] .person-row .avatar{width:32px;height:32px}
+ html[data-portal=office] .person-row .last{max-width:96px}
+ html[data-portal=office] .split>h1{font-size:26px}
+ html[data-portal=office] .split>.primary{padding-inline:9px;font-size:13px}
+ html[data-portal=office] header .logo{font-size:17px}
+ html[data-portal=client] header strong{font-size:15px}
+}
+
+/* Keep the search and contact filters within easy reach. */
+html[data-portal=office] .field.contact-search:has(input[type=search]){grid-template-columns:minmax(0,1fr) 46px;margin:12px 0 0}
+[data-portal=office] .filter-picker{position:relative;display:grid;place-items:center;cursor:pointer;margin:0;background:var(--card);border:1px solid var(--stroke);border-radius:12px}
+[data-portal=office] .filter-picker svg{height:21px;width:21px;stroke:var(--text);stroke-width:1.8;fill:none;stroke-linecap:round}
+html[data-portal=office] .filter-picker select{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+[data-portal=office] .filter-picker:focus-within{outline:2px solid var(--positive)}
+[data-portal=office] #currentFilter:not(:empty){font-size:14px;font-weight:600;margin-bottom:10px;color:var(--positive)}
+html[data-portal=office] .pulse{margin:8px 0 10px;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}
+html[data-portal=office] .pulse .metric{min-height:44px;flex-direction:row;gap:5px;border-radius:24px;padding:5px 3px;container-type:normal}
+html[data-portal=office] .pulse .metric strong{order:1;font-size:13px;letter-spacing:-.02em}
+html[data-portal=office] .pulse .metric small{font-size:clamp(11px,3.3vw,14px);line-height:1.25;margin:0}
+html[data-portal=office] .pulse .metric:not([aria-pressed=true]){background:var(--subtle);border-color:transparent}
+html[data-portal=office] .person-row .last .follow-date:not(.attention){color:var(--secondary)}
+html[data-portal=office] .person-row .last .follow-date{font-variant-numeric:tabular-nums;text-align:right}
+html[data-portal=office] .person-row .pill{overflow-wrap:normal}
+html[data-portal=office] .person-row .grow{overflow:hidden}
+html[data-portal=client] .top .pill{background:var(--subtle);color:var(--text)}
+html[data-portal=client] .top .pill:before{background:var(--secondary)}
+@media(max-width:480px){
+ html[data-portal=office] header .label{display:none}
+ html[data-portal=office] .person-row>svg{display:none}
+ html[data-portal=office] .person-row{grid-template-columns:36px minmax(0,1fr) auto}
+ html[data-portal=office] .person-row .last{max-width:112px}
+ html[data-portal=office] .wrap{width:92%}
+}

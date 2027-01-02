@@ -1106,7 +1106,7 @@ function queue(){
     return `<button class="client" data-client="${p.id}">
       <span class="person"><span class="avatar">${esc(initials(p.name))}</span><span><b>${esc(p.name)}</b><small>${esc(p.email)}</small></span></span>
       <span class="service">${esc(item.product?.name||service[item.type])}<small>${item.requestedStart?dateTime(item.requestedStart,S.zone):esc(item.company||item.site||'')}</small></span>
-      ${badge(state)}<span class="follow ${dueNow(p)?'overdue':''}">${p.follow?(p.follow===today?'Today':dayLabel(p.follow)):'No follow-up'}</span>${ico('next')}</button>`;
+      ${badge(state)}<span class="follow ${dueNow(p)?'overdue':''}">${p.follow&&p.stage!=='Closed'?(p.follow===today?'Today':dayLabel(p.follow)):'—'}</span>${ico('next')}</button>`;
   }).join('');
   const clear=search||type||stage?`<div class="clear-line"><span>${result.length} of ${people.length} clients</span>${btn('Clear filters','clear','link')}</div>`:'';
   return `${clear}<div class="listhead"><span>Client (${result.length})</span><span>Service</span><span>Status</span><span>Follow-up</span></div>${rows||`<div class="empty">${due&&!search&&!stage&&!type?'No follow-ups due.':'No clients match these filters.'}</div>`}`;
@@ -1114,12 +1114,12 @@ function queue(){
 function crm(){
   const people=directoryPeople(),count=people.filter(dueNow).length;
   return `<section class="admin client-admin">
-    ${pendingLink()}
-    <div class="adminhead"><div>${title('Clients')}<p>${people.length} contacts · ${people.filter(p=>p.stage==='New').length} new · ${count} follow-up${count===1?'':'s'} due</p></div>${btn(ico('plus')+'Add client','new')}</div>
+    ${decisionsDue()?pendingLink():''}
+    <div class="adminhead"><div>${title('Contacts')}</div>${btn(ico('plus')+'Add client','new')}</div>
     <article class="box crm">
     <div class="client-scope" role="group" aria-label="Client list">
-      ${btn('All clients','clear','scope',`aria-pressed="${!due}"`)}
-      ${btn('Follow-ups due','due','scope',`aria-pressed="${due}"`)}
+      ${btn('All contacts · '+people.length,'clear','scope',`aria-pressed="${!due}"`)}
+      ${btn('Follow-ups · '+count,'due','scope',`aria-pressed="${due}"`)}
     </div>
     <div class="filters"><label>${ico('search')}<input type="search" id="search" aria-label="Search clients" value="${esc(search)}" placeholder="Search clients"></label>
     <select id="type" aria-label="Service">${selectOpts([['','All services'],...Object.entries(service)],type)}</select>
@@ -1350,6 +1350,7 @@ document.addEventListener('click',e=>{
   render();
 });
 
+const requestedPerson=admin&&location.pathname==='/admin/contacts'?params.get('person'):null;
 if(admin)view=sections[location.pathname.split('/').pop()]||'requests';
 else if(invite)view='guest';
 else{
@@ -1357,6 +1358,9 @@ else{
  view=p?.flow||'audit';if(p)chosenProducts[view]=p.id;
 }
 refresh();render(false);
+if(requestedPerson&&view==='clients'&&directoryPeople().some(p=>p.id===requestedPerson)){
+ clientDialog(requestedPerson);
+}
 // Poll only while Pipeline is visible. Do not interrupt a review or use a
 // response that predates an approval. Calendar end times can change the queue
 // even if no one writes to the database.
