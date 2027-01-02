@@ -131,11 +131,43 @@ async function hydrate(r,stripe){
  }catch{r.partial=true}
 }
 const answersSchema=require('../../brand-for-demand/onboarding/questions.js')
-function responses(r){
- const data=r.application?.data
+const applicationGroups=[
+ ['Business',['company','industry','offering','years','team','zip','site'],'M4 21V4h11v17M15 10h5v11M2 21h20M8 8h3M8 12h3M8 16h3'],
+ ['Goals & challenges',['goal','obstacle','priority','requestNote'],'M20 12a8 8 0 1 1-8-8m4 8a4 4 0 1 1-4-4m0 4 8-8m-4 0h4v4'],
+ ['Sales & funding',['revenue','funding','investments','loans','grants','volume','acquisition'],'M4 4v16h16M8 15v-3m5 3V6m5 9V9'],
+ ['Advisory',['commitment','authority','budget'],'M3 4h18v13H9l-6 4zM7 9h10m-10 4h6'],
+ ['Contact',['name','role','mobile','email','source'],'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 6 0 0 1 16 0']
+]
+const applicationIcon=path=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="'+path+'"/></svg>'
+function responses(r,standalone=false){
+ const a=r.application,data=a?.data
  if(!data)return ''
- return '<details class="responses"><summary>View application</summary><p>These are your answers as submitted. Profile edits won’t change them.</p><dl>'+
-  answersSchema.rows(data).map(([label,value])=>'<dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd>').join('')+'</dl></details>'
+ const rows=answersSchema.rows(data).filter(([label,value,key])=>{
+  if(key==='zip'&&!data.zip&&!data.city&&!data.state)return false
+  if(key==='name'&&!data.firstName&&!data.lastName)return false
+  if(value!=='Skipped')return true
+  const field=key==='site'?answersSchema.links.find(x=>x[1]===label)?.[0]||key:key
+  return data[field]==='Skipped'||data[field+'Other']==='Skipped'
+ })
+ const groups=applicationGroups.map(([title,keys,path])=>({title,path,items:rows.filter(([, ,key])=>keys.includes(key))}))
+ const extra=rows.filter(([, ,key])=>key!=='support'&&!applicationGroups.some(([,keys])=>keys.includes(key)))
+ if(extra.length)groups.push({title:'Other details',path:'M5 6h14M5 12h14M5 18h14',items:extra})
+ const short={company:'Name',offering:'Offering',years:'In business',zip:'Location',role:'Role',name:'Name',mobile:'Phone',acquisition:'Customer source',revenue:'12-month revenue'}
+ const item=([label,value,key])=>{
+  const text=String(value)
+  const long=text.length>38||text.includes('\n')||key==='requestNote'
+  return '<div'+(long?' class="full-answer"':'')+'><dt>'+esc(short[key]||label.replace(/ URL$/,''))+'</dt><dd>'+esc(text)+'</dd></div>'
+ }
+ const blocks=groups.filter(g=>g.items.length).map(({title,path,items},i)=>
+  '<details class="answer-group"'+(i?'':' open')+'><summary>'+applicationIcon(path)+esc(title)+'</summary><dl>'+items.map(item).join('')+'</dl></details>'
+ ).join('')
+ const service=rows.find(([, ,key])=>key==='support')?.[1]
+ const title=standalone?data.company||'Application':a.state==='draft'?'Saved answers':'View application'
+ const caption=standalone?'Application'+(a.at&&Number.isFinite(new Date(a.at).getTime())?' · '+date(a.at):''):''
+ const icon=applicationIcon('M6 3h8l5 5v13H5V3zM14 3v6h5M9 13h6M9 17h4')
+ return '<details class="application-sheet"><summary><span class="sheet-icon">'+icon+'</span><span>'+esc(title)+(caption?'<span class="sheet-date">'+esc(caption)+'</span>':'')+'</span></summary>'+
+  (service?'<div class="sheet-service">'+esc(service)+'</div>':'')+blocks+
+  (!service&&!blocks?'<div class="sheet-note">No answers saved yet.</div>':a.state==='draft'?'':'<div class="sheet-note">Profile changes won’t affect these answers.</div>')+'</details>'
 }
 function profileFields(p,phone){
  const input=(key,label,value,attrs)=>'<label>'+label+'<input name="'+key+'" value="'+esc(value)+'" '+attrs+' required></label>'
@@ -562,7 +594,7 @@ async function dashboard({q,p,rows,meetings,access,preview,session,req,client,db
   if(shown.length&&tab==='home'&&!applicant)output+='<h3>Services & requests</h3>'
   if(shown.length||tab==='billing')output+=shown.map(r=>card(r,preview,tab)).join('')||'<section><h2>No payments due</h2><p>Approved services and receipts will appear here.</p></section>'
   if(tab==='home'&&!follow&&!applications.length)for(const r of rows.filter(x=>x.application?.childId).slice(0,1)){
-   if(r.application?.childId&&r.application.data)output+='<section><h2>'+esc(r.application.data.company||'Application')+'</h2>'+responses(r)+'</section>'
+   if(r.application?.childId&&r.application.data)output+='<section class="application-card">'+responses(r,true)+'</section>'
   }
   if(tab==='billing'&&!preview)output+=help
  }
